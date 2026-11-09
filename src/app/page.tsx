@@ -46,6 +46,7 @@ interface PublishedPostItem {
   publishedAtDv?: string | null;
   createdAt: string;
   author: { name: string; nameDv?: string | null };
+  categoryId?: string | null;
   category?: { slug: string; nameEn: string; nameDv: string; color: string } | null;
 }
 

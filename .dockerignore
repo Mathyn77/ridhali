@@ -1,0 +1,8 @@
+node_modules
+.next
+.next-portal
+.git
+.env
+.env*.local
+*.bak
+*.reconstructed

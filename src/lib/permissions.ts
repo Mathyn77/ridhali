@@ -34,7 +34,10 @@ export type Permission =
   | 'manage_menus'
   | 'manage_reusable_sections'
   | 'use_page_builder'
-  | 'manage_translations';
+  | 'manage_translations'
+  | 'edit_post'
+  | 'moderate_comments'
+  | 'manage_languages';
 
 export const ALL_PERMISSIONS: { key: Permission; labelEn: string; labelDv: string; group: string }[] = [
   // Administration & Settings

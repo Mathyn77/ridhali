@@ -34,6 +34,7 @@ export interface TranslationContextUrls {
 
 interface AppContextType {
   lang: Language;
+  isDv: boolean;
   dir: 'ltr' | 'rtl';
   t: Dictionary;
   setLang: (lang: Language) => void;
@@ -228,6 +229,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     <AppContext.Provider
       value={{
         lang,
+        isDv: lang === 'dv',
         dir: t.dir,
         t,
         setLang,

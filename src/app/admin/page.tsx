@@ -156,7 +156,8 @@ type AdminSection =
   | 'ads'
   | 'homepage'
   | 'templates'
-  | 'responsive';
+  | 'responsive'
+  | 'builder';
 
 interface CMSPostRecord {
   id: string;
@@ -192,6 +193,11 @@ interface CMSPostRecord {
   translationStatus?: string;
   translatorId?: string | null;
   translator?: { id: string; name: string; nameDv?: string | null; role: string } | null;
+  title?: string;
+  publishedAt?: string | null;
+  createdAt?: string;
+  categoryId?: string | null;
+  featuredImage?: string | null;
   views: number;
   updatedAt: string;
   author: { id: string; name: string; nameDv?: string | null };
@@ -226,9 +232,10 @@ interface NavMenuItemRecord {
   id: string;
   menuId: string;
   parentId?: string | null;
+  label?: string;
   labelEn: string;
   labelDv: string;
-  type: 'PAGE' | 'EXTERNAL' | 'CUSTOM';
+  type: 'PAGE' | 'EXTERNAL' | 'CUSTOM' | 'CATEGORY';
   pageId?: string | null;
   url?: string | null;
   target: string;
@@ -249,6 +256,8 @@ interface NavMenuRecord {
   publishedData?: string | null;
   isActive: boolean;
   items: NavMenuItemRecord[];
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 interface ReusableSectionItem {
@@ -274,6 +283,7 @@ interface AdminUserRecord {
   phone?: string | null;
   bio?: string | null;
   bioDv?: string | null;
+  avatarUrl?: string | null;
   role: Role;
   accountStatus: 'ACTIVE' | 'SUSPENDED' | 'INACTIVE';
   assignedLanguage: 'en' | 'dv' | 'both';
@@ -306,7 +316,16 @@ export default function AdminDashboardPage() {
   const [activeSection, setActiveSection] = useState<AdminSection>('dashboard');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-  const [toast, setToast] = useState<{ text: string; type?: 'ok' | 'warn' }>({ text: '' });
+  const [toast, setToast] = useState<{ text: string; type?: 'ok' | 'warn' | 'error' | 'success' | 'info' }>({ text: '' });
+
+  const notify = (text: string, type: 'ok' | 'warn' | 'error' | 'success' | 'info' = 'ok') => {
+    setToast({ text, type });
+    setTimeout(() => setToast({ text: '' }), 4500);
+  };
+
+  const showToast = (text: string, type: 'ok' | 'warn' | 'error' | 'success' | 'info' = 'ok') => {
+    notify(text, type);
+  };
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   // Visual Page Builder State
   const [builderActiveTab, setBuilderActiveTab] = useState<'builder' | 'templates' | 'global_blocks' | 'settings' | 'help'>('builder');
@@ -389,7 +408,7 @@ export default function AdminDashboardPage() {
   const [reusableSections, setReusableSections] = useState<ReusableSectionItem[]>([]);
   const [users, setUsers] = useState<AdminUserRecord[]>([]);
   const [auditLogs, setAuditLogs] = useState<Array<{ id: string; action: string; entity: string; details?: string | null; createdAt: string; user?: { name: string; email: string; role: string } | null }>>([]);
-  const [allSettings, setAllSettings] = useState<Record<string, Record<string, string>>>({});
+  const [allSettings, setAllSettings] = useState<Record<string, Record<string, any>>>({});
 
   // Page & Post Filtering / Pagination
   const [contentSearch, setContentSearch] = useState('');
@@ -619,6 +638,7 @@ export default function AdminDashboardPage() {
     descriptionEn: string;
     descriptionDv: string;
     permissions: Permission[];
+    usersCount?: number;
   } | null>(null);
   const [isEditRoleModalOpen, setIsEditRoleModalOpen] = useState<boolean>(false);
   const [isAddRoleModalOpen, setIsAddRoleModalOpen] = useState<boolean>(false);
@@ -636,6 +656,7 @@ export default function AdminDashboardPage() {
     language: string;
     approved: boolean;
     createdAt: string;
+    user?: { name?: string; nameDv?: string | null; email?: string } | null;
   }
   const [commentsList, setCommentsList] = useState<AdminCommentRecord[]>([]);
   const [commentsFilter, setCommentsFilter] = useState<'ALL' | 'APPROVED' | 'PENDING' | 'SPAM'>('ALL');
@@ -1040,10 +1061,7 @@ export default function AdminDashboardPage() {
     setExpandedGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
   };
 
-  const notify = (text: string, type: 'ok' | 'warn' = 'ok') => {
-    setToast({ text, type });
-    setTimeout(() => setToast({ text: '' }), 4500);
-  };
+  // notify & showToast defined above
 
   const hasPerm = (p: Permission) => {
     if (!user) return false;
@@ -2978,7 +2996,7 @@ export default function AdminDashboardPage() {
     });
   };
 
-  const handleSaveSettingGroup = async (groupKey: string, values: Record<string, string>) => {
+  const handleSaveSettingGroup = async (groupKey: string, values: Record<string, any>) => {
     const res = await fetch('/api/settings', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -3376,14 +3394,22 @@ export default function AdminDashboardPage() {
           <div className="flex items-center gap-3">
             {toast.text && (
               <div
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 ${
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 animate-in fade-in ${
                   toast.type === 'warn'
                     ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                    : toast.type === 'error'
+                    ? 'bg-rose-100 text-rose-900 border border-rose-300'
+                    : toast.type === 'info'
+                    ? 'bg-sky-100 text-sky-900 border border-sky-300'
                     : 'bg-emerald-100 text-emerald-900 border border-emerald-300'
                 }`}
               >
                 {toast.type === 'warn' ? (
                   <AlertTriangle className="w-4 h-4 text-amber-600" />
+                ) : toast.type === 'error' ? (
+                  <AlertCircle className="w-4 h-4 text-rose-600" />
+                ) : toast.type === 'info' ? (
+                  <Info className="w-4 h-4 text-sky-600" />
                 ) : (
                   <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                 )}
@@ -4601,7 +4627,7 @@ export default function AdminDashboardPage() {
 
                 // Date filter
                 if (postDateFilter !== 'ALL') {
-                  const pDate = new Date(p.updatedAt || p.createdAt);
+                  const pDate = new Date(p.updatedAt || p.createdAt || Date.now());
                   const now = new Date();
                   if (postDateFilter === 'today') {
                     if (pDate.toDateString() !== now.toDateString()) return false;
@@ -15448,7 +15474,7 @@ export default function AdminDashboardPage() {
                             {categories.slice(0, 4).map((cat) => (
                               <li key={cat.id}>
                                 <span className="hover:underline cursor-pointer">
-                                  {isDv && cat.name_dv ? cat.name_dv : cat.name_en}
+                                  {isDv && cat.nameDv ? cat.nameDv : cat.nameEn}
                                 </span>
                               </li>
                             ))}
@@ -25346,7 +25372,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
               titleDv: a.titleDv || fallbackArticles[idx].titleDv,
               catEn: a.category?.nameEn || fallbackArticles[idx].catEn,
               catDv: a.category?.nameDv || fallbackArticles[idx].catDv,
-              date: new Date(a.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+              date: new Date(a.createdAt || a.updatedAt || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
               img: a.featuredImage || fallbackArticles[idx].img,
             })) : fallbackArticles;
 
