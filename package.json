@@ -1,0 +1,47 @@
+{
+  "name": "ridhali",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ridhali Online Media — Full-Stack Bilingual (English & Dhivehi) CMS & Visual Page Builder",
+  "scripts": {
+    "dev": "next dev -p 3636",
+    "dev:public": "next dev -p 3636",
+    "dev:portal": "node scripts/start-portal.js",
+    "init:admin": "tsx scripts/init-admin.ts",
+    "build": "prisma generate && next build",
+    "start": "next start -p 3636",
+    "start:portal": "next start -p 3635",
+    "lint": "next lint",
+    "db:generate": "prisma generate",
+    "db:push": "prisma db push",
+    "db:migrate": "prisma migrate deploy",
+    "db:seed": "tsx prisma/seed.ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hello-pangea/dnd": "^18.0.1",
+    "@prisma/client": "^5.22.0",
+    "bcryptjs": "^2.4.3",
+    "clsx": "^2.1.1",
+    "jose": "^5.9.6",
+    "lucide-react": "^0.460.0",
+    "next": "15.1.0",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "tailwind-merge": "^2.5.5",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "prisma": "^5.22.0",
+    "tailwindcss": "^3.4.16",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

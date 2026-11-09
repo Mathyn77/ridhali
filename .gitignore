@@ -1,0 +1,49 @@
+# Dependencies
+/node_modules
+/.pnp
+.pnp.js
+
+# Testing
+/coverage
+
+# Next.js build output
+/.next/
+/.next-portal/
+/out/
+
+# Production
+/build
+
+# Misc
+.DS_Store
+*.pem
+
+# Debug logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Local environment files
+.env
+.env*.local
+!.env.example
+
+# Vercel & Turbo
+.vercel
+.turbo
+
+# TypeScript
+*.tsbuildinfo
+
+# SQLite Database & dev database files
+prisma/*.db
+prisma/*.db-journal
+*.sqlite
+*.sqlite3
+
+# Scratch & temporary files
+scratch/
+*.bak
+*.reconstructed
+

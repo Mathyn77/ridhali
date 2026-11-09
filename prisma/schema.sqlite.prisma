@@ -1,0 +1,274 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  String     @id @default(cuid())
+  email               String     @unique
+  name                String
+  nameDv              String?
+  passwordHash        String
+  role                String     @default("MEMBER") // SUPER_ADMIN, ADMIN, EDITOR, AUTHOR, MEMBER
+  granularPermissions String     @default("[]")     // JSON array of permission strings
+  bio                 String?
+  bioDv               String?
+  avatarUrl           String?
+  accountStatus       String     @default("ACTIVE") // ACTIVE, SUSPENDED, INACTIVE
+  phone               String?
+  assignedLanguage    String     @default("both")   // en, dv, both
+  sessionVersion      Int        @default(1)
+  lastLoginAt         DateTime?
+  resetToken          String?
+  resetTokenExpiresAt DateTime?
+  isActive            Boolean    @default(true)
+  mustChangePassword  Boolean    @default(false)
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  posts                Post[]             @relation("PostAuthor")
+  assignedPosts        Post[]             @relation("PostAssignedEditor")
+  assignedTranslations Post[]             @relation("PostTranslator")
+  revisions           Revision[]
+  media               Media[]
+  bookmarks           Bookmark[]
+  comments            Comment[]
+  auditLogs           AuditLog[]
+  reusableSections    ReusableSection[]
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  nameEn      String
+  nameDv      String
+  descEn      String?
+  descDv      String?
+  color       String   @default("#0f172a")
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  posts       Post[]
+}
+
+model Post {
+  id              String     @id @default(cuid())
+  slug            String     @unique
+  slugDv          String?
+  type            String     @default("ARTICLE") // ARTICLE, PAGE
+  status          String     @default("DRAFT")   // DRAFT, REVIEW, PUBLISHED, ARCHIVED
+  statusEn        String     @default("DRAFT")   // Independent English publication status
+  statusDv        String     @default("DRAFT")   // Independent Dhivehi publication status
+  featured        Boolean    @default(false)
+  breaking        Boolean    @default(false)
+  memberOnly      Boolean    @default(false)
+  navVisibility   Boolean    @default(true)
+  coverImage      String?
+  featuredMediaId String?
+  featuredMedia   Media?     @relation("PostFeaturedMedia", fields: [featuredMediaId], references: [id], onDelete: SetNull)
+
+  // Parent-Child Hierarchy for Pages
+  parentId        String?
+  parent          Post?      @relation("PageHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children        Post[]     @relation("PageHierarchy")
+
+  // Relational Translation Association
+  translationGroupId String?
+  translationStatus  String    @default("INDEPENDENT") // INDEPENDENT, LINKED, OUTDATED, MISSING_TRANSLATION
+  translatorId       String?
+  translator         User?     @relation("PostTranslator", fields: [translatorId], references: [id], onDelete: SetNull)
+
+  // Editorial Assignment & Review Workflow
+  assignedEditorId    String?
+  assignedEditor      User?     @relation("PostAssignedEditor", fields: [assignedEditorId], references: [id], onDelete: SetNull)
+  editorialFeedback   String?
+
+  // English Content (LTR)
+  titleEn         String
+  subtitleEn      String?
+  excerptEn       String?
+  contentEn       String     @default("")
+  metaTitleEn     String?
+  metaDescEn      String?
+  ogImageEn       String?
+
+  // Dhivehi Content (RTL - Faruma Thaana)
+  titleDv         String
+  subtitleDv      String?
+  excerptDv       String?
+  contentDv       String     @default("")
+  metaTitleDv     String?
+  metaDescDv      String?
+  ogImageDv       String?
+
+  // Visual Page Builder Layouts (Independent per language)
+  useBuilder        Boolean    @default(false)
+  builderBlocks     String     @default("[]") // Default / English Layout Envelope
+  builderBlocksDv   String     @default("[]") // Independent Dhivehi Layout Envelope
+
+  views           Int        @default(0)
+  publishedAt     DateTime?
+  publishedAtDv   DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  authorId        String
+  author          User       @relation("PostAuthor", fields: [authorId], references: [id])
+
+  categoryId      String?
+  category        Category?  @relation(fields: [categoryId], references: [id])
+
+  revisions       Revision[]
+  bookmarks       Bookmark[]
+  comments        Comment[]
+  menuItems       MenuItem[]
+}
+
+model Revision {
+  id              String   @id @default(cuid())
+  postId          String
+  post            Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  editorId        String
+  editor          User     @relation(fields: [editorId], references: [id])
+  versionNumber   Int
+  targetLanguage  String   @default("both") // en, dv, both
+  titleEn         String
+  titleDv         String
+  excerptEn       String?
+  excerptDv       String?
+  contentEn       String
+  contentDv       String
+  builderBlocks   String   @default("[]")
+  builderBlocksDv String   @default("[]")
+  status          String
+  statusEn        String   @default("DRAFT")
+  statusDv        String   @default("DRAFT")
+  note            String?
+  createdAt       DateTime @default(now())
+}
+
+model Media {
+  id            String   @id @default(cuid())
+  filename      String
+  storageKey    String   @default("")
+  url           String
+  mimeType      String
+  size          Int
+  width         Int?
+  height        Int?
+  titleEn       String?
+  titleDv       String?
+  altEn         String?
+  altDv         String?
+  captionEn     String?
+  captionDv     String?
+  descriptionEn String?
+  descriptionDv String?
+  visibility    String   @default("PUBLIC") // PUBLIC, PRIVATE_MEMBER, RESTRICTED
+  variantsJson  String   @default("{}")
+  uploadedBy    String
+  uploader      User     @relation(fields: [uploadedBy], references: [id])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now()) @updatedAt
+
+  featuredInPosts Post[] @relation("PostFeaturedMedia")
+}
+
+model NavigationMenu {
+  id          String     @id @default(cuid())
+  name        String
+  nameDv      String?
+  slug        String     @unique
+  location    String     @default("PRIMARY_DESKTOP") // PRIMARY_DESKTOP, MOBILE_DRAWER, FOOTER, PORTAL
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  items       MenuItem[]
+}
+
+model MenuItem {
+  id          String          @id @default(cuid())
+  menuId      String
+  menu        NavigationMenu  @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  parentId    String?
+  parent      MenuItem?       @relation("MenuItemHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
+  children    MenuItem[]      @relation("MenuItemHierarchy")
+
+  labelEn     String
+  labelDv     String
+  type        String          @default("PAGE") // PAGE, EXTERNAL, CUSTOM
+  pageId      String?
+  page        Post?           @relation(fields: [pageId], references: [id], onDelete: SetNull)
+  url         String?
+  target      String          @default("_self")
+  order       Int             @default(0)
+  isVisible   Boolean         @default(true)
+  showDesktop Boolean         @default(true)
+  showMobile  Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+model ReusableSection {
+  id            String   @id @default(cuid())
+  nameEn        String
+  nameDv        String
+  slug          String   @unique
+  category      String   @default("GENERAL") // HERO, CTA, CARDS, INFO_PANEL, GENERAL
+  syncMode      String   @default("CENTRAL") // CENTRAL (centrally synced) or COPY (independent template)
+  descriptionEn String?
+  descriptionDv String?
+  blockType     String   @default("hero")
+  blocksJson    String   @default("[]")
+  createdById   String
+  createdBy     User     @relation(fields: [createdById], references: [id])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Bookmark {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, postId])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content   String
+  language  String   @default("en") // "en" or "dv"
+  approved  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model SiteSetting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       String   // JSON string
+  updatedAt   DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String
+  entityId  String?
+  details   String?
+  createdAt DateTime @default(now())
+}
