@@ -10419,18 +10419,19 @@ export default function AdminDashboardPage() {
                                       </td>
                                     </tr>
                                   ) : (
-                                    paginatedMenus.map((menu) => {
+                                    paginatedMenus.map((menu, mIdx) => {
                                       const isSelected = selectedMenuTableIds.includes(menu.id);
                                       const locBadge = getLocationBadge(menu.location);
                                       const desc = getMenuDescription(menu);
                                       const isDropdownOpen = menuTableRowDropdownId === menu.id;
+                                      const isLastRows = mIdx >= Math.max(1, paginatedMenus.length - 2);
 
                                       return (
                                         <tr
                                           key={menu.id}
                                           className={`hover:bg-slate-50/70 transition ${
                                             isSelected ? 'bg-blue-50/40' : ''
-                                          }`}
+                                          } ${isDropdownOpen ? 'relative z-30' : ''}`}
                                         >
                                           {/* Checkbox */}
                                           <td className="py-3.5 px-3.5 text-center">
@@ -10504,7 +10505,7 @@ export default function AdminDashboardPage() {
                                                 {isDv ? 'އިޞްލާޙު' : 'Edit'}
                                               </button>
 
-                                              <div className="relative">
+                                              <div className="relative" data-menu-dropdown="true">
                                                 <button
                                                   type="button"
                                                   onClick={() =>
@@ -23979,10 +23980,12 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
-                              {paginatedBackups.map((item) => {
+                              {paginatedBackups.map((item, bIdx) => {
                                 const isSelected = selectedBackupIds.includes(item.id);
+                                const isDropdownOpen = backupDropdownOpenId === item.id;
+                                const isLastRows = bIdx >= Math.max(1, paginatedBackups.length - 2);
                                 return (
-                                  <tr key={item.id} className={`hover:bg-slate-50 transition ${isSelected ? 'bg-blue-50/40' : ''}`}>
+                                  <tr key={item.id} className={`hover:bg-slate-50 transition ${isSelected ? 'bg-blue-50/40' : ''} ${isDropdownOpen ? 'relative z-30' : ''}`}>
                                     <td className="py-3 px-3">
                                       <input
                                         type="checkbox"
