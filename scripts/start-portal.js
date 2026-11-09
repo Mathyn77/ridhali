@@ -17,7 +17,11 @@ const env = {
 
 const nextBin = path.join(__dirname, '..', 'node_modules', 'next', 'dist', 'bin', 'next');
 
-const child = spawn(process.execPath, [nextBin, 'dev', '-p', '3635'], {\n  env,\n  stdio: 'inherit',\n  cwd: path.join(__dirname, '..'),\n});
+const child = spawn(process.execPath, [nextBin, 'dev', '-p', '3635'], {
+  env,
+  stdio: 'inherit',
+  cwd: path.join(__dirname, '..'),
+});
 
 child.on('error', (err) => {
   console.error('[Portal Server Error]:', err);
