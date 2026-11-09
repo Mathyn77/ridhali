@@ -47,3 +47,4 @@ USER nextjs
 EXPOSE 3636
 
 CMD ["npm", "start"]
+
