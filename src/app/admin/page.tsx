@@ -18346,7 +18346,7 @@ export default function AdminDashboardPage() {
                       <label className="text-xs font-bold text-slate-700">Dhivehi Primary Font Stack</label>
                       <input
                         type="text"
-                        value="Faruma, MV Waheed, Noto Sans Thaana"
+                        value="Faruma"
                         disabled
                         className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 text-slate-500 font-mono"
                       />

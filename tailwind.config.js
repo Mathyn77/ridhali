@@ -25,13 +25,12 @@ module.exports = {
         }
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['Inter', 'Faruma', 'sans-serif'],
         serif: ['Georgia', 'Cambria', 'Times New Roman', 'serif'],
-        thaana: ['Faruma', 'MV Waheed', 'MV Faseyha', 'MV Iyyu Nala', 'Noto Sans Thaana', 'sans-serif'],
-        faruma: ['Faruma', 'MV Waheed', 'MV Faseyha', 'Noto Sans Thaana', 'sans-serif'],
+        thaana: ['Faruma', 'sans-serif'],
+        faruma: ['Faruma', 'sans-serif'],
       }
     },
   },
   plugins: [],
 };
-

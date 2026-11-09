@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Thaana:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
 /* Centralized Local & Embedded Faruma Font-Face Registration */
 @font-face {
@@ -17,22 +17,23 @@
 
 @layer base {
   body {
+    font-family: 'Inter', 'Faruma', sans-serif;
     @apply bg-slate-50 text-slate-900 antialiased selection:bg-sky-600 selection:text-white;
   }
 }
 
-/* Native Dhivehi Thaana RTL typography using Faruma as primary */
+/* Native Dhivehi Thaana typography using Faruma exclusively */
 [dir="rtl"],
 .font-thaana,
 .font-faruma,
 .thaana-text {
-  font-family: 'Faruma', 'Noto Sans Thaana', sans-serif !important;
+  font-family: 'Faruma', sans-serif !important;
   line-height: 1.85;
   letter-spacing: 0;
 }
 
 .thaana-heading {
-  font-family: 'Faruma', 'Noto Sans Thaana', sans-serif !important;
+  font-family: 'Faruma', sans-serif !important;
   line-height: 1.5;
 }
 
