@@ -803,6 +803,10 @@ export default function AdminDashboardPage() {
   const [appearanceSurfaceColor, setAppearanceSurfaceColor] = useState<string>('#FFFFFF');
   const [appearanceTextColor, setAppearanceTextColor] = useState<string>('#0F172A');
   const [appearanceLinkColor, setAppearanceLinkColor] = useState<string>('#2563EB');
+  const [appearanceDhivehiFont, setAppearanceDhivehiFont] = useState<string>('Faruma');
+  const [isCustomDhivehiFont, setIsCustomDhivehiFont] = useState<boolean>(false);
+  const [installedFonts, setInstalledFonts] = useState<Array<{ name: string; filename: string; url: string }>>([]);
+  const [isFontUploading, setIsFontUploading] = useState<boolean>(false);
   const [appearanceHeadingFont, setAppearanceHeadingFont] = useState<string>('Inter, system-ui, sans-serif');
   const [appearanceBodyFont, setAppearanceBodyFont] = useState<string>('Inter, system-ui, sans-serif');
   const [appearanceFontSize, setAppearanceFontSize] = useState<string>('15px');
@@ -1128,6 +1132,23 @@ export default function AdminDashboardPage() {
     }
   };
 
+  // Load installed fonts
+  useEffect(() => {
+    fetch('/api/fonts')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.fonts) setInstalledFonts(d.fonts);
+      })
+      .catch(() => {});
+  }, []);
+
+  // Sync custom Dhivehi font to CSS variable
+  useEffect(() => {
+    if (typeof document !== 'undefined' && appearanceDhivehiFont) {
+      document.documentElement.style.setProperty('--font-dhivehi-custom', appearanceDhivehiFont);
+    }
+  }, [appearanceDhivehiFont]);
+
   useEffect(() => {
     if (user) {
       loadDashboardData();
@@ -1328,6 +1349,13 @@ export default function AdminDashboardPage() {
       if (a.surfaceColor) setAppearanceSurfaceColor(a.surfaceColor);
       if (a.textColor) setAppearanceTextColor(a.textColor);
       if (a.linkColor) setAppearanceLinkColor(a.linkColor);
+      if (a.dhivehiFont) {
+        setAppearanceDhivehiFont(a.dhivehiFont);
+        const known = ['Faruma', 'MV Waheed', 'MV Faseyha', 'A_Faruma', 'MV Iyyu Nala', 'Noto Sans Thaana'];
+        if (!known.includes(a.dhivehiFont)) {
+          setIsCustomDhivehiFont(true);
+        }
+      }
       if (a.headingFont) setAppearanceHeadingFont(a.headingFont);
       if (a.bodyFont) setAppearanceBodyFont(a.bodyFont);
       if (a.fontSize) setAppearanceFontSize(a.fontSize);
@@ -17717,6 +17745,7 @@ export default function AdminDashboardPage() {
                         surfaceColor: appearanceSurfaceColor,
                         textColor: appearanceTextColor,
                         linkColor: appearanceLinkColor,
+                        dhivehiFont: appearanceDhivehiFont,
                         headingFont: appearanceHeadingFont,
                         bodyFont: appearanceBodyFont,
                         fontSize: appearanceFontSize,
@@ -18342,17 +18371,161 @@ export default function AdminDashboardPage() {
                       <p className="text-xs text-slate-500">Configure font stacks and scale for English and Dhivehi.</p>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-slate-700">Dhivehi Primary Font Stack</label>
-                      <input
-                        type="text"
-                        value="Faruma"
-                        disabled
-                        className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 text-slate-500 font-mono"
-                      />
-                      <p className="text-[11px] text-emerald-600 font-semibold">
-                        ✓ Authentic Faruma Thaana font engine is locked & protected for RTL integrity.
-                      </p>
+                    <div className="space-y-3 p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                          <label className="text-xs font-bold text-slate-800">
+                            {isDv ? 'ދިވެހި ފޮންޓް (Dhivehi Primary Font)' : 'Dhivehi Primary Font Stack'}
+                          </label>
+                          <p className="text-[11px] text-slate-500">
+                            {isDv ? 'ބޭނުންކުރަން ބޭނުންވާ ފޮންޓެއް ޚިޔާރުކުރައްވާ ނުވަތަ އައު ފޮންޓެއް އިންސްޓޯލްކުރައްވާ' : 'Select any Thaana font, upload custom fonts, or download Faruma for PC.'}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <a
+                            href="/fonts/Faruma.ttf"
+                            download="Faruma.ttf"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition active:scale-95 cursor-pointer"
+                            title="Download official Faruma.ttf font file"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>{isDv ? 'ފަރުމާ ފޮންޓް ޑައުންލޯޑް' : 'Download Faruma.ttf'}</span>
+                          </a>
+                        </div>
+                      </div>
+
+                      {/* Font Selection Dropdown & Font Uploading */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                        <div className="space-y-1">
+                          <span className="text-[11px] font-semibold text-slate-600">
+                            {isDv ? 'ފޮންޓް ޚިޔާރުކުރައްވާ' : 'Active Font Engine:'}
+                          </span>
+                          <select
+                            value={isCustomDhivehiFont ? 'custom' : appearanceDhivehiFont}
+                            onChange={(e) => {
+                              if (e.target.value === 'custom') {
+                                setIsCustomDhivehiFont(true);
+                              } else {
+                                setIsCustomDhivehiFont(false);
+                                setAppearanceDhivehiFont(e.target.value);
+                              }
+                            }}
+                            className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500"
+                          >
+                            <option value="Faruma">Faruma (Default / Recommended)</option>
+                            <option value="MV Waheed">MV Waheed</option>
+                            <option value="MV Faseyha">MV Faseyha</option>
+                            <option value="A_Faruma">A_Faruma</option>
+                            <option value="MV Iyyu Nala">MV Iyyu Nala</option>
+                            <option value="Noto Sans Thaana">Noto Sans Thaana</option>
+                            {installedFonts
+                              .filter((f) => !['Faruma', 'MV Waheed', 'MV Faseyha', 'A_Faruma', 'MV Iyyu Nala', 'Noto Sans Thaana'].includes(f.name))
+                              .map((f) => (
+                                <option key={f.name} value={f.name}>
+                                  {f.name} (Uploaded Font)
+                                </option>
+                              ))}
+                            <option value="custom">✎ Custom Font Stack / Name...</option>
+                          </select>
+                        </div>
+
+                        {/* Upload & Install Custom Font */}
+                        <div className="space-y-1">
+                          <span className="text-[11px] font-semibold text-slate-600">
+                            {isDv ? 'އައު ފޮންޓެއް އަޕްލޯޑްކުރުން' : 'Install Additional Font:'}
+                          </span>
+                          <label className="flex items-center justify-center gap-2 px-3 py-2 text-xs border border-dashed border-blue-300 rounded-xl bg-white hover:bg-blue-50/50 text-blue-700 font-semibold cursor-pointer transition">
+                            <Upload className="w-3.5 h-3.5 text-blue-600" />
+                            <span>
+                              {isFontUploading
+                                ? (isDv ? 'އަޕްލޯޑްވަނީ...' : 'Uploading...')
+                                : (isDv ? 'ފޮންޓް ފައިލް ނަންގަވާ (.ttf, .otf)' : 'Upload Font (.ttf, .otf, .woff)')}
+                            </span>
+                            <input
+                              type="file"
+                              accept=".ttf,.otf,.woff,.woff2"
+                              className="hidden"
+                              disabled={isFontUploading}
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                setIsFontUploading(true);
+                                try {
+                                  const fd = new FormData();
+                                  fd.append('file', file);
+                                  const res = await fetch('/api/fonts', { method: 'POST', body: fd });
+                                  const data = await res.json();
+                                  if (data.success && data.font) {
+                                    const newStyle = document.createElement('style');
+                                    newStyle.textContent = `@font-face { font-family: '${data.font.name}'; src: url('${data.font.url}'); }`;
+                                    document.head.appendChild(newStyle);
+
+                                    setInstalledFonts((prev) => [...prev, data.font]);
+                                    setAppearanceDhivehiFont(data.font.name);
+                                    setIsCustomDhivehiFont(false);
+                                    alert(isDv ? 'ފޮންޓް ކާމިޔާބުކަމާއެކު އިންސްޓޯލްކުރެވިއްޖެ!' : `Font "${data.font.name}" successfully installed and activated!`);
+                                  } else {
+                                    alert(data.error || 'Failed to upload font');
+                                  }
+                                } catch (err: any) {
+                                  alert(err.message || 'Error uploading font');
+                                } finally {
+                                  setIsFontUploading(false);
+                                  e.target.value = '';
+                                }
+                              }}
+                            />
+                          </label>
+                        </div>
+                      </div>
+
+                      {/* Custom Font Name Input Field if 'custom' is active */}
+                      {isCustomDhivehiFont && (
+                        <div className="pt-1 space-y-1">
+                          <label className="text-[11px] font-semibold text-slate-700">
+                            {isDv ? 'ކަސްޓަމް ފޮންޓްގެ ނަން' : 'Custom Font Family Name or CSS Stack:'}
+                          </label>
+                          <input
+                            type="text"
+                            value={appearanceDhivehiFont}
+                            onChange={(e) => setAppearanceDhivehiFont(e.target.value)}
+                            placeholder="e.g. MyThaanaFont, Faruma, sans-serif"
+                            className="w-full px-3 py-2 text-xs border border-blue-300 rounded-xl bg-white text-slate-900 font-mono focus:ring-2 focus:ring-blue-500"
+                          />
+                        </div>
+                      )}
+
+                      {/* Real-Time Live Font Preview */}
+                      <div className="p-3 rounded-xl border border-slate-200 bg-white space-y-1.5 shadow-2xs">
+                        <div className="flex items-center justify-between text-[11px] text-slate-500">
+                          <span className="font-bold text-slate-700">
+                            {isDv ? 'ލައިވް ޕްރިވިއު' : 'Live Thaana Preview'} ({appearanceDhivehiFont}):
+                          </span>
+                          <span className="text-[10px] text-emerald-600 font-semibold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
+                            Active Engine: {appearanceDhivehiFont}
+                          </span>
+                        </div>
+                        <div
+                          dir="rtl"
+                          style={{ fontFamily: `'${appearanceDhivehiFont}', 'Faruma', sans-serif` }}
+                          className="text-base text-slate-900 p-2.5 rounded-lg bg-slate-50/70 border border-slate-200/60 leading-relaxed font-thaana"
+                        >
+                          ދިވެހިރާއްޖޭގެ އެންމެ ތާޒާ ޚަބަރުތަކާއި މުހިންމު މަޢުލޫމާތު - ރިދަލީ އޮންލައިން މީޑިއާ
+                        </div>
+                      </div>
+
+                      {/* How-to Install Font Helper */}
+                      <div className="p-3 rounded-xl bg-blue-50/80 border border-blue-100 text-xs text-blue-900 space-y-1">
+                        <div className="font-bold flex items-center gap-1.5 text-blue-900">
+                          <HelpCircle className="w-3.5 h-3.5 text-blue-600" />
+                          <span>{isDv ? 'ކޮމްޕިއުޓަރަށް ފޮންޓް އިންސްޓޯލްކުރާނެ ގޮތް:' : 'How to install Faruma or custom fonts on your PC:'}</span>
+                        </div>
+                        <p className="text-[11px] text-blue-700 leading-relaxed">
+                          {isDv
+                            ? 'މަތީގައިވާ "ފަރުމާ ފޮންޓް ޑައުންލޯޑް" ފިއްތަވާލައްވައި ފަރުމާ ފޮންޓް ސޭވްކުރައްވާ. ދެން ފައިލަށް ޑަބަލް ކްލިކްކޮށް "Install" އަށް ފިއްތަވާ.'
+                            : 'Click "Download Faruma.ttf" above. On Windows, right-click the file and click "Install for all users". On Mac, double-click the file and click "Install Font".'}
+                        </p>
+                      </div>
                     </div>
 
                     <div className="space-y-1.5">

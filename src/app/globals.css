@@ -17,23 +17,23 @@
 
 @layer base {
   body {
-    font-family: 'Inter', 'Faruma', sans-serif;
+    font-family: 'Inter', var(--font-dhivehi-custom, 'Faruma'), 'Faruma', sans-serif;
     @apply bg-slate-50 text-slate-900 antialiased selection:bg-sky-600 selection:text-white;
   }
 }
 
-/* Native Dhivehi Thaana typography using Faruma exclusively */
+/* Configurable Native Dhivehi Thaana typography */
 [dir="rtl"],
 .font-thaana,
 .font-faruma,
 .thaana-text {
-  font-family: 'Faruma', sans-serif !important;
+  font-family: var(--font-dhivehi-custom, 'Faruma'), 'Faruma', sans-serif !important;
   line-height: 1.85;
   letter-spacing: 0;
 }
 
 .thaana-heading {
-  font-family: 'Faruma', sans-serif !important;
+  font-family: var(--font-dhivehi-custom, 'Faruma'), 'Faruma', sans-serif !important;
   line-height: 1.5;
 }
 
