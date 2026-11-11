@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/components/AppProvider';
-import { LogIn, Lock, User, Globe } from 'lucide-react';
+import { LogIn, Lock, User, Globe, Eye, EyeOff } from 'lucide-react';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -15,6 +15,7 @@ export default function LoginPage() {
 
   const [usernameOrEmail, setUsernameOrEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -191,16 +192,39 @@ export default function LoginPage() {
                   }`}
                 />
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   dir="ltr"
                   className={`w-full py-2.5 rounded-xl border border-slate-700 bg-slate-950 text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:outline-none transition ${
-                    isDv ? 'pr-10 pl-4' : 'pl-10 pr-4'
+                    isDv ? 'pr-10 pl-10' : 'pl-10 pr-10'
                   }`}
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className={`absolute top-2.5 p-1 rounded-lg text-slate-400 hover:text-white transition cursor-pointer ${
+                    isDv ? 'left-2.5' : 'right-2.5'
+                  }`}
+                  title={
+                    showPassword
+                      ? isDv
+                        ? 'ޕާސްވޯޑް ފޮރުވާ'
+                        : 'Hide password'
+                      : isDv
+                      ? 'ޕާސްވޯޑް ދައްކާ'
+                      : 'Show password'
+                  }
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? (
+                    <EyeOff className="w-4 h-4 text-sky-400" />
+                  ) : (
+                    <Eye className="w-4 h-4 text-slate-400 hover:text-slate-200" />
+                  )}
+                </button>
               </div>
             </div>
 

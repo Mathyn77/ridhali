@@ -1,5 +1,5 @@
 import { prisma } from '../src/lib/prisma';
-import { hashPassword } from '../src/lib/auth';
+import { hashPassword, verifyPassword } from '../src/lib/auth';
 
 async function main() {
   console.log('=== RIDHALI INITIAL ADMINISTRATOR SETUP ===\n');
@@ -11,44 +11,74 @@ async function main() {
     process.exit(1);
   }
 
-  console.log(`Testing connection to database (${dbUrl.startsWith('file:') ? 'Local SQLite' : 'PostgreSQL'})...`);
+  const isSqlite = dbUrl.startsWith('file:');
+  console.log(`Connecting to database (${isSqlite ? 'SQLite' : 'PostgreSQL'})...`);
+
   try {
     await prisma.$queryRaw`SELECT 1`;
-    console.log('✅ PostgreSQL connection verified successfully.\n');
+    console.log('✅ Database connection verified successfully.\n');
   } catch (err: unknown) {
     const error = err as Error;
-    console.log('❌ Unable to connect to PostgreSQL database.');
+    console.log('❌ Unable to connect to database.');
     console.log(`Error: ${error.message}\n`);
-    console.log('Please ensure the PostgreSQL server is running and accessible.');
     process.exit(1);
   }
 
+  const targetUsername = (process.env.INITIAL_ADMIN_USERNAME || 'ridhali').toLowerCase().trim();
+  const targetEmail = (process.env.INITIAL_ADMIN_EMAIL || `${targetUsername}@ridhali.mv`).toLowerCase().trim();
+  const targetPassword = process.env.INITIAL_ADMIN_PASSWORD || 'ridhali#36';
+  const shouldResetPassword = process.env.RESET_ADMIN_PASSWORD === 'true';
+
   // Check if initial administrator exists
-  console.log('Checking for existing administrator account...');
+  console.log(`Checking for administrator account "${targetUsername}" (${targetEmail})...`);
   const existingUser = await prisma.user.findFirst({
     where: {
       OR: [
-        { email: 'ridhali@ridhali.mv' },
-        { name: 'ridhali' },
+        { email: targetEmail },
+        { name: targetUsername },
       ],
     },
   });
 
   if (existingUser) {
-    console.log(`ℹ️ Initial administrator already exists (ID: ${existingUser.id}, Username: ${existingUser.name}, Role: ${existingUser.role}).`);
-    console.log('No duplicate account created.');
+    console.log(`ℹ️ Administrator account already exists:`);
+    console.log(`   User ID:  ${existingUser.id}`);
+    console.log(`   Username: ${existingUser.name}`);
+    console.log(`   Email:    ${existingUser.email}`);
+    console.log(`   Role:     ${existingUser.role}`);
+
+    const isCurrentPasswordValid = await verifyPassword(targetPassword, existingUser.passwordHash);
+    console.log(`   Password verified: ${isCurrentPasswordValid ? 'YES' : 'NO'}`);
+
+    if (shouldResetPassword || !isCurrentPasswordValid) {
+      if (shouldResetPassword) {
+        console.log(`🔄 RESET_ADMIN_PASSWORD requested. Resetting password for "${existingUser.name}"...`);
+        const newHash = await hashPassword(targetPassword);
+        await prisma.user.update({
+          where: { id: existingUser.id },
+          data: {
+            passwordHash: newHash,
+            accountStatus: 'ACTIVE',
+            isActive: true,
+          },
+        });
+        console.log(`✅ Administrator password reset successfully to: "${targetPassword}"`);
+      } else {
+        console.log(`💡 Note: Current password in database differs from default "${targetPassword}". Set RESET_ADMIN_PASSWORD=true to reset if forgotten.`);
+      }
+    }
     return;
   }
 
   // Create initial administrator
-  console.log('Creating initial administrator account: "ridhali"...');
-  const passwordHash = await hashPassword('ridhali#36');
+  console.log(`Creating initial administrator account: "${targetUsername}"...`);
+  const passwordHash = await hashPassword(targetPassword);
 
   const admin = await prisma.user.create({
     data: {
-      name: 'ridhali',
+      name: targetUsername,
       nameDv: 'ރިދަލި އެޑްމިން',
-      email: 'ridhali@ridhali.mv',
+      email: targetEmail,
       passwordHash,
       role: 'SUPER_ADMIN',
       granularPermissions: JSON.stringify([
@@ -63,6 +93,8 @@ async function main() {
         'view_analytics',
         'moderate_comments',
         'review_content',
+        'manage_builder',
+        'view_dashboard',
       ]),
       accountStatus: 'ACTIVE',
       assignedLanguage: 'both',
@@ -75,8 +107,9 @@ async function main() {
   console.log(`   User ID:  ${admin.id}`);
   console.log(`   Username: ${admin.name}`);
   console.log(`   Email:    ${admin.email}`);
+  console.log(`   Password: ${targetPassword}`);
   console.log(`   Role:     ${admin.role}`);
-  console.log('\nSetup complete.');
+  console.log('\nInitial setup complete.');
 }
 
 main()
@@ -87,4 +120,3 @@ main()
   .finally(async () => {
     await prisma.$disconnect();
   });
-
