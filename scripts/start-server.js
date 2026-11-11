@@ -17,7 +17,7 @@ try {
   if (pushResult.status === 0) {
     console.log('✅ Database schema synchronized.');
   } else {
-    console.warn('⚠️ Warning: prisma db push returned non-zero exit code.');
+    console.warn('⚠️ Warning: prisma db push returned exit code ' + pushResult.status);
   }
 } catch (err) {
   console.warn('⚠️ Database sync warning:', err.message);
@@ -26,13 +26,12 @@ try {
 // 2. Ensure initial administrator exists
 console.log('👤 Step 2: Checking initial administrator account...');
 try {
-  const initResult = spawnSync('npx', ['tsx', 'scripts/init-admin.ts'], {
+  const initResult = spawnSync('node', ['scripts/init-admin.cjs'], {
     stdio: 'inherit',
     env: process.env,
-    shell: true,
   });
   if (initResult.status === 0) {
-    console.log('✅ Administrator account verified/ready.');
+    console.log('✅ Administrator account ready.');
   }
 } catch (err) {
   console.warn('⚠️ Admin init warning:', err.message);
@@ -59,4 +58,3 @@ process.on('SIGTERM', () => {
 process.on('SIGINT', () => {
   server.kill('SIGINT');
 });
-
