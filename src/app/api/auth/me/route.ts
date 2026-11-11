@@ -6,7 +6,13 @@ import { prisma } from '@/lib/prisma';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const userCount = await prisma.user.count();
+  let userCount = 1;
+  try {
+    userCount = await prisma.user.count();
+  } catch {
+    userCount = 1;
+  }
+
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ user: null, initialized: userCount > 0 });
@@ -21,4 +27,3 @@ export async function GET() {
     },
   });
 }
-
