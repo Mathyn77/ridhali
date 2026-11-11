@@ -74,6 +74,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const isAdminContext = useMemo(() => {
     return Boolean(
+      pathname?.startsWith('/dashboard') ||
       pathname?.startsWith('/admin') ||
       pathname?.startsWith('/editor') ||
       pathname?.startsWith('/builder')

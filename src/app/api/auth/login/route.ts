@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
       permissions.includes('manage_settings') ||
       permissions.includes('view_dashboard')
     ) {
-      redirectUrl = '/admin';
+      redirectUrl = '/dashboard';
     } else {
       redirectUrl = '/editor';
     }

@@ -6,11 +6,9 @@
   "scripts": {
     "dev": "next dev -p 3636",
     "dev:public": "next dev -p 3636",
-    "dev:portal": "node scripts/start-portal.js",
     "init:admin": "tsx scripts/init-admin.ts",
     "build": "prisma generate && next build",
     "start": "next start -p 3636",
-    "start:portal": "next start -p 3635",
     "lint": "next lint",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",

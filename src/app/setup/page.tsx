@@ -51,7 +51,7 @@ export default function InitialSetupPage() {
       }
 
       await refreshAuth();
-      router.push('/admin');
+      router.push('/dashboard');
     } catch {
       setError('Network error while initializing platform');
       setSubmitting(false);

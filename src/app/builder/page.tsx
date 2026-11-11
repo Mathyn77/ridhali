@@ -506,7 +506,7 @@ function RidhaliVisualPageBuilder() {
         <div className="max-w-[1700px] mx-auto flex flex-wrap items-center justify-between gap-3">
           {/* Left: Brand, Page Switcher & Title */}
           <div className="flex items-center gap-3">
-            <Link href="/admin" className="flex items-center gap-2 group">
+            <Link href="/dashboard" className="flex items-center gap-2 group">
               <img
                 src="/ridhali-logo.png"
                 alt="Ridhali"

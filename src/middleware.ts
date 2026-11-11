@@ -6,18 +6,9 @@ const encodedKey = new TextEncoder().encode(SECRET_KEY);
 const SESSION_COOKIE_NAME = 'ridhali_session';
 
 export async function middleware(req: NextRequest) {
-  const host = req.headers.get('host') || '';
   const { pathname, search } = req.nextUrl;
 
-  const publicPort = process.env.PUBLIC_PORT || '3636';
-  const portalPort = process.env.PORTAL_PORT || '3635';
-
-  const isPortalHost = host.includes(`:${portalPort}`) || host.startsWith('portal.');
-  const isPublicHost = host.includes(`:${publicPort}`) || (!isPortalHost && !host.includes(`:${portalPort}`));
-
-  const portalBase = process.env.PORTAL_URL || `http://${req.nextUrl.hostname}:${portalPort}`;
-
-  // Skip Next.js internal requests and API calls
+  // Skip Next.js internal requests, API calls, and static files
   if (
     pathname.startsWith('/_next') ||
     pathname.startsWith('/api') ||
@@ -38,80 +29,82 @@ export async function middleware(req: NextRequest) {
     }
   }
 
-  // 1. PUBLIC WEBSITE RULES (Port 3636 or public domain)
-  if (isPublicHost && !isPortalHost) {
-    // Private administrative & editorial routes are not served directly on the public domain/port.
-    // Redirect any direct navigation attempts to the dedicated Portal on port 3635.
-    const portalRoutes = ['/admin', '/editor', '/builder', '/login', '/setup'];
-    const matchedPortalRoute = portalRoutes.some(
-      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
-    );
+  const role = sessionPayload?.role || '';
+  const permissions = sessionPayload?.permissions || [];
+  const isAdmin =
+    role === 'SUPER_ADMIN' ||
+    role === 'ADMIN' ||
+    permissions.includes('view_dashboard') ||
+    permissions.includes('manage_settings') ||
+    permissions.includes('manage_users');
 
-    if (matchedPortalRoute) {
-      const targetUrl = new URL(`${pathname}${search}`, portalBase);
-      return NextResponse.redirect(targetUrl);
+  // 1. Redirect legacy /admin routes to /dashboard
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+    const dashboardSubPath = pathname.replace(/^\/admin/, '/dashboard');
+    return NextResponse.redirect(new URL(`${dashboardSubPath}${search}`, req.url));
+  }
+
+  // 2. Redirect legacy /portal routes
+  if (pathname === '/portal' || pathname.startsWith('/portal/')) {
+    if (!sessionPayload) {
+      return NextResponse.redirect(new URL('/login', req.url));
     }
+    return NextResponse.redirect(new URL(isAdmin ? '/dashboard' : '/editor', req.url));
+  }
 
+  // 3. Shared Login Page (/login)
+  if (pathname === '/login') {
+    if (sessionPayload) {
+      // User is already logged in, route to appropriate dashboard
+      const target = isAdmin ? '/dashboard' : (role === 'EDITOR' || role === 'AUTHOR') ? '/editor' : '/';
+      return NextResponse.redirect(new URL(target, req.url));
+    }
     return NextResponse.next();
   }
 
-  // 2. PRIVATE MANAGEMENT PORTAL RULES (Port 3635 or portal domain)
-  if (isPortalHost) {
-    // Legacy /portal path redirect to /editor or /login
-    if (pathname === '/portal' || pathname.startsWith('/portal/')) {
-      if (!sessionPayload) {
-        return NextResponse.redirect(new URL('/login', req.url));
-      }
-      return NextResponse.redirect(new URL('/editor', req.url));
+  // 4. Protected Admin Dashboard (/dashboard)
+  if (pathname.startsWith('/dashboard')) {
+    if (!sessionPayload) {
+      return NextResponse.redirect(
+        new URL(`/login?redirect=${encodeURIComponent(pathname + search)}`, req.url)
+      );
     }
-
-    // Portal root -> redirect to role dashboard or login
-    if (pathname === '/') {
-      if (!sessionPayload) {
-        return NextResponse.redirect(new URL('/login', req.url));
-      }
-      if (sessionPayload.role === 'SUPER_ADMIN' || sessionPayload.role === 'ADMIN') {
-        return NextResponse.redirect(new URL('/admin', req.url));
-      }
-      return NextResponse.redirect(new URL('/editor', req.url));
+    if (!isAdmin) {
+      return NextResponse.redirect(new URL('/editor?notice=restricted', req.url));
     }
-
-    // Login page: if already logged in, route to appropriate dashboard
-    if (pathname === '/login') {
-      if (sessionPayload) {
-        if (sessionPayload.role === 'SUPER_ADMIN' || sessionPayload.role === 'ADMIN') {
-          return NextResponse.redirect(new URL('/admin', req.url));
-        }
-        return NextResponse.redirect(new URL('/editor', req.url));
-      }
-      return NextResponse.next();
-    }
-
-    // Admin-only areas: /admin, /builder, /setup
-    if (
-      pathname.startsWith('/admin') ||
-      pathname.startsWith('/builder') ||
-      pathname.startsWith('/setup')
-    ) {
-      if (!sessionPayload) {
-        return NextResponse.redirect(new URL(`/login?redirect=${encodeURIComponent(pathname + search)}`, req.url));
-      }
-      const role = sessionPayload.role || '';
-      if (role !== 'SUPER_ADMIN' && role !== 'ADMIN') {
-        return NextResponse.redirect(new URL('/editor?notice=restricted', req.url));
-      }
-      return NextResponse.next();
-    }
-
-    // Editorial areas: /editor
-    if (pathname.startsWith('/editor')) {
-      if (!sessionPayload) {
-        return NextResponse.redirect(new URL(`/login?redirect=${encodeURIComponent(pathname + search)}`, req.url));
-      }
-      return NextResponse.next();
-    }
+    return NextResponse.next();
   }
 
+  // 5. Visual Page Builder (/builder)
+  if (pathname.startsWith('/builder')) {
+    if (!sessionPayload) {
+      return NextResponse.redirect(
+        new URL(`/login?redirect=${encodeURIComponent(pathname + search)}`, req.url)
+      );
+    }
+    if (!isAdmin && !permissions.includes('manage_builder')) {
+      return NextResponse.redirect(new URL('/editor?notice=restricted', req.url));
+    }
+    return NextResponse.next();
+  }
+
+  // 6. Editorial Area (/editor)
+  if (pathname.startsWith('/editor')) {
+    if (!sessionPayload) {
+      return NextResponse.redirect(
+        new URL(`/login?redirect=${encodeURIComponent(pathname + search)}`, req.url)
+      );
+    }
+    return NextResponse.next();
+  }
+
+  // 7. System Setup (/setup)
+  if (pathname.startsWith('/setup')) {
+    return NextResponse.next();
+  }
+
+  // 8. Public Website (/, /article/*, /category/*, /page/*, etc.)
+  // Public visitors can freely access all public content without authentication
   return NextResponse.next();
 }
 
@@ -120,4 +113,3 @@ export const config = {
     '/((?!_next/static|_next/image|favicon.ico|Faruma.otf|.*\\.(?:svg|png|jpg|jpeg|gif|webp|woff|woff2)$).*)',
   ],
 };
-

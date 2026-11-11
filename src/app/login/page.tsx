@@ -47,11 +47,11 @@ export default function LoginPage() {
       } else {
         const role = data.user?.role;
         if (role === 'SUPER_ADMIN' || role === 'ADMIN') {
-          router.push('/admin');
+          router.push('/dashboard');
         } else if (role === 'EDITOR' || role === 'AUTHOR') {
           router.push('/editor');
         } else {
-          router.push('/portal');
+          router.push('/');
         }
       }
     } catch {
@@ -73,10 +73,10 @@ export default function LoginPage() {
             />
             <div>
               <div className="font-extrabold text-sm md:text-base tracking-tight font-thaana">
-                ރިދަލި ޔޫޒަރ ޕޯޓަލް
+                ރިދަލި އޮންލައިން މީޑިއާ
               </div>
               <div className="text-[10px] text-slate-400 font-mono tracking-wider uppercase">
-                RIDHALI USER & ADMIN PORTAL
+                RIDHALI USER & EDITORIAL CONTROL CENTER
               </div>
             </div>
           </div>
@@ -96,7 +96,7 @@ export default function LoginPage() {
         <div className="bg-slate-950 border border-slate-800 rounded-3xl shadow-2xl p-6 sm:p-8 max-w-md w-full space-y-6">
           <div className="text-center space-y-2">
             <h1 className={`text-xl sm:text-2xl font-black text-white ${isDv ? 'font-thaana text-2xl' : ''}`}>
-              {isDv ? 'ޕޯޓަލް އަށް ވަދެވަޑައިގަންނަވާ' : 'Sign In to Ridhali Portal'}
+              {isDv ? 'އެކައުންޓަށް ވަންނަވާ' : 'Sign In to Ridhali'}
             </h1>
           </div>
 
