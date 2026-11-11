@@ -19,7 +19,7 @@ COPY . .
 
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
-ENV DATABASE_URL="file:/app/prisma/dev.db"
+ENV DATABASE_URL="file:./dev.db"
 
 # Generate Prisma Client (native + linux-musl-openssl-3.0.x)
 RUN npx prisma generate
@@ -37,7 +37,7 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3636
-ENV DATABASE_URL="file:/app/prisma/dev.db"
+ENV DATABASE_URL="file:./dev.db"
 ENV JWT_SECRET="ridhali-cms-secure-jwt-signing-secret-key-2026-v1"
 
 RUN addgroup --system --gid 1001 nodejs

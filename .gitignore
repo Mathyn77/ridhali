@@ -38,6 +38,7 @@ yarn-error.log*
 
 # SQLite Database & dev database files
 prisma/*.db
+!prisma/dev.db
 prisma/*.db-journal
 *.sqlite
 *.sqlite3

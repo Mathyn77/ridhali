@@ -4,6 +4,10 @@ console.log('----------------------------------------------------');
 console.log('   RIDHALI ONLINE MEDIA — CONTAINER RUNTIME INIT    ');
 console.log('----------------------------------------------------');
 
+if (!process.env.DATABASE_URL) {
+  process.env.DATABASE_URL = 'file:./dev.db';
+}
+
 const port = process.env.PORT || '3636';
 
 // 1. Ensure database schema is synchronized
