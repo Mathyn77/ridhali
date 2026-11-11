@@ -59,3 +59,4 @@ process.on('SIGTERM', () => {
 process.on('SIGINT', () => {
   server.kill('SIGINT');
 });
+
