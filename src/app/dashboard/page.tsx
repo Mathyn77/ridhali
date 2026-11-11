@@ -3281,8 +3281,8 @@ export default function DashboardPage() {
                             href={item.href}
                             target={item.href.startsWith('http') ? '_blank' : '_self'}
                             className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition ${item.id === 'builder'
-                                ? 'text-emerald-400 hover:bg-emerald-500/15'
-                                : 'text-slate-400 hover:bg-slate-900 hover:text-white'
+                              ? 'text-emerald-400 hover:bg-emerald-500/15'
+                              : 'text-slate-400 hover:bg-slate-900 hover:text-white'
                               }`}
                             title={isDv ? item.labelDv : item.labelEn}
                           >
@@ -3309,8 +3309,8 @@ export default function DashboardPage() {
                             setMobileDrawerOpen(false);
                           }}
                           className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition ${isActive
-                              ? 'bg-sky-600 text-white shadow-md'
-                              : 'text-slate-400 hover:bg-slate-900 hover:text-white'
+                            ? 'bg-sky-600 text-white shadow-md'
+                            : 'text-slate-400 hover:bg-slate-900 hover:text-white'
                             }`}
                           title={isDv ? item.labelDv : item.labelEn}
                         >
@@ -3389,12 +3389,12 @@ export default function DashboardPage() {
             {toast.text && (
               <div
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 animate-in fade-in ${toast.type === 'warn'
-                    ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                    : toast.type === 'error'
-                      ? 'bg-rose-100 text-rose-900 border border-rose-300'
-                      : toast.type === 'info'
-                        ? 'bg-sky-100 text-sky-900 border border-sky-300'
-                        : 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+                  ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                  : toast.type === 'error'
+                    ? 'bg-rose-100 text-rose-900 border border-rose-300'
+                    : toast.type === 'info'
+                      ? 'bg-sky-100 text-sky-900 border border-sky-300'
+                      : 'bg-emerald-100 text-emerald-900 border border-emerald-300'
                   }`}
               >
                 {toast.type === 'warn' ? (
@@ -3429,8 +3429,8 @@ export default function DashboardPage() {
                   if (!notificationsRead) setNotificationsRead(true);
                 }}
                 className={`relative p-2 rounded-xl transition ${notificationsOpen
-                    ? 'bg-sky-100 text-sky-700 ring-2 ring-sky-300'
-                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                  ? 'bg-sky-100 text-sky-700 ring-2 ring-sky-300'
+                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
                   }`}
                 title={isDv ? 'ނޮޓިފިކޭޝަންތައް' : 'Activity Notifications'}
                 aria-label="Activity Notifications"
@@ -3789,8 +3789,8 @@ export default function DashboardPage() {
                         type="button"
                         onClick={() => setAnalyticsRange('today')}
                         className={`px-3 py-1.5 rounded-lg transition ${analyticsRange === 'today'
-                            ? 'bg-slate-900 text-white shadow-sm'
-                            : 'text-slate-600 hover:text-slate-900'
+                          ? 'bg-slate-900 text-white shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
                           }`}
                       >
                         {isDv ? 'މިއަދު' : 'Today'}
@@ -3799,8 +3799,8 @@ export default function DashboardPage() {
                         type="button"
                         onClick={() => setAnalyticsRange('7d')}
                         className={`px-3 py-1.5 rounded-lg transition ${analyticsRange === '7d'
-                            ? 'bg-slate-900 text-white shadow-sm'
-                            : 'text-slate-600 hover:text-slate-900'
+                          ? 'bg-slate-900 text-white shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
                           }`}
                       >
                         {isDv ? 'ފާއިތުވި 7 ދުވަސް' : 'Last 7 Days'}
@@ -3809,8 +3809,8 @@ export default function DashboardPage() {
                         type="button"
                         onClick={() => setAnalyticsRange('30d')}
                         className={`px-3 py-1.5 rounded-lg transition ${analyticsRange === '30d'
-                            ? 'bg-slate-900 text-white shadow-sm'
-                            : 'text-slate-600 hover:text-slate-900'
+                          ? 'bg-slate-900 text-white shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
                           }`}
                       >
                         {isDv ? 'ފާއިތުވި 30 ދުވަސް' : 'Last 30 Days'}
@@ -3819,8 +3819,8 @@ export default function DashboardPage() {
                         type="button"
                         onClick={() => setAnalyticsRange('12m')}
                         className={`px-3 py-1.5 rounded-lg transition ${analyticsRange === '12m'
-                            ? 'bg-slate-900 text-white shadow-sm'
-                            : 'text-slate-600 hover:text-slate-900'
+                          ? 'bg-slate-900 text-white shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
                           }`}
                       >
                         {isDv ? '12 މަސް' : 'Last 12 Months'}
@@ -3915,8 +3915,8 @@ export default function DashboardPage() {
                                 <div
                                   style={{ height: `${barHeight}px` }}
                                   className={`w-full max-w-[28px] rounded-t-md transition-all duration-300 ${isZero
-                                      ? 'bg-slate-200 dark:bg-slate-700/60'
-                                      : 'bg-sky-500 hover:bg-sky-600 group-hover:scale-105'
+                                    ? 'bg-slate-200 dark:bg-slate-700/60'
+                                    : 'bg-sky-500 hover:bg-sky-600 group-hover:scale-105'
                                     }`}
                                   title={`${bar.fullLabel}: ${bar.val} views`}
                                 />
@@ -4119,12 +4119,12 @@ export default function DashboardPage() {
                                 <td className="py-3 px-3 whitespace-nowrap">
                                   <span
                                     className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${art.status === 'PUBLISHED'
-                                        ? 'bg-emerald-100 text-emerald-800'
-                                        : art.status === 'REVIEW'
-                                          ? 'bg-sky-100 text-sky-800'
-                                          : art.status === 'SCHEDULED'
-                                            ? 'bg-purple-100 text-purple-800'
-                                            : 'bg-amber-100 text-amber-800'
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : art.status === 'REVIEW'
+                                        ? 'bg-sky-100 text-sky-800'
+                                        : art.status === 'SCHEDULED'
+                                          ? 'bg-purple-100 text-purple-800'
+                                          : 'bg-amber-100 text-amber-800'
                                       }`}
                                   >
                                     {art.status}
@@ -4332,8 +4332,8 @@ export default function DashboardPage() {
                               </span>
                               <span
                                 className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase ${c.approved
-                                    ? 'bg-emerald-100 text-emerald-800'
-                                    : 'bg-amber-100 text-amber-800'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-amber-100 text-amber-800'
                                   }`}
                               >
                                 {c.approved ? 'Live' : 'Pending'}
@@ -5266,24 +5266,24 @@ export default function DashboardPage() {
                                       }
                                       title="Toggle Publish / Draft"
                                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold transition hover:opacity-85 ${art.status === 'PUBLISHED'
-                                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                          : art.status === 'REVIEW'
-                                            ? 'bg-sky-50 text-sky-700 border border-sky-200'
-                                            : art.status === 'SCHEDULED'
-                                              ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                                              : art.status === 'ARCHIVED'
-                                                ? 'bg-slate-100 text-slate-600 border border-slate-200'
-                                                : 'bg-amber-50 text-amber-800 border border-amber-200'
+                                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                        : art.status === 'REVIEW'
+                                          ? 'bg-sky-50 text-sky-700 border border-sky-200'
+                                          : art.status === 'SCHEDULED'
+                                            ? 'bg-purple-50 text-purple-700 border border-purple-200'
+                                            : art.status === 'ARCHIVED'
+                                              ? 'bg-slate-100 text-slate-600 border border-slate-200'
+                                              : 'bg-amber-50 text-amber-800 border border-amber-200'
                                         }`}
                                     >
                                       <span
                                         className={`w-1.5 h-1.5 rounded-full ${art.status === 'PUBLISHED'
-                                            ? 'bg-emerald-500'
-                                            : art.status === 'REVIEW'
-                                              ? 'bg-sky-500'
-                                              : art.status === 'SCHEDULED'
-                                                ? 'bg-purple-500'
-                                                : 'bg-amber-500'
+                                          ? 'bg-emerald-500'
+                                          : art.status === 'REVIEW'
+                                            ? 'bg-sky-500'
+                                            : art.status === 'SCHEDULED'
+                                              ? 'bg-purple-500'
+                                              : 'bg-amber-500'
                                           }`}
                                       />
                                       <span>
@@ -5343,8 +5343,8 @@ export default function DashboardPage() {
                                       {isDropdownOpen && (
                                         <div
                                           className={`absolute z-50 w-52 bg-white rounded-2xl shadow-2xl border border-slate-200 py-1.5 text-xs text-left animate-in fade-in ${isLastRows
-                                              ? 'bottom-full mb-1.5 origin-bottom-right'
-                                              : 'top-full mt-1.5 origin-top-right'
+                                            ? 'bottom-full mb-1.5 origin-bottom-right'
+                                            : 'top-full mt-1.5 origin-top-right'
                                             } ${isDv ? 'left-0 text-right origin-bottom-left' : 'right-0 text-left'}`}
                                         >
                                           {/* Preview Link */}
@@ -5474,8 +5474,8 @@ export default function DashboardPage() {
                                 type="button"
                                 onClick={() => setContentPage(pageNum)}
                                 className={`w-8 h-8 rounded-lg font-bold text-xs transition ${contentPage === pageNum
-                                    ? 'bg-blue-600 text-white shadow-xs'
-                                    : 'border border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                                  ? 'bg-blue-600 text-white shadow-xs'
+                                  : 'border border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
                                   }`}
                               >
                                 {pageNum}
@@ -6207,8 +6207,8 @@ export default function DashboardPage() {
                                   <td className="py-3 px-3 text-center">
                                     <span
                                       className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${isPublished
-                                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                          : 'bg-sky-50 text-sky-700 border border-sky-200'
+                                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                        : 'bg-sky-50 text-sky-700 border border-sky-200'
                                         }`}
                                     >
                                       {isPublished ? 'Published' : 'Draft'}
@@ -6281,8 +6281,8 @@ export default function DashboardPage() {
                                         {pageDropdownOpenId === pageItem.id && (
                                           <div
                                             className={`absolute z-30 w-52 bg-white rounded-2xl shadow-2xl border border-slate-200 py-1.5 text-xs text-left animate-in fade-in ${isLastRows
-                                                ? 'bottom-full mb-1.5 origin-bottom-right'
-                                                : 'top-full mt-1.5 origin-top-right'
+                                              ? 'bottom-full mb-1.5 origin-bottom-right'
+                                              : 'top-full mt-1.5 origin-top-right'
                                               } ${isDv ? 'left-0 text-right origin-bottom-left' : 'right-0 text-left'}`}
                                           >
                                             <Link
@@ -6381,8 +6381,8 @@ export default function DashboardPage() {
                               type="button"
                               onClick={() => setPagesCurrentPage(pageNum)}
                               className={`w-7 h-7 rounded-lg text-xs font-bold transition ${isActive
-                                  ? 'bg-blue-600 text-white shadow-xs'
-                                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                                ? 'bg-blue-600 text-white shadow-xs'
+                                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
                                 }`}
                             >
                               {pageNum}
@@ -7200,8 +7200,8 @@ export default function DashboardPage() {
                               type="button"
                               onClick={() => setCommentPage(pageNum)}
                               className={`w-7 h-7 rounded-lg text-xs font-bold transition ${isActive
-                                  ? 'bg-blue-600 text-white shadow-xs'
-                                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                                ? 'bg-blue-600 text-white shadow-xs'
+                                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
                                 }`}
                             >
                               {pageNum}
@@ -7496,8 +7496,8 @@ export default function DashboardPage() {
                                 );
                               }}
                               className={`px-4 py-2 rounded-xl text-white font-bold shadow-sm transition ${inspectingComment.approved
-                                  ? 'bg-amber-600 hover:bg-amber-700'
-                                  : 'bg-emerald-600 hover:bg-emerald-700'
+                                ? 'bg-amber-600 hover:bg-amber-700'
+                                : 'bg-emerald-600 hover:bg-emerald-700'
                                 }`}
                             >
                               {inspectingComment.approved ? 'Hold / Unapprove' : 'Approve Comment'}
@@ -7951,8 +7951,8 @@ export default function DashboardPage() {
                                   <td className="py-3 px-3 text-center">
                                     <span
                                       className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${isPublished
-                                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                          : 'bg-sky-50 text-sky-700 border border-sky-200'
+                                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                        : 'bg-sky-50 text-sky-700 border border-sky-200'
                                         }`}
                                     >
                                       {isPublished ? 'Published' : 'Draft'}
@@ -8075,8 +8075,8 @@ export default function DashboardPage() {
                               type="button"
                               onClick={() => setCategoryPage(pageNum)}
                               className={`w-7 h-7 rounded-lg text-xs font-bold transition ${isActive
-                                  ? 'bg-blue-600 text-white shadow-xs'
-                                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                                ? 'bg-blue-600 text-white shadow-xs'
+                                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
                                 }`}
                             >
                               {pageNum}
@@ -8437,8 +8437,8 @@ export default function DashboardPage() {
                                     )
                                   }
                                   className={`w-7 h-7 rounded-lg transition-transform ${editingCategoryRecord.color === col
-                                      ? 'scale-110 ring-2 ring-offset-2 ring-slate-900'
-                                      : 'hover:scale-105'
+                                    ? 'scale-110 ring-2 ring-offset-2 ring-slate-900'
+                                    : 'hover:scale-105'
                                     }`}
                                   style={{ backgroundColor: col }}
                                   title={col}
@@ -8882,8 +8882,8 @@ export default function DashboardPage() {
                         type="button"
                         onClick={() => setMediaViewMode('grid')}
                         className={`p-1.5 rounded-lg transition ${mediaViewMode === 'grid'
-                            ? 'bg-white shadow-xs text-blue-600'
-                            : 'text-slate-400 hover:text-slate-700'
+                          ? 'bg-white shadow-xs text-blue-600'
+                          : 'text-slate-400 hover:text-slate-700'
                           }`}
                         title="Grid View"
                       >
@@ -8893,8 +8893,8 @@ export default function DashboardPage() {
                         type="button"
                         onClick={() => setMediaViewMode('list')}
                         className={`p-1.5 rounded-lg transition ${mediaViewMode === 'list'
-                            ? 'bg-white shadow-xs text-blue-600'
-                            : 'text-slate-400 hover:text-slate-700'
+                          ? 'bg-white shadow-xs text-blue-600'
+                          : 'text-slate-400 hover:text-slate-700'
                           }`}
                         title="Detailed List View"
                       >
@@ -9059,8 +9059,8 @@ export default function DashboardPage() {
                                     {isDropdownOpen && (
                                       <div
                                         className={`absolute z-50 w-48 bg-white rounded-2xl shadow-2xl border border-slate-200 py-1.5 text-xs text-left animate-in fade-in ${isLastRows
-                                            ? 'bottom-full mb-1.5 origin-bottom-right'
-                                            : 'top-full mt-1.5 origin-top-right'
+                                          ? 'bottom-full mb-1.5 origin-bottom-right'
+                                          : 'top-full mt-1.5 origin-top-right'
                                           } right-0 ${isDv ? 'left-0 right-auto text-right origin-top-left' : ''
                                           }`}
                                       >
@@ -9296,8 +9296,8 @@ export default function DashboardPage() {
                               type="button"
                               onClick={() => setMediaPage(pageNum)}
                               className={`w-7 h-7 rounded-lg text-xs font-bold transition ${isActive
-                                  ? 'bg-blue-600 text-white shadow-xs'
-                                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                                ? 'bg-blue-600 text-white shadow-xs'
+                                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
                                 }`}
                             >
                               {pageNum}
@@ -9335,8 +9335,8 @@ export default function DashboardPage() {
                             setMediaPage(1);
                           }}
                           className={`w-full flex items-center justify-between p-2 rounded-xl transition font-semibold text-left ${mediaFolderFilter === 'ALL'
-                              ? 'bg-blue-50 text-blue-700'
-                              : 'text-slate-700 hover:bg-slate-50'
+                            ? 'bg-blue-50 text-blue-700'
+                            : 'text-slate-700 hover:bg-slate-50'
                             }`}
                         >
                           <div className="flex items-center gap-2.5">
@@ -9356,8 +9356,8 @@ export default function DashboardPage() {
                             setMediaPage(1);
                           }}
                           className={`w-full flex items-center justify-between p-2 rounded-xl transition font-semibold text-left ${mediaFolderFilter === 'images'
-                              ? 'bg-blue-50 text-blue-700'
-                              : 'text-slate-700 hover:bg-slate-50'
+                            ? 'bg-blue-50 text-blue-700'
+                            : 'text-slate-700 hover:bg-slate-50'
                             }`}
                         >
                           <div className="flex items-center gap-2.5">
@@ -9377,8 +9377,8 @@ export default function DashboardPage() {
                             setMediaPage(1);
                           }}
                           className={`w-full flex items-center justify-between p-2 rounded-xl transition font-semibold text-left ${mediaFolderFilter === 'videos'
-                              ? 'bg-blue-50 text-blue-700'
-                              : 'text-slate-700 hover:bg-slate-50'
+                            ? 'bg-blue-50 text-blue-700'
+                            : 'text-slate-700 hover:bg-slate-50'
                             }`}
                         >
                           <div className="flex items-center gap-2.5">
@@ -9398,8 +9398,8 @@ export default function DashboardPage() {
                             setMediaPage(1);
                           }}
                           className={`w-full flex items-center justify-between p-2 rounded-xl transition font-semibold text-left ${mediaFolderFilter === 'documents'
-                              ? 'bg-blue-50 text-blue-700'
-                              : 'text-slate-700 hover:bg-slate-50'
+                            ? 'bg-blue-50 text-blue-700'
+                            : 'text-slate-700 hover:bg-slate-50'
                             }`}
                         >
                           <div className="flex items-center gap-2.5">
@@ -10263,8 +10263,8 @@ export default function DashboardPage() {
                       setMenuViewMode('table');
                     }}
                     className={`pb-3 flex items-center gap-2 transition ${menuActiveTab === 'menus'
-                        ? 'border-b-2 border-blue-600 text-blue-600 font-extrabold'
-                        : 'text-slate-500 hover:text-slate-800'
+                      ? 'border-b-2 border-blue-600 text-blue-600 font-extrabold'
+                      : 'text-slate-500 hover:text-slate-800'
                       }`}
                   >
                     <ListIcon className="w-4 h-4" />
@@ -10277,8 +10277,8 @@ export default function DashboardPage() {
                       setMenuActiveTab('locations');
                     }}
                     className={`pb-3 flex items-center gap-2 transition ${menuActiveTab === 'locations'
-                        ? 'border-b-2 border-blue-600 text-blue-600 font-extrabold'
-                        : 'text-slate-500 hover:text-slate-800'
+                      ? 'border-b-2 border-blue-600 text-blue-600 font-extrabold'
+                      : 'text-slate-500 hover:text-slate-800'
                       }`}
                   >
                     <Compass className="w-4 h-4" />
@@ -10614,8 +10614,8 @@ export default function DashboardPage() {
                                     type="button"
                                     onClick={() => setMenuTablePage(num)}
                                     className={`w-7 h-7 rounded-lg text-xs font-bold transition ${safeCurrentPage === num
-                                        ? 'bg-blue-600 text-white shadow-xs'
-                                        : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                                      ? 'bg-blue-600 text-white shadow-xs'
+                                      : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
                                       }`}
                                   >
                                     {num}
@@ -10868,8 +10868,8 @@ export default function DashboardPage() {
                                 type="button"
                                 onClick={() => setMenuSourceTab('PAGE')}
                                 className={`flex-1 py-1.5 rounded-lg transition ${menuSourceTab === 'PAGE'
-                                    ? 'bg-white text-slate-900 shadow-2xs'
-                                    : 'hover:text-slate-900'
+                                  ? 'bg-white text-slate-900 shadow-2xs'
+                                  : 'hover:text-slate-900'
                                   }`}
                               >
                                 {isDv ? 'ޞަފްޙާތައް' : 'CMS Page'}
@@ -10878,8 +10878,8 @@ export default function DashboardPage() {
                                 type="button"
                                 onClick={() => setMenuSourceTab('CATEGORY')}
                                 className={`flex-1 py-1.5 rounded-lg transition ${menuSourceTab === 'CATEGORY'
-                                    ? 'bg-white text-slate-900 shadow-2xs'
-                                    : 'hover:text-slate-900'
+                                  ? 'bg-white text-slate-900 shadow-2xs'
+                                  : 'hover:text-slate-900'
                                   }`}
                               >
                                 {isDv ? 'ބައިތައް' : 'Category'}
@@ -10888,8 +10888,8 @@ export default function DashboardPage() {
                                 type="button"
                                 onClick={() => setMenuSourceTab('CUSTOM')}
                                 className={`flex-1 py-1.5 rounded-lg transition ${menuSourceTab === 'CUSTOM'
-                                    ? 'bg-white text-slate-900 shadow-2xs'
-                                    : 'hover:text-slate-900'
+                                  ? 'bg-white text-slate-900 shadow-2xs'
+                                  : 'hover:text-slate-900'
                                   }`}
                               >
                                 {isDv ? 'ލިންކް' : 'Custom URL'}
@@ -11151,10 +11151,10 @@ export default function DashboardPage() {
                                         handleReorderMenuItems(copy);
                                       }}
                                       className={`p-3.5 rounded-2xl border transition-all ${isChild
-                                          ? isDv
-                                            ? 'mr-8 bg-sky-50/50 border-sky-200'
-                                            : 'ml-8 bg-sky-50/50 border-sky-200'
-                                          : 'bg-slate-50/90 border-slate-200/90 hover:border-slate-300'
+                                        ? isDv
+                                          ? 'mr-8 bg-sky-50/50 border-sky-200'
+                                          : 'ml-8 bg-sky-50/50 border-sky-200'
+                                        : 'bg-slate-50/90 border-slate-200/90 hover:border-slate-300'
                                         } ${item.isVisible === false ? 'opacity-50' : 'opacity-100'
                                         } flex flex-wrap items-center justify-between gap-3`}
                                     >
@@ -11199,10 +11199,10 @@ export default function DashboardPage() {
 
                                             <span
                                               className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${item.type === 'PAGE'
-                                                  ? 'bg-emerald-100 text-emerald-800'
-                                                  : item.type === 'CATEGORY'
-                                                    ? 'bg-purple-100 text-purple-800'
-                                                    : 'bg-slate-200 text-slate-700'
+                                                ? 'bg-emerald-100 text-emerald-800'
+                                                : item.type === 'CATEGORY'
+                                                  ? 'bg-purple-100 text-purple-800'
+                                                  : 'bg-slate-200 text-slate-700'
                                                 }`}
                                             >
                                               {item.type}
@@ -11279,8 +11279,8 @@ export default function DashboardPage() {
                                           type="button"
                                           onClick={() => handleToggleItemVisibility(item)}
                                           className={`p-1.5 rounded-lg border transition ${item.isVisible !== false
-                                              ? 'bg-white border-slate-200 text-slate-600 hover:text-slate-900'
-                                              : 'bg-amber-50 border-amber-300 text-amber-700'
+                                            ? 'bg-white border-slate-200 text-slate-600 hover:text-slate-900'
+                                            : 'bg-amber-50 border-amber-300 text-amber-700'
                                             }`}
                                           title={item.isVisible !== false ? 'Hide item' : 'Make visible'}
                                         >
@@ -11866,8 +11866,8 @@ export default function DashboardPage() {
                             </span>
                             <span
                               className={`px-2 py-0.5 rounded text-[10px] font-bold ${sec.syncMode === 'CENTRAL'
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : 'bg-slate-200 text-slate-700'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-slate-200 text-slate-700'
                                 }`}
                             >
                               {sec.syncMode}
@@ -12607,8 +12607,8 @@ export default function DashboardPage() {
                               type="button"
                               onClick={() => setUserPage(pageNum)}
                               className={`w-7 h-7 rounded-lg text-xs font-bold transition ${isActive
-                                  ? 'bg-blue-600 text-white shadow-xs'
-                                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                                ? 'bg-blue-600 text-white shadow-xs'
+                                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
                                 }`}
                             >
                               {pageNum}
@@ -13384,8 +13384,8 @@ export default function DashboardPage() {
                     type="button"
                     onClick={() => setRolesTab('roles')}
                     className={`flex items-center gap-2 px-5 py-3 text-xs font-bold border-b-2 transition ${rolesTab === 'roles'
-                        ? 'border-blue-600 text-blue-600'
-                        : 'border-transparent text-slate-500 hover:text-slate-800'
+                      ? 'border-blue-600 text-blue-600'
+                      : 'border-transparent text-slate-500 hover:text-slate-800'
                       }`}
                   >
                     <Users className="w-4 h-4" />
@@ -13396,8 +13396,8 @@ export default function DashboardPage() {
                     type="button"
                     onClick={() => setRolesTab('permissions')}
                     className={`flex items-center gap-2 px-5 py-3 text-xs font-bold border-b-2 transition ${rolesTab === 'permissions'
-                        ? 'border-blue-600 text-blue-600'
-                        : 'border-transparent text-slate-500 hover:text-slate-800'
+                      ? 'border-blue-600 text-blue-600'
+                      : 'border-transparent text-slate-500 hover:text-slate-800'
                       }`}
                   >
                     <Key className="w-4 h-4" />
@@ -14232,8 +14232,8 @@ export default function DashboardPage() {
                   type="button"
                   onClick={() => setHeaderActiveTab('settings')}
                   className={`flex items-center gap-2 pb-3 transition relative ${headerActiveTab === 'settings'
-                      ? 'text-blue-600 font-bold'
-                      : 'text-slate-500 hover:text-slate-900'
+                    ? 'text-blue-600 font-bold'
+                    : 'text-slate-500 hover:text-slate-900'
                     }`}
                 >
                   <Settings className="w-4 h-4 text-blue-600" />
@@ -14247,8 +14247,8 @@ export default function DashboardPage() {
                   type="button"
                   onClick={() => setHeaderActiveTab('navigation')}
                   className={`flex items-center gap-2 pb-3 transition relative ${headerActiveTab === 'navigation'
-                      ? 'text-blue-600 font-bold'
-                      : 'text-slate-500 hover:text-slate-900'
+                    ? 'text-blue-600 font-bold'
+                    : 'text-slate-500 hover:text-slate-900'
                     }`}
                 >
                   <Menu className="w-4 h-4" />
@@ -14262,8 +14262,8 @@ export default function DashboardPage() {
                   type="button"
                   onClick={() => setHeaderActiveTab('topbar')}
                   className={`flex items-center gap-2 pb-3 transition relative ${headerActiveTab === 'topbar'
-                      ? 'text-blue-600 font-bold'
-                      : 'text-slate-500 hover:text-slate-900'
+                    ? 'text-blue-600 font-bold'
+                    : 'text-slate-500 hover:text-slate-900'
                     }`}
                 >
                   <Columns className="w-4 h-4" />
@@ -14277,8 +14277,8 @@ export default function DashboardPage() {
                   type="button"
                   onClick={() => setHeaderActiveTab('branding')}
                   className={`flex items-center gap-2 pb-3 transition relative ${headerActiveTab === 'branding'
-                      ? 'text-blue-600 font-bold'
-                      : 'text-slate-500 hover:text-slate-900'
+                    ? 'text-blue-600 font-bold'
+                    : 'text-slate-500 hover:text-slate-900'
                     }`}
                 >
                   <Palette className="w-4 h-4" />
@@ -14345,8 +14345,8 @@ export default function DashboardPage() {
                         {/* 2. Main Header Row */}
                         <div
                           className={`px-6 py-4 flex items-center justify-between gap-6 transition ${headerStyle === 'dark'
-                              ? 'bg-slate-900 text-white'
-                              : 'bg-white text-slate-900'
+                            ? 'bg-slate-900 text-white'
+                            : 'bg-white text-slate-900'
                             }`}
                         >
                           {/* Logo + Title */}
@@ -14614,8 +14614,8 @@ export default function DashboardPage() {
                         <div
                           onClick={() => setHeaderStyle('light')}
                           className={`relative p-2.5 rounded-2xl cursor-pointer transition border text-center ${headerStyle === 'light' || headerStyle === 'minimal' || headerStyle === 'bordered'
-                              ? 'border-2 border-blue-600 bg-blue-50/20'
-                              : 'border-slate-200 hover:border-slate-300'
+                            ? 'border-2 border-blue-600 bg-blue-50/20'
+                            : 'border-slate-200 hover:border-slate-300'
                             }`}
                         >
                           {(headerStyle === 'light' || headerStyle === 'minimal' || headerStyle === 'bordered') && (
@@ -14633,8 +14633,8 @@ export default function DashboardPage() {
                         <div
                           onClick={() => setHeaderStyle('dark')}
                           className={`relative p-2.5 rounded-2xl cursor-pointer transition border text-center ${headerStyle === 'dark'
-                              ? 'border-2 border-blue-600 bg-blue-50/20'
-                              : 'border-slate-200 hover:border-slate-300'
+                            ? 'border-2 border-blue-600 bg-blue-50/20'
+                            : 'border-slate-200 hover:border-slate-300'
                             }`}
                         >
                           {headerStyle === 'dark' && (
@@ -14813,8 +14813,8 @@ export default function DashboardPage() {
                           </div>
                           <span
                             className={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${m.status === 'ACTIVE'
-                                ? 'bg-emerald-50 text-emerald-700'
-                                : 'bg-slate-200 text-slate-700'
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : 'bg-slate-200 text-slate-700'
                               }`}
                           >
                             {m.status || 'ACTIVE'}
@@ -15241,8 +15241,8 @@ export default function DashboardPage() {
                       type="button"
                       onClick={() => setFooterPreviewDevice('desktop')}
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition ${footerPreviewDevice === 'desktop'
-                          ? 'bg-blue-600 text-white shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
                         }`}
                     >
                       <Monitor className="w-3.5 h-3.5" />
@@ -15252,8 +15252,8 @@ export default function DashboardPage() {
                       type="button"
                       onClick={() => setFooterPreviewDevice('tablet')}
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition ${footerPreviewDevice === 'tablet'
-                          ? 'bg-blue-600 text-white shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
                         }`}
                     >
                       <Tablet className="w-3.5 h-3.5" />
@@ -15263,8 +15263,8 @@ export default function DashboardPage() {
                       type="button"
                       onClick={() => setFooterPreviewDevice('mobile')}
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition ${footerPreviewDevice === 'mobile'
-                          ? 'bg-blue-600 text-white shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
                         }`}
                     >
                       <Smartphone className="w-3.5 h-3.5" />
@@ -15281,20 +15281,20 @@ export default function DashboardPage() {
                       color: footerTextColor || '#FFFFFF',
                     }}
                     className={`transition-all duration-300 rounded-xl p-6 sm:p-8 shadow-inner w-full ${footerPreviewDevice === 'desktop'
-                        ? 'max-w-full'
-                        : footerPreviewDevice === 'tablet'
-                          ? 'max-w-2xl'
-                          : 'max-w-sm'
+                      ? 'max-w-full'
+                      : footerPreviewDevice === 'tablet'
+                        ? 'max-w-2xl'
+                        : 'max-w-sm'
                       }`}
                   >
                     <div
                       className={`grid gap-8 ${footerPreviewDevice === 'mobile'
-                          ? 'grid-cols-1'
-                          : footerColumns === '2'
-                            ? 'grid-cols-1 sm:grid-cols-2'
-                            : footerColumns === '3'
-                              ? 'grid-cols-1 sm:grid-cols-3'
-                              : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+                        ? 'grid-cols-1'
+                        : footerColumns === '2'
+                          ? 'grid-cols-1 sm:grid-cols-2'
+                          : footerColumns === '3'
+                            ? 'grid-cols-1 sm:grid-cols-3'
+                            : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
                         }`}
                     >
                       {/* Column 1: Brand & Editorial About */}
@@ -15439,8 +15439,8 @@ export default function DashboardPage() {
                   type="button"
                   onClick={() => setFooterActiveTab('general')}
                   className={`pb-3 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${footerActiveTab === 'general'
-                      ? 'border-blue-600 text-blue-600'
-                      : 'border-transparent text-slate-500 hover:text-slate-800'
+                    ? 'border-blue-600 text-blue-600'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
                     }`}
                 >
                   <Sliders className="w-4 h-4" />
@@ -15450,8 +15450,8 @@ export default function DashboardPage() {
                   type="button"
                   onClick={() => setFooterActiveTab('widgets')}
                   className={`pb-3 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${footerActiveTab === 'widgets'
-                      ? 'border-blue-600 text-blue-600'
-                      : 'border-transparent text-slate-500 hover:text-slate-800'
+                    ? 'border-blue-600 text-blue-600'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
                     }`}
                 >
                   <LayoutGrid className="w-4 h-4" />
@@ -15461,8 +15461,8 @@ export default function DashboardPage() {
                   type="button"
                   onClick={() => setFooterActiveTab('social')}
                   className={`pb-3 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${footerActiveTab === 'social'
-                      ? 'border-blue-600 text-blue-600'
-                      : 'border-transparent text-slate-500 hover:text-slate-800'
+                    ? 'border-blue-600 text-blue-600'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
                     }`}
                 >
                   <Share2 className="w-4 h-4" />
@@ -15472,8 +15472,8 @@ export default function DashboardPage() {
                   type="button"
                   onClick={() => setFooterActiveTab('copyright')}
                   className={`pb-3 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${footerActiveTab === 'copyright'
-                      ? 'border-blue-600 text-blue-600'
-                      : 'border-transparent text-slate-500 hover:text-slate-800'
+                    ? 'border-blue-600 text-blue-600'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
                     }`}
                 >
                   <Copyright className="w-4 h-4" />
@@ -16270,8 +16270,8 @@ export default function DashboardPage() {
                           setAdCurrentPage(1);
                         }}
                         className={`pb-2.5 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${adActiveTab === 'all'
-                            ? 'border-blue-600 text-blue-600'
-                            : 'border-transparent text-slate-500 hover:text-slate-800'
+                          ? 'border-blue-600 text-blue-600'
+                          : 'border-transparent text-slate-500 hover:text-slate-800'
                           }`}
                       >
                         <LayoutGrid className="w-3.5 h-3.5" />
@@ -16284,8 +16284,8 @@ export default function DashboardPage() {
                           setAdCurrentPage(1);
                         }}
                         className={`pb-2.5 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${adActiveTab === 'active'
-                            ? 'border-blue-600 text-blue-600'
-                            : 'border-transparent text-slate-500 hover:text-slate-800'
+                          ? 'border-blue-600 text-blue-600'
+                          : 'border-transparent text-slate-500 hover:text-slate-800'
                           }`}
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
@@ -16298,8 +16298,8 @@ export default function DashboardPage() {
                           setAdCurrentPage(1);
                         }}
                         className={`pb-2.5 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${adActiveTab === 'inactive'
-                            ? 'border-blue-600 text-blue-600'
-                            : 'border-transparent text-slate-500 hover:text-slate-800'
+                          ? 'border-blue-600 text-blue-600'
+                          : 'border-transparent text-slate-500 hover:text-slate-800'
                           }`}
                       >
                         <Pause className="w-3.5 h-3.5" />
@@ -16312,8 +16312,8 @@ export default function DashboardPage() {
                           setAdCurrentPage(1);
                         }}
                         className={`pb-2.5 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${adActiveTab === 'position'
-                            ? 'border-blue-600 text-blue-600'
-                            : 'border-transparent text-slate-500 hover:text-slate-800'
+                          ? 'border-blue-600 text-blue-600'
+                          : 'border-transparent text-slate-500 hover:text-slate-800'
                           }`}
                       >
                         <Layers className="w-3.5 h-3.5" />
@@ -16682,8 +16682,8 @@ export default function DashboardPage() {
                               type="button"
                               onClick={() => setAdCurrentPage(i + 1)}
                               className={`w-7 h-7 rounded-lg text-xs font-bold transition ${currentPageClamped === i + 1
-                                  ? 'bg-blue-600 text-white'
-                                  : 'text-slate-600 hover:bg-slate-100'
+                                ? 'bg-blue-600 text-white'
+                                : 'text-slate-600 hover:bg-slate-100'
                                 }`}
                             >
                               {i + 1}
@@ -16718,8 +16718,8 @@ export default function DashboardPage() {
                               setAdCurrentPage(1);
                             }}
                             className={`flex items-center justify-between p-2 rounded-xl cursor-pointer transition ${adPositionFilter === pos
-                                ? 'bg-blue-50 text-blue-700 font-bold'
-                                : 'hover:bg-slate-50 text-slate-700'
+                              ? 'bg-blue-50 text-blue-700 font-bold'
+                              : 'hover:bg-slate-50 text-slate-700'
                               }`}
                           >
                             <div className="flex items-center gap-2">
@@ -17221,8 +17221,8 @@ export default function DashboardPage() {
                   <div
                     onClick={() => setHomepageMode('dynamic_news')}
                     className={`p-5 rounded-2xl border-2 cursor-pointer transition ${homepageMode === 'dynamic_news'
-                        ? 'border-sky-500 bg-sky-50/50'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
+                      ? 'border-sky-500 bg-sky-50/50'
+                      : 'border-slate-200 bg-white hover:border-slate-300'
                       }`}
                   >
                     <div className="flex items-center justify-between mb-2">
@@ -17241,8 +17241,8 @@ export default function DashboardPage() {
                   <div
                     onClick={() => setHomepageMode('custom_page')}
                     className={`p-5 rounded-2xl border-2 cursor-pointer transition ${homepageMode === 'custom_page'
-                        ? 'border-sky-500 bg-sky-50/50'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
+                      ? 'border-sky-500 bg-sky-50/50'
+                      : 'border-slate-200 bg-white hover:border-slate-300'
                       }`}
                   >
                     <div className="flex items-center justify-between mb-2">
@@ -17309,8 +17309,8 @@ export default function DashboardPage() {
                       <div
                         key={sec.id}
                         className={`p-4 rounded-2xl border transition flex flex-wrap items-center justify-between gap-4 ${sec.enabled
-                            ? 'bg-slate-50 border-slate-200'
-                            : 'bg-slate-100/60 border-slate-200 opacity-60'
+                          ? 'bg-slate-50 border-slate-200'
+                          : 'bg-slate-100/60 border-slate-200 opacity-60'
                           }`}
                       >
                         <div className="flex items-center gap-3">
@@ -17368,8 +17368,8 @@ export default function DashboardPage() {
                               setHomepageSections(next);
                             }}
                             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${sec.enabled
-                                ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
-                                : 'bg-slate-200 text-slate-600 hover:bg-slate-300'
+                              ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                              : 'bg-slate-200 text-slate-600 hover:bg-slate-300'
                               }`}
                           >
                             {sec.enabled ? 'Enabled' : 'Disabled'}
@@ -17492,8 +17492,8 @@ export default function DashboardPage() {
                       key={tpl.id}
                       onClick={() => setDefaultPageTemplate(tpl.id as any)}
                       className={`p-5 rounded-2xl border-2 cursor-pointer transition space-y-2 ${defaultPageTemplate === tpl.id
-                          ? 'border-sky-500 bg-sky-50/50 shadow-sm'
-                          : 'border-slate-200 bg-white hover:border-slate-300'
+                        ? 'border-sky-500 bg-sky-50/50 shadow-sm'
+                        : 'border-slate-200 bg-white hover:border-slate-300'
                         }`}
                     >
                       <div className="flex items-center justify-between">
@@ -17681,8 +17681,8 @@ export default function DashboardPage() {
                   type="button"
                   onClick={() => setAppearanceActiveTab('theme')}
                   className={`pb-2.5 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${appearanceActiveTab === 'theme'
-                      ? 'border-blue-600 text-blue-600'
-                      : 'border-transparent text-slate-500 hover:text-slate-800'
+                    ? 'border-blue-600 text-blue-600'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
                     }`}
                 >
                   <Palette className="w-3.5 h-3.5" />
@@ -17692,8 +17692,8 @@ export default function DashboardPage() {
                   type="button"
                   onClick={() => setAppearanceActiveTab('colors')}
                   className={`pb-2.5 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${appearanceActiveTab === 'colors'
-                      ? 'border-blue-600 text-blue-600'
-                      : 'border-transparent text-slate-500 hover:text-slate-800'
+                    ? 'border-blue-600 text-blue-600'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
                     }`}
                 >
                   <Droplet className="w-3.5 h-3.5" />
@@ -17703,8 +17703,8 @@ export default function DashboardPage() {
                   type="button"
                   onClick={() => setAppearanceActiveTab('typography')}
                   className={`pb-2.5 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${appearanceActiveTab === 'typography'
-                      ? 'border-blue-600 text-blue-600'
-                      : 'border-transparent text-slate-500 hover:text-slate-800'
+                    ? 'border-blue-600 text-blue-600'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
                     }`}
                 >
                   <Type className="w-3.5 h-3.5" />
@@ -17714,8 +17714,8 @@ export default function DashboardPage() {
                   type="button"
                   onClick={() => setAppearanceActiveTab('layout')}
                   className={`pb-2.5 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${appearanceActiveTab === 'layout'
-                      ? 'border-blue-600 text-blue-600'
-                      : 'border-transparent text-slate-500 hover:text-slate-800'
+                    ? 'border-blue-600 text-blue-600'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
                     }`}
                 >
                   <LayoutGrid className="w-3.5 h-3.5" />
@@ -17725,8 +17725,8 @@ export default function DashboardPage() {
                   type="button"
                   onClick={() => setAppearanceActiveTab('css')}
                   className={`pb-2.5 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${appearanceActiveTab === 'css'
-                      ? 'border-blue-600 text-blue-600'
-                      : 'border-transparent text-slate-500 hover:text-slate-800'
+                    ? 'border-blue-600 text-blue-600'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
                     }`}
                 >
                   <Code className="w-3.5 h-3.5" />
@@ -17805,8 +17805,8 @@ export default function DashboardPage() {
                         <div
                           onClick={() => setAppearanceMode('light')}
                           className={`relative rounded-xl border p-3.5 cursor-pointer transition text-center space-y-1.5 ${appearanceMode === 'light'
-                              ? 'border-blue-600 bg-blue-50/20 ring-1 ring-blue-600'
-                              : 'border-slate-200 bg-white hover:bg-slate-50'
+                            ? 'border-blue-600 bg-blue-50/20 ring-1 ring-blue-600'
+                            : 'border-slate-200 bg-white hover:bg-slate-50'
                             }`}
                         >
                           {appearanceMode === 'light' && (
@@ -17829,8 +17829,8 @@ export default function DashboardPage() {
                         <div
                           onClick={() => setAppearanceMode('dark')}
                           className={`relative rounded-xl border p-3.5 cursor-pointer transition text-center space-y-1.5 ${appearanceMode === 'dark'
-                              ? 'border-blue-600 bg-blue-50/20 ring-1 ring-blue-600'
-                              : 'border-slate-200 bg-white hover:bg-slate-50'
+                            ? 'border-blue-600 bg-blue-50/20 ring-1 ring-blue-600'
+                            : 'border-slate-200 bg-white hover:bg-slate-50'
                             }`}
                         >
                           {appearanceMode === 'dark' && (
@@ -18612,8 +18612,8 @@ export default function DashboardPage() {
                           showToast('Switched to Ridhali Default Theme', 'success');
                         }}
                         className={`p-3.5 rounded-xl border cursor-pointer transition flex items-center justify-between ${appearanceTheme === 'default'
-                            ? 'border-blue-600 bg-blue-50/30 ring-1 ring-blue-600'
-                            : 'border-slate-200 hover:bg-slate-50'
+                          ? 'border-blue-600 bg-blue-50/30 ring-1 ring-blue-600'
+                          : 'border-slate-200 hover:bg-slate-50'
                           }`}
                       >
                         <div>
@@ -18633,8 +18633,8 @@ export default function DashboardPage() {
                           showToast('Switched to Editorial Modern Theme', 'success');
                         }}
                         className={`p-3.5 rounded-xl border cursor-pointer transition flex items-center justify-between ${appearanceTheme === 'editorial'
-                            ? 'border-blue-600 bg-blue-50/30 ring-1 ring-blue-600'
-                            : 'border-slate-200 hover:bg-slate-50'
+                          ? 'border-blue-600 bg-blue-50/30 ring-1 ring-blue-600'
+                          : 'border-slate-200 hover:bg-slate-50'
                           }`}
                       >
                         <div>
@@ -18654,8 +18654,8 @@ export default function DashboardPage() {
                           showToast('Switched to Magazine Broadsheet Theme', 'success');
                         }}
                         className={`p-3.5 rounded-xl border cursor-pointer transition flex items-center justify-between ${appearanceTheme === 'magazine'
-                            ? 'border-blue-600 bg-blue-50/30 ring-1 ring-blue-600'
-                            : 'border-slate-200 hover:bg-slate-50'
+                          ? 'border-blue-600 bg-blue-50/30 ring-1 ring-blue-600'
+                          : 'border-slate-200 hover:bg-slate-50'
                           }`}
                       >
                         <div>
@@ -19041,8 +19041,8 @@ export default function DashboardPage() {
                     type="button"
                     onClick={() => setSeoActiveTab('general')}
                     className={`pb-2.5 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${seoActiveTab === 'general'
-                        ? 'border-blue-600 text-blue-600'
-                        : 'border-transparent text-slate-500 hover:text-slate-800'
+                      ? 'border-blue-600 text-blue-600'
+                      : 'border-transparent text-slate-500 hover:text-slate-800'
                       }`}
                   >
                     <Settings className="w-3.5 h-3.5" />
@@ -19052,8 +19052,8 @@ export default function DashboardPage() {
                     type="button"
                     onClick={() => setSeoActiveTab('social')}
                     className={`pb-2.5 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${seoActiveTab === 'social'
-                        ? 'border-blue-600 text-blue-600'
-                        : 'border-transparent text-slate-500 hover:text-slate-800'
+                      ? 'border-blue-600 text-blue-600'
+                      : 'border-transparent text-slate-500 hover:text-slate-800'
                       }`}
                   >
                     <Share2 className="w-3.5 h-3.5" />
@@ -19063,8 +19063,8 @@ export default function DashboardPage() {
                     type="button"
                     onClick={() => setSeoActiveTab('schema')}
                     className={`pb-2.5 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${seoActiveTab === 'schema'
-                        ? 'border-blue-600 text-blue-600'
-                        : 'border-transparent text-slate-500 hover:text-slate-800'
+                      ? 'border-blue-600 text-blue-600'
+                      : 'border-transparent text-slate-500 hover:text-slate-800'
                       }`}
                   >
                     <Code className="w-3.5 h-3.5" />
@@ -19074,8 +19074,8 @@ export default function DashboardPage() {
                     type="button"
                     onClick={() => setSeoActiveTab('advanced')}
                     className={`pb-2.5 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${seoActiveTab === 'advanced'
-                        ? 'border-blue-600 text-blue-600'
-                        : 'border-transparent text-slate-500 hover:text-slate-800'
+                      ? 'border-blue-600 text-blue-600'
+                      : 'border-transparent text-slate-500 hover:text-slate-800'
                       }`}
                   >
                     <Sliders className="w-3.5 h-3.5" />
@@ -20520,8 +20520,8 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                             type="button"
                             onClick={() => setLogsPage(num)}
                             className={`w-7 h-7 rounded-lg text-xs font-bold transition ${safeCurrentPage === num
-                                ? 'bg-blue-600 text-white shadow-xs'
-                                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                              ? 'bg-blue-600 text-white shadow-xs'
+                              : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
                               }`}
                           >
                             {num}
@@ -21056,8 +21056,8 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                         type="button"
                         onClick={() => setGeneralSettingsActiveTab(tab.id as any)}
                         className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition font-semibold whitespace-nowrap cursor-pointer ${isActive
-                            ? 'text-blue-600 bg-blue-50/80 font-bold border-b-2 border-blue-600'
-                            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                          ? 'text-blue-600 bg-blue-50/80 font-bold border-b-2 border-blue-600'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                           }`}
                       >
                         <Icon
@@ -22198,8 +22198,8 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                         type="button"
                         onClick={() => setSecurityActiveTab(tab.id as any)}
                         className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition font-semibold whitespace-nowrap cursor-pointer ${isActive
-                            ? 'text-blue-600 bg-blue-50/80 font-bold border-b-2 border-blue-600'
-                            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                          ? 'text-blue-600 bg-blue-50/80 font-bold border-b-2 border-blue-600'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                           }`}
                       >
                         <Icon className={`w-4 h-4 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
@@ -22937,8 +22937,8 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                         type="button"
                         onClick={() => setAnalyticsActiveTab(tab.id as any)}
                         className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition font-semibold whitespace-nowrap cursor-pointer ${isActive
-                            ? 'text-blue-600 bg-blue-50/80 font-bold border-b-2 border-blue-600'
-                            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                          ? 'text-blue-600 bg-blue-50/80 font-bold border-b-2 border-blue-600'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                           }`}
                       >
                         <Icon className={`w-4 h-4 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
@@ -23334,8 +23334,8 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                             <label
                               key={period.id}
                               className={`flex items-center gap-3 p-2 rounded-xl cursor-pointer transition ${analyticsPeriod === period.id
-                                  ? 'bg-blue-50/70 text-blue-700 font-bold'
-                                  : 'hover:bg-slate-50'
+                                ? 'bg-blue-50/70 text-blue-700 font-bold'
+                                : 'hover:bg-slate-50'
                                 }`}
                             >
                               <input
@@ -23866,8 +23866,8 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                         type="button"
                         onClick={() => setBackupActiveTab(tab.id as any)}
                         className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition font-semibold whitespace-nowrap cursor-pointer ${isActive
-                            ? 'text-blue-600 bg-blue-50/80 font-bold border-b-2 border-blue-600'
-                            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                          ? 'text-blue-600 bg-blue-50/80 font-bold border-b-2 border-blue-600'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                           }`}
                       >
                         <Icon className={`w-4 h-4 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
@@ -24159,8 +24159,8 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                                 type="button"
                                 onClick={() => setBackupPage(p)}
                                 className={`w-7 h-7 rounded-lg font-bold text-xs ${backupPage === p
-                                    ? 'bg-blue-600 text-white'
-                                    : 'border border-slate-200 text-slate-600 hover:bg-slate-50'
+                                  ? 'bg-blue-600 text-white'
+                                  : 'border border-slate-200 text-slate-600 hover:bg-slate-50'
                                   }`}
                               >
                                 {p}
@@ -24440,8 +24440,8 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                           <label
                             key={type}
                             className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition ${createBackupType === type
-                                ? 'border-blue-500 bg-blue-50/50 text-blue-900 font-bold'
-                                : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                              ? 'border-blue-500 bg-blue-50/50 text-blue-900 font-bold'
+                              : 'border-slate-200 hover:bg-slate-50 text-slate-700'
                               }`}
                           >
                             <span>{type}</span>
@@ -24594,8 +24594,8 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                         type="button"
                         onClick={() => setMaintenanceActiveTab(tab.id as any)}
                         className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition font-semibold whitespace-nowrap cursor-pointer ${isActive
-                            ? 'text-blue-600 bg-blue-50/80 font-bold border-b-2 border-blue-600'
-                            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                          ? 'text-blue-600 bg-blue-50/80 font-bold border-b-2 border-blue-600'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                           }`}
                       >
                         <Icon className={`w-4 h-4 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
@@ -25249,8 +25249,8 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                         type="button"
                         onClick={() => setBuilderActiveTab(tab.id as any)}
                         className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition font-semibold whitespace-nowrap cursor-pointer ${isActive
-                            ? 'text-blue-600 bg-blue-50/80 font-bold border-b-2 border-blue-600'
-                            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                          ? 'text-blue-600 bg-blue-50/80 font-bold border-b-2 border-blue-600'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                           }`}
                       >
                         <Icon className={`w-4 h-4 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
@@ -25287,8 +25287,8 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                           type="button"
                           onClick={() => setBuilderDeviceMode('desktop')}
                           className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${builderDeviceMode === 'desktop'
-                              ? 'bg-blue-600 text-white shadow-xs font-bold'
-                              : 'text-slate-600 hover:text-slate-900'
+                            ? 'bg-blue-600 text-white shadow-xs font-bold'
+                            : 'text-slate-600 hover:text-slate-900'
                             }`}
                         >
                           <Monitor className="w-3.5 h-3.5" />
@@ -25298,8 +25298,8 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                           type="button"
                           onClick={() => setBuilderDeviceMode('tablet')}
                           className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${builderDeviceMode === 'tablet'
-                              ? 'bg-blue-600 text-white shadow-xs font-bold'
-                              : 'text-slate-600 hover:text-slate-900'
+                            ? 'bg-blue-600 text-white shadow-xs font-bold'
+                            : 'text-slate-600 hover:text-slate-900'
                             }`}
                         >
                           <Tablet className="w-3.5 h-3.5" />
@@ -25309,8 +25309,8 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                           type="button"
                           onClick={() => setBuilderDeviceMode('mobile')}
                           className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${builderDeviceMode === 'mobile'
-                              ? 'bg-blue-600 text-white shadow-xs font-bold'
-                              : 'text-slate-600 hover:text-slate-900'
+                            ? 'bg-blue-600 text-white shadow-xs font-bold'
+                            : 'text-slate-600 hover:text-slate-900'
                             }`}
                         >
                           <Smartphone className="w-3.5 h-3.5" />
@@ -25528,10 +25528,10 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                         <div className="p-4 bg-slate-100/60 overflow-y-auto max-h-[720px]">
                           <div
                             className={`bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden transition-all duration-300 ${builderDeviceMode === 'mobile'
-                                ? 'max-w-[390px] mx-auto text-xs'
-                                : builderDeviceMode === 'tablet'
-                                  ? 'max-w-[620px] mx-auto'
-                                  : 'w-full'
+                              ? 'max-w-[390px] mx-auto text-xs'
+                              : builderDeviceMode === 'tablet'
+                                ? 'max-w-[620px] mx-auto'
+                                : 'w-full'
                               }`}
                           >
                             {/* Mini Site Header */}
@@ -25972,8 +25972,8 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
               {/* Core Taxonomy & Status Row (URL Slug auto-generated behind the scenes) */}
               <div
                 className={`grid gap-3 ${editingPageModal.type === 'PAGE'
-                    ? 'grid-cols-1 md:grid-cols-3'
-                    : 'grid-cols-1 md:grid-cols-2'
+                  ? 'grid-cols-1 md:grid-cols-3'
+                  : 'grid-cols-1 md:grid-cols-2'
                   }`}
               >
                 {/* Category Selection */}
@@ -26947,8 +26947,8 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                     type="button"
                     onClick={() => setPreviewDevice('desktop')}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition ${previewDevice === 'desktop'
-                        ? 'bg-sky-600 text-white shadow-sm'
-                        : 'text-slate-400 hover:text-white'
+                      ? 'bg-sky-600 text-white shadow-sm'
+                      : 'text-slate-400 hover:text-white'
                       }`}
                   >
                     <Monitor className="w-3.5 h-3.5" />
@@ -26958,8 +26958,8 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                     type="button"
                     onClick={() => setPreviewDevice('mobile')}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition ${previewDevice === 'mobile'
-                        ? 'bg-sky-600 text-white shadow-sm'
-                        : 'text-slate-400 hover:text-white'
+                      ? 'bg-sky-600 text-white shadow-sm'
+                      : 'text-slate-400 hover:text-white'
                       }`}
                   >
                     <Smartphone className="w-3.5 h-3.5" />
@@ -26973,8 +26973,8 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                     type="button"
                     onClick={() => setPreviewLang('en')}
                     className={`px-3 py-1.5 rounded-lg transition ${previewLang === 'en'
-                        ? 'bg-white text-slate-900 shadow-sm'
-                        : 'text-slate-400 hover:text-white'
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-400 hover:text-white'
                       }`}
                   >
                     English (LTR)
@@ -26983,8 +26983,8 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                     type="button"
                     onClick={() => setPreviewLang('dv')}
                     className={`px-3 py-1.5 rounded-lg font-thaana transition ${previewLang === 'dv'
-                        ? 'bg-white text-slate-900 shadow-sm'
-                        : 'text-slate-400 hover:text-white'
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-400 hover:text-white'
                       }`}
                   >
                     ދިވެހި (RTL)
@@ -27087,8 +27087,8 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                                   setPreviewOpenDropdownId(isDropdownOpen ? null : item.id)
                                 }
                                 className={`px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1 ${isDropdownOpen
-                                    ? 'bg-slate-100 text-sky-600'
-                                    : 'text-slate-700 hover:text-slate-900 hover:bg-slate-50'
+                                  ? 'bg-slate-100 text-sky-600'
+                                  : 'text-slate-700 hover:text-slate-900 hover:bg-slate-50'
                                   }`}
                               >
                                 <span>{label}</span>
