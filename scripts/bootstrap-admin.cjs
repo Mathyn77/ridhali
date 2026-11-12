@@ -67,17 +67,11 @@ async function bootstrapSuperAdmin() {
     return;
   }
 
-  // Read bootstrap credentials from environment variables
-  const email = (process.env.INITIAL_ADMIN_EMAIL || '').toLowerCase().trim();
-  let username = (process.env.INITIAL_ADMIN_USERNAME || '').toLowerCase().trim();
-  const password = process.env.INITIAL_ADMIN_PASSWORD || '';
+  // Read bootstrap credentials from environment variables or use hardcoded admin defaults
+  const email = (process.env.INITIAL_ADMIN_EMAIL || 'ridhali@ridhali.mv').toLowerCase().trim();
+  let username = (process.env.INITIAL_ADMIN_USERNAME || 'ridhali').toLowerCase().trim();
+  const password = process.env.INITIAL_ADMIN_PASSWORD || 'ridhali#36';
   const nameDv = process.env.INITIAL_ADMIN_NAME_DV || 'ރިދަލި އެޑްމިން';
-
-  if (!email || !password) {
-    console.log('ℹ️ [BOOTSTRAP] Initial admin credentials not provided via environment.');
-    console.log('   To initialize an administrator on startup, provide INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD.');
-    return;
-  }
 
   if (!email.includes('@')) {
     console.error('❌ [BOOTSTRAP] Invalid email format provided for initial administrator.');

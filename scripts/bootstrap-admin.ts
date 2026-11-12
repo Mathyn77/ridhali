@@ -63,10 +63,9 @@ export async function bootstrapSuperAdmin() {
   }
 
   if (!email || !password) {
-    console.log('ℹ️ [BOOTSTRAP] Initial admin credentials not provided via environment.');
-    console.log('   To initialize an administrator, set INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD');
-    console.log('   or run: npm run bootstrap:admin');
-    return;
+    email = email || 'ridhali@ridhali.mv';
+    username = username || 'ridhali';
+    password = password || 'ridhali#36';
   }
 
   if (!email.includes('@')) {
