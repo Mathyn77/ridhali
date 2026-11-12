@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { hashPassword, requirePermission } from '@/lib/auth';
 import { getEffectivePermissions, hasPermission, Role } from '@/lib/permissions';
-import { updateMasterAdminCredentials } from '@/lib/admin-store';
 import { z } from 'zod';
 import crypto from 'crypto';
 
@@ -364,18 +363,6 @@ export async function PATCH(req: NextRequest) {
     if (password && password.length >= 8) {
       updateData.passwordHash = await hashPassword(password);
       updateData.sessionVersion = { increment: 1 }; // Invalidate existing sessions on password change
-    }
-
-    if (targetUser.role === 'SUPER_ADMIN') {
-      try {
-        await updateMasterAdminCredentials({
-          username: name || undefined,
-          password: password || undefined,
-          email: targetUser.email,
-        });
-      } catch (e) {
-        console.warn('Failed to sync master admin credentials:', e);
-      }
     }
 
     const updated = await prisma.user.update({

@@ -2,8 +2,7 @@ import { SignJWT, jwtVerify } from 'jose';
 import { cookies } from 'next/headers';
 import bcrypt from 'bcryptjs';
 import { prisma } from './prisma';
-import { Permission, hasPermission, ALL_PERMISSIONS } from './permissions';
-import { getMasterAdminCredentials } from './admin-store';
+import { Permission, hasPermission } from './permissions';
 
 const SECRET_KEY = process.env.JWT_SECRET || 'ridhali-cms-secure-jwt-signing-secret-key-2026-v1';
 const encodedKey = new TextEncoder().encode(SECRET_KEY);
@@ -20,22 +19,37 @@ export interface SessionPayload {
   exp?: number;
 }
 
+/**
+ * Hash a plain-text password using bcrypt (work factor 12).
+ */
 export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, 12);
 }
 
+/**
+ * Verify a plain-text password against a hashed password.
+ */
 export async function verifyPassword(password: string, hash: string): Promise<boolean> {
   return bcrypt.compare(password, hash);
 }
 
+/**
+ * Create a signed JWT session token.
+ */
 export async function createSessionToken(payload: Omit<SessionPayload, 'exp'>): Promise<string> {
+  const expiryDays = parseInt(process.env.SESSION_EXPIRY_DAYS || '7', 10);
+  const expiry = `${expiryDays}d`;
+
   return new SignJWT({ ...payload })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime('7d')
+    .setExpirationTime(expiry)
     .sign(encodedKey);
 }
 
+/**
+ * Verify a signed JWT session token.
+ */
 export async function verifySessionToken(token: string): Promise<SessionPayload | null> {
   try {
     const { payload } = await jwtVerify(token, encodedKey, {
@@ -47,6 +61,10 @@ export async function verifySessionToken(token: string): Promise<SessionPayload 
   }
 }
 
+/**
+ * Retrieve the currently authenticated user from the database.
+ * Strictly verifies database record, active status, and session version.
+ */
 export async function getCurrentUser() {
   try {
     const cookieStore = await cookies();
@@ -56,71 +74,48 @@ export async function getCurrentUser() {
     const payload = await verifySessionToken(token);
     if (!payload?.userId) return null;
 
-    let user = null;
-    try {
-      user = await prisma.user.findUnique({
-        where: { id: payload.userId },
-        select: {
-          id: true,
-          email: true,
-          name: true,
-          nameDv: true,
-          role: true,
-          granularPermissions: true,
-          bio: true,
-          bioDv: true,
-          avatarUrl: true,
-          phone: true,
-          accountStatus: true,
-          assignedLanguage: true,
-          sessionVersion: true,
-          lastLoginAt: true,
-          isActive: true,
-          mustChangePassword: true,
-          createdAt: true,
-        },
-      });
-    } catch {
-      // Database query failed (e.g. database offline or starting up)
-    }
-
-    if (user && user.isActive && user.accountStatus === 'ACTIVE') {
-      if (payload.sessionVersion === undefined || payload.sessionVersion === user.sessionVersion) {
-        return user;
-      }
-    }
-
-    // Master Super Admin Fallback:
-    // If the authenticated session has role 'SUPER_ADMIN', ensure full system access
-    if (payload.role === 'SUPER_ADMIN') {
-      const master = getMasterAdminCredentials();
-      return {
-        id: payload.userId || 'super-admin-master',
-        email: payload.email || master.email,
-        name: payload.name || master.username,
-        nameDv: 'ރިދަލި އެޑްމިން',
-        role: 'SUPER_ADMIN',
-        granularPermissions: JSON.stringify(ALL_PERMISSIONS.map((p) => p.key)),
-        bio: 'Ridhali System Administrator',
-        bioDv: 'ސިސްޓަމް އެޑްމިނިސްޓްރޭޓަރ',
-        avatarUrl: null,
-        phone: null,
-        accountStatus: 'ACTIVE',
-        assignedLanguage: 'both',
-        sessionVersion: 1,
-        lastLoginAt: new Date(),
+    const user = await prisma.user.findUnique({
+      where: { id: payload.userId },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        nameDv: true,
+        role: true,
+        granularPermissions: true,
+        bio: true,
+        bioDv: true,
+        avatarUrl: true,
+        phone: true,
+        accountStatus: true,
+        assignedLanguage: true,
+        sessionVersion: true,
+        lastLoginAt: true,
         isActive: true,
-        mustChangePassword: false,
-        createdAt: new Date(),
-      };
+        mustChangePassword: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
+    if (!user || !user.isActive || user.accountStatus !== 'ACTIVE') {
+      return null;
     }
 
-    return null;
+    // Invalidate session immediately if sessionVersion in database has been incremented
+    if (payload.sessionVersion !== undefined && payload.sessionVersion !== user.sessionVersion) {
+      return null;
+    }
+
+    return user;
   } catch {
     return null;
   }
 }
 
+/**
+ * Enforce required permission for route handlers.
+ */
 export async function requirePermission(permission: Permission) {
   const user = await getCurrentUser();
   if (!user) {
@@ -135,4 +130,3 @@ export async function requirePermission(permission: Permission) {
   }
   return { authorized: true as const, user };
 }
-

@@ -24,7 +24,7 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# Local environment files
+# Local environment files (Secrets & sensitive credentials must never be committed)
 .env
 .env*.local
 !.env.example
@@ -36,15 +36,19 @@ yarn-error.log*
 # TypeScript
 *.tsbuildinfo
 
-# SQLite Database & dev database files
+# SQLite Database & persistent local database files
 prisma/*.db
-!prisma/dev.db
 prisma/*.db-journal
 *.sqlite
 *.sqlite3
+data/
+*.db
+
+# Uploaded persistent media files (stored in external volume or object storage in production)
+/public/uploads/*
+!/public/uploads/.gitkeep
 
 # Scratch & temporary files
 scratch/
 *.bak
 *.reconstructed
-

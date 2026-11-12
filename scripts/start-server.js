@@ -4,14 +4,10 @@ console.log('----------------------------------------------------');
 console.log('   RIDHALI ONLINE MEDIA — CONTAINER RUNTIME INIT    ');
 console.log('----------------------------------------------------');
 
-if (!process.env.DATABASE_URL) {
-  process.env.DATABASE_URL = 'file:./dev.db';
-}
-
 const port = process.env.PORT || '3636';
 
 // 1. Ensure database schema is synchronized
-console.log('📦 Step 1: Checking and applying database schema...');
+console.log('📦 Step 1: Checking database schema...');
 try {
   const pushResult = spawnSync('npx', ['prisma', 'db', 'push', '--skip-generate'], {
     stdio: 'inherit',
@@ -19,30 +15,30 @@ try {
     shell: true,
   });
   if (pushResult.status === 0) {
-    console.log('✅ Database schema synchronized.');
+    console.log('✅ Database schema verified.');
   } else {
-    console.warn('⚠️ Warning: prisma db push returned exit code ' + pushResult.status);
+    console.warn('⚠️ Note: prisma db push completed with code ' + pushResult.status);
   }
 } catch (err) {
-  console.warn('⚠️ Database sync warning:', err.message);
+  console.warn('⚠️ Database verification notice:', err.message);
 }
 
-// 2. Ensure initial administrator exists
-console.log('👤 Step 2: Checking initial administrator account...');
+// 2. Check initial administrator bootstrap (one-time if no super admin exists)
+console.log('👤 Step 2: Checking administrator status...');
 try {
-  const initResult = spawnSync('node', ['scripts/init-admin.cjs'], {
+  const initResult = spawnSync('node', ['scripts/bootstrap-admin.cjs'], {
     stdio: 'inherit',
     env: process.env,
   });
   if (initResult.status === 0) {
-    console.log('✅ Administrator account ready.');
+    console.log('✅ Administrator status verified.');
   }
 } catch (err) {
-  console.warn('⚠️ Admin init warning:', err.message);
+  console.warn('⚠️ Administrator verification notice:', err.message);
 }
 
 // 3. Launch Next.js production server
-console.log(`🌐 Step 3: Starting Next.js server on port ${port}...`);
+console.log(`🌐 Step 3: Starting Next.js application on port ${port}...`);
 const server = spawn('npx', ['next', 'start', '-p', port], {
   stdio: 'inherit',
   env: process.env,

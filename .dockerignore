@@ -4,6 +4,16 @@ node_modules
 .git
 .env
 .env*.local
+prisma/*.db
+prisma/*.db-journal
+*.db
+*.sqlite
+*.sqlite3
+public/uploads/*
+!public/uploads/.gitkeep
+scratch
 *.bak
 *.reconstructed
-
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*

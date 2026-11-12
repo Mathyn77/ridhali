@@ -1,0 +1,46 @@
+# ==============================================================================
+# RIDHALI ONLINE MEDIA — PRODUCTION DOCKER COMPOSE CONFIGURATION
+# ==============================================================================
+# Usage:
+#   1. Copy .env.example to .env and configure your secrets & passwords
+#   2. Run: docker compose up -d --build
+# ==============================================================================
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ridhali_app
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3636}:3636"
+    environment:
+      - NODE_ENV=production
+      - PORT=3636
+      - DATABASE_URL=${DATABASE_URL:-file:./dev.db}
+      - JWT_SECRET=${JWT_SECRET}
+      - NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL:-http://localhost:3636}
+      - INITIAL_ADMIN_EMAIL=${INITIAL_ADMIN_EMAIL}
+      - INITIAL_ADMIN_PASSWORD=${INITIAL_ADMIN_PASSWORD}
+      - INITIAL_ADMIN_USERNAME=${INITIAL_ADMIN_USERNAME:-admin}
+      - STORAGE_PROVIDER=${STORAGE_PROVIDER:-local}
+      - STORAGE_ENDPOINT=${STORAGE_ENDPOINT}
+      - STORAGE_REGION=${STORAGE_REGION}
+      - STORAGE_BUCKET=${STORAGE_BUCKET}
+      - STORAGE_ACCESS_KEY_ID=${STORAGE_ACCESS_KEY_ID}
+      - STORAGE_SECRET_ACCESS_KEY=${STORAGE_SECRET_ACCESS_KEY}
+      - STORAGE_PUBLIC_URL=${STORAGE_PUBLIC_URL}
+      - STORAGE_FORCE_PATH_STYLE=${STORAGE_FORCE_PATH_STYLE:-false}
+    volumes:
+      # Persistent local database volume (for SQLite deployments)
+      - ridhali_data:/app/prisma
+      # Persistent uploaded media assets volume
+      - ridhali_uploads:/app/public/uploads
+
+volumes:
+  ridhali_data:
+    driver: local
+  ridhali_uploads:
+    driver: local
+
