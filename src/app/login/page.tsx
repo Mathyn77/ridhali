@@ -3,25 +3,17 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/components/AppProvider';
-import { LogIn, Lock, User, Globe, Eye, EyeOff } from 'lucide-react';
+import { LogIn, Lock, User, Eye, EyeOff } from 'lucide-react';
 
 export default function LoginPage() {
   const router = useRouter();
   const { refreshAuth } = useApp();
-
-  // Default to English as requested
-  const [loginLang, setLoginLang] = useState<'en' | 'dv'>('en');
-  const isDv = loginLang === 'dv';
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-
-  const toggleLoginLang = () => {
-    setLoginLang((prev) => (prev === 'en' ? 'dv' : 'en'));
-  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,10 +34,7 @@ export default function LoginPage() {
       const data = await res.json();
       if (!res.ok) {
         setError(
-          data.error ||
-            (isDv
-              ? 'ވަދެވޭގޮތެއް ނުވި. ޔޫޒަރނަން އަދި ޕާސްވޯޑް ޗެކްކުރައްވާ.'
-              : 'Authentication failed. Please check your username and password.')
+          data.error || 'Authentication failed. Please check your username and password.'
         );
         setLoading(false);
         return;
@@ -67,22 +56,13 @@ export default function LoginPage() {
         }
       }
     } catch {
-      setError(
-        isDv
-          ? 'ގުޅުމުގައި މައްސަލައެއް ދިމާވެއްޖެ.'
-          : 'Network communication error occurred. Please try again.'
-      );
+      setError('Network communication error occurred. Please try again.');
       setLoading(false);
     }
   };
 
   return (
-    <div
-      dir={isDv ? 'rtl' : 'ltr'}
-      className={`min-h-screen flex flex-col bg-slate-950 text-white font-sans ${
-        isDv ? 'font-thaana' : ''
-      }`}
-    >
+    <div className="min-h-screen flex flex-col bg-slate-950 text-white font-sans">
       {/* Portal Top Bar */}
       <header className="border-b border-slate-800 bg-slate-950/80 px-4 py-3">
         <div className="max-w-6xl mx-auto flex items-center justify-between">
@@ -93,29 +73,14 @@ export default function LoginPage() {
               className="w-10 h-10 rounded-full bg-white p-0.5 object-contain"
             />
             <div>
-              <div
-                className={`font-extrabold text-sm md:text-base tracking-tight ${
-                  isDv ? 'font-thaana' : ''
-                }`}
-              >
-                {isDv ? 'ރިދަލި އޮންލައިން މީޑިއާ' : 'Ridhali Online Media'}
+              <div className="font-extrabold text-sm md:text-base tracking-tight text-white">
+                Ridhali Online Media
               </div>
               <div className="text-[10px] text-slate-400 font-mono tracking-wider uppercase">
-                {isDv
-                  ? 'މެނޭޖްމަންޓް އަދި އެޑިޓޯރިއަލް ކޮންޓްރޯލް ސެންޓަރ'
-                  : 'Editorial & Management Control Center'}
+                Editorial & Management Control Center
               </div>
             </div>
           </div>
-
-          <button
-            type="button"
-            onClick={toggleLoginLang}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 text-sky-300 font-bold text-xs border border-slate-700 transition cursor-pointer"
-          >
-            <Globe className="w-3.5 h-3.5 text-sky-400" />
-            <span>{isDv ? 'English' : 'ދިވެހި'}</span>
-          </button>
         </div>
       </header>
 
@@ -126,12 +91,8 @@ export default function LoginPage() {
             <div className="w-14 h-14 rounded-2xl bg-sky-500/10 border border-sky-500/20 text-sky-400 flex items-center justify-center mx-auto mb-2">
               <Lock className="w-7 h-7" />
             </div>
-            <h1
-              className={`text-2xl font-black text-white ${
-                isDv ? 'font-thaana text-2xl' : ''
-              }`}
-            >
-              {isDv ? 'ވަދެވަޑައިގަންނަވާ' : 'Sign In'}
+            <h1 className="text-2xl font-black text-white">
+              Sign In
             </h1>
           </div>
 
@@ -143,47 +104,29 @@ export default function LoginPage() {
             )}
 
             <div>
-              <label
-                className={`block text-xs font-bold text-slate-300 mb-1.5 ${
-                  isDv ? 'text-right' : 'text-left'
-                }`}
-              >
-                {isDv ? 'ޔޫޒަރނޭމް' : 'Username'}
+              <label className="block text-xs font-bold text-slate-300 mb-1.5 text-left">
+                Username
               </label>
               <div className="relative">
-                <User
-                  className={`w-4 h-4 text-slate-500 absolute top-3 ${
-                    isDv ? 'right-3.5' : 'left-3.5'
-                  }`}
-                />
+                <User className="w-4 h-4 text-slate-500 absolute top-3 left-3.5" />
                 <input
                   type="text"
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder={isDv ? 'ޔޫޒަރނޭމް' : 'Username'}
+                  placeholder="Username"
                   dir="ltr"
-                  className={`w-full py-2.5 rounded-xl border border-slate-700 bg-slate-950 text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:outline-none transition ${
-                    isDv ? 'pr-10 pl-4' : 'pl-10 pr-4'
-                  }`}
+                  className="w-full py-2.5 rounded-xl border border-slate-700 bg-slate-950 text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:outline-none transition pl-10 pr-4"
                 />
               </div>
             </div>
 
             <div>
-              <label
-                className={`block text-xs font-bold text-slate-300 mb-1.5 ${
-                  isDv ? 'text-right' : 'text-left'
-                }`}
-              >
-                {isDv ? 'ޕާސްވޯޑް' : 'Password'}
+              <label className="block text-xs font-bold text-slate-300 mb-1.5 text-left">
+                Password
               </label>
               <div className="relative">
-                <Lock
-                  className={`w-4 h-4 text-slate-500 absolute top-3 ${
-                    isDv ? 'right-3.5' : 'left-3.5'
-                  }`}
-                />
+                <Lock className="w-4 h-4 text-slate-500 absolute top-3 left-3.5" />
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
@@ -191,25 +134,13 @@ export default function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   dir="ltr"
-                  className={`w-full py-2.5 rounded-xl border border-slate-700 bg-slate-950 text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:outline-none transition ${
-                    isDv ? 'pr-10 pl-10' : 'pl-10 pr-10'
-                  }`}
+                  className="w-full py-2.5 rounded-xl border border-slate-700 bg-slate-950 text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:outline-none transition pl-10 pr-10"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className={`absolute top-2.5 p-1 rounded-lg text-slate-400 hover:text-white transition cursor-pointer ${
-                    isDv ? 'left-2.5' : 'right-2.5'
-                  }`}
-                  title={
-                    showPassword
-                      ? isDv
-                        ? 'ޕާސްވޯޑް ފޮރުވާ'
-                        : 'Hide password'
-                      : isDv
-                      ? 'ޕާސްވޯޑް ދައްކާ'
-                      : 'Show password'
-                  }
+                  className="absolute top-2.5 right-2.5 p-1 rounded-lg text-slate-400 hover:text-white transition cursor-pointer"
+                  title={showPassword ? 'Hide password' : 'Show password'}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? (
@@ -227,15 +158,7 @@ export default function LoginPage() {
               className="w-full py-3 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition cursor-pointer"
             >
               <LogIn className="w-4 h-4" />
-              <span>
-                {loading
-                  ? isDv
-                    ? 'ވަންނަނީ...'
-                    : 'Signing In...'
-                  : isDv
-                  ? 'ވަންނަވާ'
-                  : 'Sign In'}
-              </span>
+              <span>{loading ? 'Signing In...' : 'Sign In'}</span>
             </button>
           </form>
         </div>
