@@ -13,7 +13,7 @@ export default function LoginPage() {
   const [loginLang, setLoginLang] = useState<'en' | 'dv'>('en');
   const isDv = loginLang === 'dv';
 
-  const [usernameOrEmail, setUsernameOrEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
@@ -33,8 +33,8 @@ export default function LoginPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          username: usernameOrEmail,
-          email: usernameOrEmail,
+          username: username.trim(),
+          email: username.trim(),
           password,
         }),
       });
@@ -123,21 +123,16 @@ export default function LoginPage() {
       <main className="flex-1 flex items-center justify-center p-4">
         <div className="bg-slate-900/90 border border-slate-800 rounded-3xl shadow-2xl p-6 sm:p-8 max-w-md w-full space-y-6">
           <div className="text-center space-y-2">
-            <div className="w-14 h-14 rounded-2xl bg-sky-500/10 border border-sky-500/20 text-sky-400 flex items-center justify-center mx-auto mb-3">
+            <div className="w-14 h-14 rounded-2xl bg-sky-500/10 border border-sky-500/20 text-sky-400 flex items-center justify-center mx-auto mb-2">
               <Lock className="w-7 h-7" />
             </div>
             <h1
-              className={`text-xl sm:text-2xl font-black text-white ${
+              className={`text-2xl font-black text-white ${
                 isDv ? 'font-thaana text-2xl' : ''
               }`}
             >
-              {isDv ? 'އެކައުންޓަށް ވަންނަވާ' : 'Sign In to Ridhali'}
+              {isDv ? 'ވަދެވަޑައިގަންނަވާ' : 'Sign In'}
             </h1>
-            <p className="text-xs text-slate-400">
-              {isDv
-                ? 'އެކައުންޓަށް ވަނުމަށް ޔޫޒަރނަން އަދި ޕާސްވޯޑް ޖައްސަވާ'
-                : 'Enter your username or email and password to access the platform'}
-            </p>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-4">
@@ -153,7 +148,7 @@ export default function LoginPage() {
                   isDv ? 'text-right' : 'text-left'
                 }`}
               >
-                {isDv ? 'ޔޫޒަރނަން' : 'Username or Email'}
+                {isDv ? 'ޔޫޒަރނޭމް' : 'Username'}
               </label>
               <div className="relative">
                 <User
@@ -164,11 +159,9 @@ export default function LoginPage() {
                 <input
                   type="text"
                   required
-                  value={usernameOrEmail}
-                  onChange={(e) => setUsernameOrEmail(e.target.value)}
-                  placeholder={
-                    isDv ? 'ޔޫޒަރނަން ނުވަތަ އީމެއިލް' : 'Username or email address'
-                  }
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder={isDv ? 'ޔޫޒަރނޭމް' : 'Username'}
                   dir="ltr"
                   className={`w-full py-2.5 rounded-xl border border-slate-700 bg-slate-950 text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-sky-500 focus:outline-none transition ${
                     isDv ? 'pr-10 pl-4' : 'pl-10 pr-4'
