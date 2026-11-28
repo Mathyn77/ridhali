@@ -405,10 +405,16 @@ export function Navbar({ activeCategory }: { activeCategory?: string }) {
             </div>
 
             {/* Official Logo circular emblem */}
-            <div className="relative w-12 h-12 md:w-14 md:h-14 rounded-full bg-white p-0.5 shadow-md ring-2 ring-slate-200 group-hover:ring-slate-400 transition overflow-hidden shrink-0">
+            <div
+              className="relative w-12 h-12 md:w-14 md:h-14 rounded-full bg-white p-0.5 shadow-md ring-2 ring-slate-200 group-hover:ring-slate-400 transition overflow-hidden shrink-0"
+              style={{ width: '56px', height: '56px', maxWidth: '56px', maxHeight: '56px' }}
+            >
               <img
                 src={brandLogo}
                 alt={`${brandTitle} Official Logo`}
+                width={56}
+                height={56}
+                style={{ width: '100%', height: '100%', maxWidth: '56px', maxHeight: '56px', objectFit: 'contain' }}
                 className="w-full h-full object-contain rounded-full"
               />
             </div>
@@ -576,10 +582,16 @@ export function Navbar({ activeCategory }: { activeCategory?: string }) {
             onClick={() => setMobileOpen(false)}
             className="flex items-center gap-3 min-w-0 group"
           >
-            <div className="relative w-10 h-10 rounded-full bg-white p-0.5 shadow ring-2 ring-slate-700 overflow-hidden shrink-0">
+            <div
+              className="relative w-10 h-10 rounded-full bg-white p-0.5 shadow ring-2 ring-slate-700 overflow-hidden shrink-0"
+              style={{ width: '40px', height: '40px', maxWidth: '40px', maxHeight: '40px' }}
+            >
               <img
                 src={brandLogo}
                 alt={`${brandTitle} Logo`}
+                width={40}
+                height={40}
+                style={{ width: '100%', height: '100%', maxWidth: '40px', maxHeight: '40px', objectFit: 'contain' }}
                 className="w-full h-full object-contain rounded-full"
               />
             </div>
@@ -956,8 +968,18 @@ export function Footer() {
                   RIDHALI ONLINE MEDIA
                 </div>
               </div>
-              <div className="w-10 h-10 rounded-full bg-white p-0.5 overflow-hidden shrink-0">
-                <img src="/ridhali-logo.png" alt="Ridhali" className="w-full h-full object-contain" />
+              <div
+                className="w-10 h-10 rounded-full bg-white p-0.5 overflow-hidden shrink-0"
+                style={{ width: '40px', height: '40px', maxWidth: '40px', maxHeight: '40px' }}
+              >
+                <img
+                  src="/ridhali-logo.png"
+                  alt="Ridhali"
+                  width={40}
+                  height={40}
+                  style={{ width: '100%', height: '100%', maxWidth: '40px', maxHeight: '40px', objectFit: 'contain' }}
+                  className="w-full h-full object-contain"
+                />
               </div>
             </div>
             <p className={`text-xs text-slate-400 leading-relaxed ${isDv ? 'font-thaana' : ''}`}>

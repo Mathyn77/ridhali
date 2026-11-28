@@ -400,10 +400,16 @@ function HomeContent() {
         {/* 4. HOLDING PAGE / EMPTY STATE (Displayed if no published CMS content exists in dynamic mode) */}
         {!loading && homepageConfig?.mode !== 'custom_page' && posts.length === 0 && (
           <div className="bg-white rounded-3xl border border-slate-200 p-8 md:p-14 text-center space-y-6 shadow-sm">
-            <div className="inline-block relative w-24 h-24 md:w-28 md:h-28 mx-auto rounded-full bg-white p-1 shadow-md ring-2 ring-slate-200 overflow-hidden">
+            <div
+              className="inline-block relative w-24 h-24 md:w-28 md:h-28 mx-auto rounded-full bg-white p-1 shadow-md ring-2 ring-slate-200 overflow-hidden"
+              style={{ width: '96px', height: '96px', maxWidth: '96px', maxHeight: '96px' }}
+            >
               <img
                 src="/ridhali-logo.png"
                 alt="Ridhali Online Media"
+                width={96}
+                height={96}
+                style={{ width: '100%', height: '100%', maxWidth: '96px', maxHeight: '96px', objectFit: 'contain' }}
                 className="w-full h-full object-contain rounded-full"
               />
             </div>
