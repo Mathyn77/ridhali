@@ -10,6 +10,13 @@ import {
   DEFAULT_ADMIN_LANG_SETTINGS,
 } from '@/lib/language-settings';
 import { MediaPickerModal, MediaAsset } from '@/components/MediaPickerModal';
+import { AdvertisementManagement } from './AdvertisementManagement';
+import {
+  PLACEMENT_DEFINITIONS,
+  AdPlacementKey,
+  AdvertisementRecord,
+  normalizePlacement,
+} from '@/lib/advertisement-types';
 import {
   ALL_PERMISSIONS,
   ROLE_DEFAULT_PERMISSIONS,
@@ -873,9 +880,9 @@ export default function DashboardPage() {
   const [adSearchQuery, setAdSearchQuery] = useState<string>('');
   const [adPositionFilter, setAdPositionFilter] = useState<string>('ALL');
   const [adStatusFilter, setAdStatusFilter] = useState<string>('ALL');
-  const [adActiveTab, setAdActiveTab] = useState<'all' | 'active' | 'inactive' | 'position'>('all');
+  const [adActiveTab, setAdActiveTab] = useState<'all' | 'active' | 'paused' | 'scheduled' | 'expired' | 'position'>('all');
   const [adCurrentPage, setAdCurrentPage] = useState<number>(1);
-  const [adPageSize] = useState<number>(5);
+  const [adPageSize] = useState<number>(10);
   const [selectedAdIds, setSelectedAdIds] = useState<string[]>([]);
 
   // Ad Form / Modal State
@@ -885,17 +892,25 @@ export default function DashboardPage() {
   const [adFormAdvertiser, setAdFormAdvertiser] = useState<string>('');
   const [adFormDescription, setAdFormDescription] = useState<string>('');
   const [adFormImageUrl, setAdFormImageUrl] = useState<string>('');
+  const [adFormDesktopImageUrl, setAdFormDesktopImageUrl] = useState<string>('');
+  const [adFormMobileImageUrl, setAdFormMobileImageUrl] = useState<string>('');
   const [adFormDestinationUrl, setAdFormDestinationUrl] = useState<string>('');
-  const [adFormPosition, setAdFormPosition] = useState<'Homepage Banner' | 'Top Banner' | 'Sidebar' | 'Footer' | 'Article Content'>('Homepage Banner');
-  const [adFormStatus, setAdFormStatus] = useState<'Active' | 'Inactive'>('Active');
+  const [adFormPosition, setAdFormPosition] = useState<AdPlacementKey | string>('homepage_top');
+  const [adFormStatus, setAdFormStatus] = useState<'Active' | 'Paused'>('Active');
   const [adFormStartDate, setAdFormStartDate] = useState<string>('');
   const [adFormEndDate, setAdFormEndDate] = useState<string>('');
   const [adFormEnableScheduling, setAdFormEnableScheduling] = useState<boolean>(false);
+  const [adFormPriority, setAdFormPriority] = useState<number>(5);
+  const [adFormDisplayOrder, setAdFormDisplayOrder] = useState<number>(0);
   const [adFormTargetBlank, setAdFormTargetBlank] = useState<boolean>(true);
   const [adSaving, setAdSaving] = useState<boolean>(false);
   const [adPickerOpen, setAdPickerOpen] = useState<boolean>(false);
+  const [adFormMediaTarget, setAdFormMediaTarget] = useState<'desktop' | 'mobile'>('desktop');
   const [adDeleteConfirmId, setAdDeleteConfirmId] = useState<string | null>(null);
   const [adDetailModalItem, setAdDetailModalItem] = useState<any | null>(null);
+  const [adPreviewModalOpen, setAdPreviewModalOpen] = useState<boolean>(false);
+  const [adPreviewItem, setAdPreviewItem] = useState<any | null>(null);
+  const [adPreviewDevice, setAdPreviewDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [adActionMenuOpenId, setAdActionMenuOpenId] = useState<string | null>(null);
 
   async function loadAdvertisements() {
@@ -913,13 +928,60 @@ export default function DashboardPage() {
     }
   }
 
+  function handleOpenAdModal(ad?: any) {
+    if (ad) {
+      setAdEditingId(ad.id);
+      setAdFormTitle(ad.title || '');
+      setAdFormAdvertiser(ad.advertiser || '');
+      setAdFormDescription(ad.description || '');
+      const dImg = ad.desktopImageUrl || ad.imageUrl || '';
+      setAdFormDesktopImageUrl(dImg);
+      setAdFormImageUrl(dImg);
+      setAdFormMobileImageUrl(ad.mobileImageUrl || '');
+      setAdFormDestinationUrl(ad.destinationUrl || '');
+      setAdFormPosition(ad.position || 'homepage_top');
+      setAdFormStatus(ad.status === 'Paused' || ad.status === 'Inactive' ? 'Paused' : 'Active');
+      setAdFormStartDate(ad.startDate || '');
+      setAdFormEndDate(ad.endDate || '');
+      setAdFormEnableScheduling(Boolean(ad.enableScheduling || ad.startDate || ad.endDate));
+      setAdFormPriority(typeof ad.priority === 'number' ? ad.priority : 5);
+      setAdFormDisplayOrder(typeof ad.displayOrder === 'number' ? ad.displayOrder : 0);
+      setAdFormTargetBlank(ad.targetBlank !== false);
+    } else {
+      setAdEditingId(null);
+      setAdFormTitle('');
+      setAdFormAdvertiser('');
+      setAdFormDescription('');
+      setAdFormDesktopImageUrl('');
+      setAdFormImageUrl('');
+      setAdFormMobileImageUrl('');
+      setAdFormDestinationUrl('');
+      setAdFormPosition('homepage_top');
+      setAdFormStatus('Active');
+      setAdFormStartDate('');
+      setAdFormEndDate('');
+      setAdFormEnableScheduling(false);
+      setAdFormPriority(5);
+      setAdFormDisplayOrder(0);
+      setAdFormTargetBlank(true);
+    }
+    setAdModalOpen(true);
+  }
+
+  function handleOpenPreview(ad: any, device: 'desktop' | 'mobile' = 'desktop') {
+    setAdPreviewItem(ad);
+    setAdPreviewDevice(device);
+    setAdPreviewModalOpen(true);
+  }
+
   async function handleSaveAd() {
     if (!adFormTitle.trim()) {
       showToast(isDv ? 'އިޝްތިހާރުގެ ނަން ލާޒިމު' : 'Advertisement title is required', 'error');
       return;
     }
-    if (!adFormImageUrl.trim()) {
-      showToast(isDv ? 'އިޝްތިހާރުގެ ފޮޓޯ ނުވަތަ ބެނަރ ލާޒިމު' : 'Banner image is required', 'error');
+    const effectiveDesktop = (adFormDesktopImageUrl || adFormImageUrl || '').trim();
+    if (!effectiveDesktop) {
+      showToast(isDv ? 'އިޝްތިހާރުގެ ފޮޓޯ ނުވަތަ ބެނަރ ލާޒިމު' : 'Desktop banner image is required', 'error');
       return;
     }
     if (!adFormDestinationUrl.trim()) {
@@ -935,16 +997,20 @@ export default function DashboardPage() {
     try {
       const method = adEditingId ? 'PUT' : 'POST';
       const payload: any = {
-        title: adFormTitle,
-        advertiser: adFormAdvertiser,
-        description: adFormDescription,
-        imageUrl: adFormImageUrl,
-        destinationUrl: adFormDestinationUrl,
+        title: adFormTitle.trim(),
+        advertiser: adFormAdvertiser.trim(),
+        description: adFormDescription.trim(),
+        desktopImageUrl: effectiveDesktop,
+        imageUrl: effectiveDesktop,
+        mobileImageUrl: adFormMobileImageUrl.trim() || undefined,
+        destinationUrl: adFormDestinationUrl.trim(),
         position: adFormPosition,
         status: adFormStatus,
         startDate: adFormStartDate || undefined,
         endDate: adFormEndDate || undefined,
         enableScheduling: adFormEnableScheduling,
+        priority: Number(adFormPriority) || 5,
+        displayOrder: Number(adFormDisplayOrder) || 0,
         targetBlank: adFormTargetBlank,
       };
       if (adEditingId) {
@@ -981,7 +1047,7 @@ export default function DashboardPage() {
 
   async function handleToggleAdStatus(ad: any) {
     try {
-      const newStatus = ad.status === 'Active' ? 'Inactive' : 'Active';
+      const newStatus = ad.status === 'Active' ? 'Paused' : 'Active';
       const res = await fetch('/api/ads', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -990,8 +1056,8 @@ export default function DashboardPage() {
       if (res.ok) {
         showToast(
           isDv
-            ? (newStatus === 'Active' ? 'އިޝްތިހާރު އެކްޓިވޭޓް ކުރެވިއްޖެ' : 'އިޝްތިހާރު ހުއްޓާލެވިއްޖެ')
-            : `Advertisement ${newStatus.toLowerCase()} successfully`,
+            ? (newStatus === 'Active' ? 'އިޝްތިހާރު އެކްޓިވޭޓް ކުރެވިއްޖެ' : 'އިޝްތިހާރު މަޑުޖައްސާލެވިއްޖެ')
+            : `Advertisement ${newStatus === 'Active' ? 'activated' : 'paused'} successfully`,
           'success'
         );
         await loadAdvertisements();
@@ -16046,1149 +16112,16 @@ export default function DashboardPage() {
           )}
 
           {/* 11.5. ADVERTISEMENT MANAGEMENT */}
-          {activeSection === 'ads' && (() => {
-            // Computed counts
-            const totalAdsCount = adsList.length;
-            const activeAdsCount = adsList.filter((a) => a.status === 'Active').length;
-            const inactiveAdsCount = adsList.filter((a) => a.status === 'Inactive').length;
-            const scheduledAdsCount = adsList.filter((a) => a.status === 'Scheduled').length;
-            const totalImpressionsCount = adsList.reduce((acc, a) => acc + (a.impressions || 0), 0);
-
-            // Filtering based on tab, search, position, status
-            let filtered = adsList;
-
-            // Tab filtering
-            if (adActiveTab === 'active') {
-              filtered = filtered.filter((a) => a.status === 'Active');
-            } else if (adActiveTab === 'inactive') {
-              filtered = filtered.filter((a) => a.status === 'Inactive');
-            }
-
-            // Dropdown filters
-            if (adPositionFilter !== 'ALL') {
-              filtered = filtered.filter((a) => a.position === adPositionFilter);
-            }
-            if (adStatusFilter !== 'ALL') {
-              filtered = filtered.filter((a) => a.status === adStatusFilter);
-            }
-
-            // Search query
-            if (adSearchQuery.trim()) {
-              const q = adSearchQuery.toLowerCase();
-              filtered = filtered.filter(
-                (a) =>
-                  a.title.toLowerCase().includes(q) ||
-                  (a.advertiser && a.advertiser.toLowerCase().includes(q)) ||
-                  (a.description && a.description.toLowerCase().includes(q))
-              );
-            }
-
-            // Pagination
-            const totalFiltered = filtered.length;
-            const totalPages = Math.max(1, Math.ceil(totalFiltered / adPageSize));
-            const currentPageClamped = Math.min(adCurrentPage, totalPages);
-            const paginatedAds = filtered.slice(
-              (currentPageClamped - 1) * adPageSize,
-              currentPageClamped * adPageSize
-            );
-
-            // Position counts for right panel widget
-            const posCounts = {
-              'Homepage Banner': adsList.filter((a) => a.position === 'Homepage Banner').length,
-              'Sidebar': adsList.filter((a) => a.position === 'Sidebar').length,
-              'Top Banner': adsList.filter((a) => a.position === 'Top Banner').length,
-              'Footer': adsList.filter((a) => a.position === 'Footer').length,
-              'Article Content': adsList.filter((a) => a.position === 'Article Content').length,
-            };
-
-            const toggleSelectAll = () => {
-              if (selectedAdIds.length === paginatedAds.length && paginatedAds.length > 0) {
-                setSelectedAdIds([]);
-              } else {
-                setSelectedAdIds(paginatedAds.map((a) => a.id));
-              }
-            };
-
-            const toggleSelectAd = (id: string) => {
-              if (selectedAdIds.includes(id)) {
-                setSelectedAdIds(selectedAdIds.filter((item) => item !== id));
-              } else {
-                setSelectedAdIds([...selectedAdIds, id]);
-              }
-            };
-
-            return (
-              <div className="space-y-6">
-                {/* 1. Page Header */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-sm">
-                      <Megaphone className="w-6 h-6 text-white" />
-                    </div>
-                    <div>
-                      <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-                        {isDv ? 'އިޝްތިހާރު ބެލެހެއްޓުން' : 'Advertisement Management'}
-                      </h1>
-                      <p className="text-xs text-slate-500 font-medium">
-                        {isDv
-                          ? 'ވެބްސައިޓްގެ އިޝްތިހާރުތަކާއި ބެނަރތައް ބެލެހެއްޓުން.'
-                          : 'Manage your website advertisements and banners.'}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAdEditingId(null);
-                        setAdFormTitle('');
-                        setAdFormAdvertiser('');
-                        setAdFormDescription('');
-                        setAdFormImageUrl('');
-                        setAdFormDestinationUrl('');
-                        setAdFormPosition('Homepage Banner');
-                        setAdFormStatus('Active');
-                        setAdFormStartDate('');
-                        setAdFormEndDate('');
-                        setAdFormEnableScheduling(false);
-                        setAdFormTargetBlank(true);
-                        setAdModalOpen(true);
-                      }}
-                      className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition active:scale-95"
-                    >
-                      <span>{isDv ? 'އައު އިޝްތިހާރެއް އިތުރުކުރޭ' : 'Add New Ad'}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* 2. Overview Statistics Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {/* Card 1: Total Ads */}
-                  <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex items-center justify-between">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                        <ImageIcon className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-xs text-slate-500 font-medium">
-                          {isDv ? 'ޖުމްލަ އިޝްތިހާރު' : 'Total Ads'}
-                        </div>
-                        <div className="text-2xl font-black text-slate-900">{totalAdsCount}</div>
-                      </div>
-                    </div>
-                    <span className="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full flex items-center gap-0.5">
-                      ↑ 0%
-                    </span>
-                  </div>
-
-                  {/* Card 2: Active Ads */}
-                  <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex items-center justify-between">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                        <ShieldCheck className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-xs text-slate-500 font-medium">
-                          {isDv ? 'ޙަރަކާތްތެރި އިޝްތިހާރު' : 'Active Ads'}
-                        </div>
-                        <div className="text-2xl font-black text-slate-900">{activeAdsCount}</div>
-                      </div>
-                    </div>
-                    <span className="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full flex items-center gap-0.5">
-                      ↑ 0%
-                    </span>
-                  </div>
-
-                  {/* Card 3: Inactive Ads */}
-                  <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex items-center justify-between">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
-                        <Pause className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-xs text-slate-500 font-medium">
-                          {isDv ? 'ހުއްޓާލެވިފައިވާ އިޝްތިހާރު' : 'Inactive Ads'}
-                        </div>
-                        <div className="text-2xl font-black text-slate-900">{inactiveAdsCount}</div>
-                      </div>
-                    </div>
-                    <span className="text-[11px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full flex items-center gap-0.5">
-                      ↑ 0%
-                    </span>
-                  </div>
-
-                  {/* Card 4: Total Impressions (if genuine tracking data exists) OR Scheduled Ads */}
-                  {totalImpressionsCount > 0 ? (
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex items-center justify-between">
-                      <div className="flex items-center gap-3.5">
-                        <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-                          <Eye className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <div className="text-xs text-slate-500 font-medium">
-                            {isDv ? 'ޖުމްލަ ފެނުނު އަދަދު' : 'Total Impressions'}
-                          </div>
-                          <div className="text-2xl font-black text-slate-900">
-                            {totalImpressionsCount.toLocaleString()}
-                          </div>
-                        </div>
-                      </div>
-                      <span className="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full flex items-center gap-0.5">
-                        ↑ 8%
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex items-center justify-between">
-                      <div className="flex items-center gap-3.5">
-                        <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-                          <Calendar className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <div className="text-xs text-slate-500 font-medium">
-                            {isDv ? 'ތާވަލުކުރެވިފައިވާ އިޝްތިހާރު' : 'Scheduled Ads'}
-                          </div>
-                          <div className="text-2xl font-black text-slate-900">{scheduledAdsCount}</div>
-                        </div>
-                      </div>
-                      <span className="text-[11px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full flex items-center gap-0.5">
-                        {scheduledAdsCount > 0 ? 'Upcoming' : 'None'}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                {/* 3. Main Workspace Grid */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                  {/* Left Column: Tabs, Filters, Table */}
-                  <div className="lg:col-span-8 xl:col-span-9 space-y-4">
-                    {/* Tabs Row */}
-                    <div className="flex items-center gap-6 border-b border-slate-200 pb-px">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAdActiveTab('all');
-                          setAdCurrentPage(1);
-                        }}
-                        className={`pb-2.5 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${adActiveTab === 'all'
-                          ? 'border-blue-600 text-blue-600'
-                          : 'border-transparent text-slate-500 hover:text-slate-800'
-                          }`}
-                      >
-                        <LayoutGrid className="w-3.5 h-3.5" />
-                        <span>{isDv ? 'ހުރިހާ އިޝްތިހާރުތައް' : 'All Ads'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAdActiveTab('active');
-                          setAdCurrentPage(1);
-                        }}
-                        className={`pb-2.5 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${adActiveTab === 'active'
-                          ? 'border-blue-600 text-blue-600'
-                          : 'border-transparent text-slate-500 hover:text-slate-800'
-                          }`}
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>{isDv ? 'ޙަރަކާތްތެރި' : 'Active'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAdActiveTab('inactive');
-                          setAdCurrentPage(1);
-                        }}
-                        className={`pb-2.5 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${adActiveTab === 'inactive'
-                          ? 'border-blue-600 text-blue-600'
-                          : 'border-transparent text-slate-500 hover:text-slate-800'
-                          }`}
-                      >
-                        <Pause className="w-3.5 h-3.5" />
-                        <span>{isDv ? 'ހުއްޓާލެވިފައި' : 'Inactive'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAdActiveTab('position');
-                          setAdCurrentPage(1);
-                        }}
-                        className={`pb-2.5 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${adActiveTab === 'position'
-                          ? 'border-blue-600 text-blue-600'
-                          : 'border-transparent text-slate-500 hover:text-slate-800'
-                          }`}
-                      >
-                        <Layers className="w-3.5 h-3.5" />
-                        <span>{isDv ? 'މަޤާމުގެ ގޮތުން' : 'By Position'}</span>
-                      </button>
-                    </div>
-
-                    {/* Filter Bar */}
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-xs flex flex-wrap items-center justify-between gap-3">
-                      {/* Search Input */}
-                      <div className="relative flex-1 min-w-[200px]">
-                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input
-                          type="text"
-                          value={adSearchQuery}
-                          onChange={(e) => {
-                            setAdSearchQuery(e.target.value);
-                            setAdCurrentPage(1);
-                          }}
-                          placeholder={isDv ? 'އިޝްތިހާރު ހޯއްދަވާ...' : 'Search advertisements...'}
-                          className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50/50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        />
-                      </div>
-
-                      {/* Position Filter */}
-                      <select
-                        value={adPositionFilter}
-                        onChange={(e) => {
-                          setAdPositionFilter(e.target.value);
-                          setAdCurrentPage(1);
-                        }}
-                        className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
-                      >
-                        <option value="ALL">{isDv ? 'ހުރިހާ މަޤާމެއް' : 'All Positions'}</option>
-                        <option value="Homepage Banner">Homepage Banner</option>
-                        <option value="Top Banner">Top Banner</option>
-                        <option value="Sidebar">Sidebar</option>
-                        <option value="Footer">Footer</option>
-                        <option value="Article Content">Article Content</option>
-                      </select>
-
-                      {/* Status Filter */}
-                      <select
-                        value={adStatusFilter}
-                        onChange={(e) => {
-                          setAdStatusFilter(e.target.value);
-                          setAdCurrentPage(1);
-                        }}
-                        className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
-                      >
-                        <option value="ALL">{isDv ? 'ހުރިހާ ޙާލަތެއް' : 'All Statuses'}</option>
-                        <option value="Active">Active</option>
-                        <option value="Inactive">Inactive</option>
-                        <option value="Scheduled">Scheduled</option>
-                        <option value="Expired">Expired</option>
-                      </select>
-
-                      {/* Filter & Reset Buttons */}
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setAdCurrentPage(1)}
-                          className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs transition"
-                        >
-                          <Filter className="w-3.5 h-3.5" />
-                          <span>{isDv ? 'ފިލްޓަރ' : 'Filter'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAdSearchQuery('');
-                            setAdPositionFilter('ALL');
-                            setAdStatusFilter('ALL');
-                            setAdActiveTab('all');
-                            setAdCurrentPage(1);
-                          }}
-                          className="px-3 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition"
-                        >
-                          {isDv ? 'ރީސެޓް' : 'Reset'}
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Advertisements Table */}
-                    <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs">
-                      <div className="overflow-x-auto min-h-[380px] pb-28">
-                        <table className="w-full text-left border-collapse">
-                          <thead>
-                            <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                              <th className="py-3 px-4 w-10">
-                                <input
-                                  type="checkbox"
-                                  checked={
-                                    paginatedAds.length > 0 &&
-                                    paginatedAds.every((a) => selectedAdIds.includes(a.id))
-                                  }
-                                  onChange={toggleSelectAll}
-                                  className="w-4 h-4 rounded text-blue-600 cursor-pointer"
-                                />
-                              </th>
-                              <th className="py-3 px-4">{isDv ? 'ފޮޓޯ' : 'Image'}</th>
-                              <th className="py-3 px-4">{isDv ? 'ނަން' : 'Title'}</th>
-                              <th className="py-3 px-4">{isDv ? 'މަޤާމް' : 'Position'}</th>
-                              <th className="py-3 px-4">{isDv ? 'ޙާލަތު' : 'Status'}</th>
-                              <th className="py-3 px-4">{isDv ? 'ފަށާ ތާރީޚް' : 'Start Date'}</th>
-                              <th className="py-3 px-4">{isDv ? 'ނިމޭ ތާރީޚް' : 'End Date'}</th>
-                              <th className="py-3 px-4 text-right">{isDv ? 'ފިޔަވަޅުތައް' : 'Actions'}</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100 text-xs">
-                            {paginatedAds.length === 0 ? (
-                              <tr>
-                                <td colSpan={8} className="py-12 text-center">
-                                  <div className="max-w-xs mx-auto space-y-3">
-                                    <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
-                                      <Megaphone className="w-6 h-6" />
-                                    </div>
-                                    <div className="text-sm font-bold text-slate-900">
-                                      {isDv ? 'އެއްވެސް އިޝްތިހާރެއް ނުފެނުނު' : 'No Advertisements Found'}
-                                    </div>
-                                    <p className="text-xs text-slate-500">
-                                      {isDv
-                                        ? 'ވެބްސައިޓަށް ބެނަރ ނުވަތަ އިޝްތިހާރެއް އިތުރުކުރުމަށް ތިރީގައިވާ ބަޓަނަށް ފިއްތާލައްވާ.'
-                                        : 'Get started by creating your first banner advertisement for the website.'}
-                                    </p>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setAdEditingId(null);
-                                        setAdFormTitle('');
-                                        setAdFormAdvertiser('');
-                                        setAdFormDescription('');
-                                        setAdFormImageUrl('');
-                                        setAdFormDestinationUrl('');
-                                        setAdFormPosition('Homepage Banner');
-                                        setAdFormStatus('Active');
-                                        setAdFormStartDate('');
-                                        setAdFormEndDate('');
-                                        setAdFormEnableScheduling(false);
-                                        setAdFormTargetBlank(true);
-                                        setAdModalOpen(true);
-                                      }}
-                                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs"
-                                    >
-                                      <span>{isDv ? 'އައު އިޝްތިހާރެއް އިތުރުކުރޭ' : 'Add New Ad'}</span>
-                                    </button>
-                                  </div>
-                                </td>
-                              </tr>
-                            ) : (
-                              paginatedAds.map((ad, adIdx) => {
-                                const isSelected = selectedAdIds.includes(ad.id);
-                                const isMenuOpen = adActionMenuOpenId === ad.id;
-                                const isLastRows = adIdx >= Math.max(1, paginatedAds.length - 2);
-
-                                return (
-                                  <tr
-                                    key={ad.id}
-                                    className={`hover:bg-slate-50/70 transition ${isMenuOpen ? 'relative z-30' : ''
-                                      } ${isSelected ? 'bg-blue-50/30' : ''}`}
-                                  >
-                                    <td className="py-3 px-4">
-                                      <input
-                                        type="checkbox"
-                                        checked={isSelected}
-                                        onChange={() => toggleSelectAd(ad.id)}
-                                        className="w-4 h-4 rounded text-blue-600 cursor-pointer"
-                                      />
-                                    </td>
-                                    {/* Thumbnail Image */}
-                                    <td className="py-3 px-4">
-                                      <div className="w-16 h-9 rounded-lg overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
-                                        <img
-                                          src={ad.imageUrl}
-                                          alt={ad.title}
-                                          className="w-full h-full object-cover"
-                                          onError={(e) => {
-                                            (e.target as any).src =
-                                              'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="64" height="36" viewBox="0 0 64 36"><rect fill="%23e2e8f0" width="64" height="36"/><text fill="%2394a3b8" font-family="sans-serif" font-size="8" x="50%" y="50%" text-anchor="middle" dominant-baseline="middle">Ad</text></svg>';
-                                          }}
-                                        />
-                                      </div>
-                                    </td>
-                                    {/* Title & Advertiser */}
-                                    <td className="py-3 px-4">
-                                      <div className="font-bold text-slate-900 hover:text-blue-600 transition cursor-pointer"
-                                        onClick={() => setAdDetailModalItem(ad)}
-                                      >
-                                        {ad.title}
-                                      </div>
-                                      {ad.advertiser && (
-                                        <div className="text-[11px] text-slate-500">
-                                          {ad.advertiser}
-                                        </div>
-                                      )}
-                                    </td>
-                                    {/* Display Position Badge */}
-                                    <td className="py-3 px-4">
-                                      <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-100/80">
-                                        {ad.position}
-                                      </span>
-                                    </td>
-                                    {/* Status Badge */}
-                                    <td className="py-3 px-4">
-                                      {ad.status === 'Active' ? (
-                                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100">
-                                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
-                                          Active
-                                        </span>
-                                      ) : ad.status === 'Inactive' ? (
-                                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-50 text-red-700 border border-red-100">
-                                          <span className="w-1.5 h-1.5 rounded-full bg-red-600" />
-                                          Inactive
-                                        </span>
-                                      ) : ad.status === 'Scheduled' ? (
-                                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-100">
-                                          <span className="w-1.5 h-1.5 rounded-full bg-amber-600" />
-                                          Scheduled
-                                        </span>
-                                      ) : (
-                                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-                                          <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                                          Expired
-                                        </span>
-                                      )}
-                                    </td>
-                                    {/* Start Date */}
-                                    <td className="py-3 px-4 text-slate-600 font-mono text-[11px]">
-                                      {ad.startDate || '-'}
-                                    </td>
-                                    {/* End Date */}
-                                    <td className="py-3 px-4 text-slate-600 font-mono text-[11px]">
-                                      {ad.endDate || '-'}
-                                    </td>
-                                    {/* Actions */}
-                                    <td className="py-3 px-4 text-right">
-                                      <div className="flex items-center justify-end gap-1.5 relative" data-ad-dropdown="true">
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setAdEditingId(ad.id);
-                                            setAdFormTitle(ad.title);
-                                            setAdFormAdvertiser(ad.advertiser || '');
-                                            setAdFormDescription(ad.description || '');
-                                            setAdFormImageUrl(ad.imageUrl);
-                                            setAdFormDestinationUrl(ad.destinationUrl);
-                                            setAdFormPosition(ad.position);
-                                            setAdFormStatus(ad.status === 'Active' ? 'Active' : 'Inactive');
-                                            setAdFormStartDate(ad.startDate || '');
-                                            setAdFormEndDate(ad.endDate || '');
-                                            setAdFormEnableScheduling(!!ad.enableScheduling);
-                                            setAdFormTargetBlank(ad.targetBlank !== false);
-                                            setAdModalOpen(true);
-                                          }}
-                                          className="px-2.5 py-1 text-xs font-bold text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition shadow-2xs"
-                                        >
-                                          {isDv ? 'އިޞްލާޙު' : 'Edit'}
-                                        </button>
-
-                                        {/* Dropdown Menu Trigger */}
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            setAdActionMenuOpenId(isMenuOpen ? null : ad.id)
-                                          }
-                                          className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition"
-                                        >
-                                          <MoreVertical className="w-4 h-4" />
-                                        </button>
-
-                                        {/* Action Dropdown Menu */}
-                                        {isMenuOpen && (
-                                          <div className={`absolute z-50 w-48 bg-white rounded-2xl shadow-2xl border border-slate-200 py-1.5 text-xs text-left animate-in fade-in ${isLastRows ? 'bottom-full mb-1.5 origin-bottom-right' : 'top-full mt-1.5 origin-top-right'
-                                            } right-0 ${isDv ? 'left-0 right-auto text-right origin-top-left' : ''}`}>
-                                            <button
-                                              type="button"
-                                              onClick={() => {
-                                                setAdDetailModalItem(ad);
-                                                setAdActionMenuOpenId(null);
-                                              }}
-                                              className="w-full px-3 py-1.5 hover:bg-slate-50 flex items-center gap-2 text-slate-700"
-                                            >
-                                              <Eye className="w-3.5 h-3.5 text-slate-400" />
-                                              <span>{isDv ? 'ތަފްޞީލު ބައްލަވާ' : 'View Details'}</span>
-                                            </button>
-                                            <button
-                                              type="button"
-                                              onClick={() => {
-                                                handleToggleAdStatus(ad);
-                                                setAdActionMenuOpenId(null);
-                                              }}
-                                              className="w-full px-3 py-1.5 hover:bg-slate-50 flex items-center gap-2 text-slate-700"
-                                            >
-                                              {ad.status === 'Active' ? (
-                                                <>
-                                                  <Pause className="w-3.5 h-3.5 text-amber-500" />
-                                                  <span>{isDv ? 'ހުއްޓާލާ' : 'Deactivate'}</span>
-                                                </>
-                                              ) : (
-                                                <>
-                                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                                                  <span>{isDv ? 'އެކްޓިވޭޓް ކުރޭ' : 'Activate'}</span>
-                                                </>
-                                              )}
-                                            </button>
-                                            <div className="border-t border-slate-100 my-1" />
-                                            <button
-                                              type="button"
-                                              onClick={() => {
-                                                setAdActionMenuOpenId(null);
-                                                openDeleteDialog({
-                                                  itemType: 'ad',
-                                                  recordId: ad.id,
-                                                  recordName: ad.title || ad.clientName || 'Advertisement',
-                                                  onConfirm: async () => {
-                                                    const res = await fetch(`/api/ads?id=${ad.id}`, { method: 'DELETE' });
-                                                    if (res.ok) {
-                                                      notify(isDv ? 'އިޝްތިހާރު ފޮހެލެވިއްޖެ' : 'Advertisement deleted successfully');
-                                                      await loadAdvertisements();
-                                                    } else {
-                                                      const data = await res.json().catch(() => ({}));
-                                                      throw new Error(data.error || 'Failed to delete advertisement');
-                                                    }
-                                                  },
-                                                });
-                                              }}
-                                              className="w-full px-3 py-1.5 hover:bg-red-50 flex items-center gap-2 text-red-600 cursor-pointer"
-                                            >
-                                              <Trash2 className="w-3.5 h-3.5" />
-                                              <span>{isDv ? 'ފޮހެލާ' : 'Delete'}</span>
-                                            </button>
-                                          </div>
-                                        )}
-                                      </div>
-                                    </td>
-                                  </tr>
-                                );
-                              })
-                            )}
-                          </tbody>
-                        </table>
-                      </div>
-
-                      {/* Pagination Footer */}
-                      <div className="p-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-                        <div>
-                          {totalFiltered === 0
-                            ? 'Showing 0 advertisements'
-                            : `Showing ${(currentPageClamped - 1) * adPageSize + 1} to ${Math.min(
-                              currentPageClamped * adPageSize,
-                              totalFiltered
-                            )} of ${totalFiltered} advertisements`}
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            disabled={currentPageClamped <= 1}
-                            onClick={() => setAdCurrentPage(currentPageClamped - 1)}
-                            className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-30 disabled:pointer-events-none transition"
-                          >
-                            <ChevronLeft className="w-3.5 h-3.5" />
-                          </button>
-                          {Array.from({ length: totalPages }).map((_, i) => (
-                            <button
-                              key={i}
-                              type="button"
-                              onClick={() => setAdCurrentPage(i + 1)}
-                              className={`w-7 h-7 rounded-lg text-xs font-bold transition ${currentPageClamped === i + 1
-                                ? 'bg-blue-600 text-white'
-                                : 'text-slate-600 hover:bg-slate-100'
-                                }`}
-                            >
-                              {i + 1}
-                            </button>
-                          ))}
-                          <button
-                            type="button"
-                            disabled={currentPageClamped >= totalPages}
-                            onClick={() => setAdCurrentPage(currentPageClamped + 1)}
-                            className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-30 disabled:pointer-events-none transition"
-                          >
-                            <ChevronRight className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Right Column: Ad Positions, Quick Actions, Tips */}
-                  <div className="lg:col-span-4 xl:col-span-3 space-y-4">
-                    {/* Widget 1: Ad Positions */}
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-3.5">
-                      <div className="text-xs font-extrabold text-slate-900 border-b border-slate-100 pb-2">
-                        {isDv ? 'އިޝްތިހާރު ބަހައްޓާ ތަންތަން' : 'Ad Positions'}
-                      </div>
-                      <div className="space-y-2 text-xs">
-                        {Object.entries(posCounts).map(([pos, count]) => (
-                          <div
-                            key={pos}
-                            onClick={() => {
-                              setAdPositionFilter(pos);
-                              setAdCurrentPage(1);
-                            }}
-                            className={`flex items-center justify-between p-2 rounded-xl cursor-pointer transition ${adPositionFilter === pos
-                              ? 'bg-blue-50 text-blue-700 font-bold'
-                              : 'hover:bg-slate-50 text-slate-700'
-                              }`}
-                          >
-                            <div className="flex items-center gap-2">
-                              <Columns className="w-3.5 h-3.5 text-slate-400" />
-                              <span>{pos}</span>
-                            </div>
-                            <span className="font-mono text-xs font-bold bg-slate-100 px-2 py-0.5 rounded-full text-slate-600">
-                              {count}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Widget 2: Quick Actions */}
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-3">
-                      <div className="text-xs font-extrabold text-slate-900 border-b border-slate-100 pb-2">
-                        {isDv ? 'އަވަސް ފިޔަވަޅުތައް' : 'Quick Actions'}
-                      </div>
-                      <div className="space-y-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAdEditingId(null);
-                            setAdFormTitle('');
-                            setAdFormAdvertiser('');
-                            setAdFormDescription('');
-                            setAdFormImageUrl('');
-                            setAdFormDestinationUrl('');
-                            setAdFormPosition('Homepage Banner');
-                            setAdFormStatus('Active');
-                            setAdFormStartDate('');
-                            setAdFormEndDate('');
-                            setAdFormEnableScheduling(false);
-                            setAdFormTargetBlank(true);
-                            setAdModalOpen(true);
-                          }}
-                          className="w-full flex items-center gap-2.5 p-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
-                        >
-                          <ImageIcon className="w-3.5 h-3.5 text-blue-600" />
-                          <span>{isDv ? 'އައު އިޝްތިހާރެއް އިތުރުކުރޭ' : 'Add New Ad'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAdActiveTab('position');
-                            setAdPositionFilter('ALL');
-                            setAdCurrentPage(1);
-                          }}
-                          className="w-full flex items-center gap-2.5 p-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
-                        >
-                          <Layers className="w-3.5 h-3.5 text-purple-600" />
-                          <span>{isDv ? 'މަޤާމުތައް ބަލަހައްޓާ' : 'Manage Positions'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAdSearchQuery('');
-                            setAdPositionFilter('ALL');
-                            setAdStatusFilter('ALL');
-                            setAdActiveTab('all');
-                            setAdCurrentPage(1);
-                          }}
-                          className="w-full flex items-center gap-2.5 p-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
-                        >
-                          <LayoutGrid className="w-3.5 h-3.5 text-sky-600" />
-                          <span>{isDv ? 'ހުރިހާ އިޝްތިހާރެއް ބައްލަވާ' : 'View All Ads'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            showToast(
-                              `Active Ads: ${activeAdsCount} • Total Impressions: ${totalImpressionsCount}`,
-                              'info'
-                            );
-                          }}
-                          className="w-full flex items-center gap-2.5 p-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
-                        >
-                          <BarChart3 className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>{isDv ? 'ތަފާސްހިސާބު' : 'Ad Statistics'}</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Widget 3: Tips */}
-                    <div className="bg-gradient-to-br from-blue-50/70 to-indigo-50/50 rounded-2xl border border-blue-100 p-5 shadow-xs space-y-2">
-                      <div className="flex items-center gap-2 text-blue-800 text-xs font-bold">
-                        <Lightbulb className="w-4 h-4 text-amber-500" />
-                        <span>{isDv ? 'އިރުޝާދު' : 'Tips'}</span>
-                      </div>
-                      <p className="text-[11px] text-slate-600 leading-relaxed">
-                        {isDv
-                          ? 'އިޝްތިހާރުގެ ފެންވަރު ރަނގަޅުކޮށް، ސާފު ފޮޓޯއާއި ސީދާ މެސެޖެއް ބޭނުންކުރެއްވުމުން ކިޔުންތެރިންގެ ސަމާލުކަން އިތުރުވާނެއެވެ.'
-                          : 'Use attractive images and clear messages for better engagement.'}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* MODAL: ADD / EDIT ADVERTISEMENT */}
-                {adModalOpen && (
-                  <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-                    <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-xl w-full p-6 space-y-5 my-8">
-                      <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                        <div className="flex items-center gap-2">
-                          <Megaphone className="w-5 h-5 text-blue-600" />
-                          <h3 className="text-base font-bold text-slate-900">
-                            {adEditingId
-                              ? (isDv ? 'އިޝްތިހާރު އިޞްލާޙުކުރުން' : 'Edit Advertisement')
-                              : (isDv ? 'އައު އިޝްތިހާރެއް އިތުރުކުރުން' : 'Add New Advertisement')}
-                          </h3>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setAdModalOpen(false)}
-                          className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      </div>
-
-                      <div className="space-y-4 text-xs">
-                        {/* Title */}
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">
-                            {isDv ? 'އިޝްތިހާރުގެ ނަން' : 'Advertisement Title'}{' '}
-                            <span className="text-red-500">*</span>
-                          </label>
-                          <input
-                            type="text"
-                            value={adFormTitle}
-                            onChange={(e) => setAdFormTitle(e.target.value)}
-                            placeholder="e.g. Summer Sale / Special Offer"
-                            className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                          />
-                        </div>
-
-                        {/* Advertiser */}
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">
-                            {isDv ? 'ކުންފުނި / ކްލައިންޓް' : 'Advertiser / Company Name (Optional)'}
-                          </label>
-                          <input
-                            type="text"
-                            value={adFormAdvertiser}
-                            onChange={(e) => setAdFormAdvertiser(e.target.value)}
-                            placeholder="e.g. Ooredoo / Dhiraagu / Resort Maldives"
-                            className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                          />
-                        </div>
-
-                        {/* Banner Image / Creative */}
-                        <div className="space-y-2">
-                          <label className="font-bold text-slate-700">
-                            {isDv ? 'އިޝްތިހާރު ފޮޓޯ / ބެނަރ' : 'Advertisement Creative / Banner Image'}{' '}
-                            <span className="text-red-500">*</span>
-                          </label>
-                          {adFormImageUrl ? (
-                            <div className="relative rounded-xl border border-slate-200 overflow-hidden bg-slate-50 p-2 space-y-2">
-                              <img
-                                src={adFormImageUrl}
-                                alt="Preview"
-                                className="w-full h-36 object-contain rounded-lg bg-white"
-                              />
-                              <div className="flex items-center justify-between text-xs">
-                                <span className="text-slate-500 truncate max-w-xs">{adFormImageUrl}</span>
-                                <div className="flex items-center gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() => setAdPickerOpen(true)}
-                                    className="px-2.5 py-1 text-[11px] font-bold text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100"
-                                  >
-                                    Replace
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setAdFormImageUrl('')}
-                                    className="px-2.5 py-1 text-[11px] font-bold text-red-600 bg-red-50 rounded-lg hover:bg-red-100"
-                                  >
-                                    Remove
-                                  </button>
-                                </div>
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => setAdPickerOpen(true)}
-                                className="flex-1 py-3 px-4 border-2 border-dashed border-slate-200 hover:border-blue-400 rounded-xl text-center text-slate-600 hover:text-blue-600 transition flex items-center justify-center gap-2 bg-slate-50/50"
-                              >
-                                <ImageIcon className="w-4 h-4" />
-                                <span>Choose image from Media Library</span>
-                              </button>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Destination URL */}
-                        <div className="space-y-1">
-                          <label className="font-bold text-slate-700">
-                            {isDv ? 'ޔޫ.އާރް.އެލް (Destination URL)' : 'Destination URL'}{' '}
-                            <span className="text-red-500">*</span>
-                          </label>
-                          <input
-                            type="url"
-                            value={adFormDestinationUrl}
-                            onChange={(e) => setAdFormDestinationUrl(e.target.value)}
-                            placeholder="https://example.com/landing-page"
-                            className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                          />
-                          <label className="flex items-center gap-2 pt-1 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={adFormTargetBlank}
-                              onChange={(e) => setAdFormTargetBlank(e.target.checked)}
-                              className="w-3.5 h-3.5 text-blue-600 rounded"
-                            />
-                            <span className="text-[11px] text-slate-500">
-                              Open link in new browser tab (_blank)
-                            </span>
-                          </label>
-                        </div>
-
-                        {/* Display Position & Status */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          <div className="space-y-1">
-                            <label className="font-bold text-slate-700">
-                              {isDv ? 'ބަހައްޓާނެ ތަން' : 'Display Position'}
-                            </label>
-                            <select
-                              value={adFormPosition}
-                              onChange={(e) => setAdFormPosition(e.target.value as any)}
-                              className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
-                            >
-                              <option value="Homepage Banner">Homepage Banner</option>
-                              <option value="Top Banner">Top Banner</option>
-                              <option value="Sidebar">Sidebar</option>
-                              <option value="Footer">Footer</option>
-                              <option value="Article Content">Article Content</option>
-                            </select>
-                          </div>
-
-                          <div className="space-y-1">
-                            <label className="font-bold text-slate-700">
-                              {isDv ? 'ޝާއިޢުކުރާ ޙާލަތު' : 'Publication Status'}
-                            </label>
-                            <select
-                              value={adFormStatus}
-                              onChange={(e) => setAdFormStatus(e.target.value as any)}
-                              className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
-                            >
-                              <option value="Active">Active</option>
-                              <option value="Inactive">Inactive</option>
-                            </select>
-                          </div>
-                        </div>
-
-                        {/* Scheduling */}
-                        <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <div className="font-bold text-slate-800">
-                                {isDv ? 'ތާވަލުކުރުން' : 'Enable Scheduling'}
-                              </div>
-                              <p className="text-[11px] text-slate-500">
-                                Set specific start and expiration dates for this advertisement.
-                              </p>
-                            </div>
-                            <input
-                              type="checkbox"
-                              checked={adFormEnableScheduling}
-                              onChange={(e) => setAdFormEnableScheduling(e.target.checked)}
-                              className="w-4 h-4 text-blue-600 rounded cursor-pointer"
-                            />
-                          </div>
-
-                          {adFormEnableScheduling && (
-                            <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200">
-                              <div>
-                                <label className="text-[11px] font-bold text-slate-600">Start Date</label>
-                                <input
-                                  type="date"
-                                  value={adFormStartDate}
-                                  onChange={(e) => setAdFormStartDate(e.target.value)}
-                                  className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white"
-                                />
-                              </div>
-                              <div>
-                                <label className="text-[11px] font-bold text-slate-600">End Date</label>
-                                <input
-                                  type="date"
-                                  value={adFormEndDate}
-                                  onChange={(e) => setAdFormEndDate(e.target.value)}
-                                  className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white"
-                                />
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Modal Footer */}
-                      <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                        <button
-                          type="button"
-                          onClick={() => setAdModalOpen(false)}
-                          className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          disabled={adSaving}
-                          onClick={handleSaveAd}
-                          className="px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition shadow-sm disabled:opacity-50 flex items-center gap-1.5"
-                        >
-                          {adSaving && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
-                          <span>{adEditingId ? 'Update Advertisement' : 'Save Advertisement'}</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* MODAL: DELETE CONFIRMATION */}
-                {adDeleteConfirmId && (
-                  <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-                    <div className="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-sm w-full p-5 space-y-4">
-                      <div className="flex items-center gap-2.5 text-red-600">
-                        <AlertTriangle className="w-5 h-5 shrink-0" />
-                        <h4 className="text-sm font-bold text-slate-900">
-                          {isDv ? 'އިޝްތިހާރު ފޮހެލަންވީތޯ؟' : 'Delete Advertisement?'}
-                        </h4>
-                      </div>
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        {isDv
-                          ? 'މި އިޝްތިހާރު ދާއިމީކޮށް ފޮހެލެވޭނެއެވެ. މި ނިންމުން ބަދަލެއް ނުކުރެވޭނެއެވެ.'
-                          : 'Are you sure you want to permanently delete this advertisement? This action cannot be undone.'}
-                      </p>
-                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                        <button
-                          type="button"
-                          onClick={() => setAdDeleteConfirmId(null)}
-                          className="px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteAd(adDeleteConfirmId)}
-                          className="px-4 py-1.5 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-lg shadow-xs"
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* MODAL: VIEW DETAILS */}
-                {adDetailModalItem && (
-                  <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-                    <div className="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-6 space-y-4">
-                      <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                        <div className="flex items-center gap-2">
-                          <Megaphone className="w-5 h-5 text-blue-600" />
-                          <h4 className="text-sm font-bold text-slate-900">Advertisement Details</h4>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setAdDetailModalItem(null)}
-                          className="p-1 rounded text-slate-400 hover:text-slate-700"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      </div>
-
-                      <div className="space-y-3 text-xs">
-                        {/* Banner Image Preview */}
-                        <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
-                          <img
-                            src={adDetailModalItem.imageUrl}
-                            alt={adDetailModalItem.title}
-                            className="w-full h-40 object-cover"
-                          />
-                        </div>
-
-                        <div>
-                          <div className="text-[11px] text-slate-400">Title</div>
-                          <div className="font-bold text-slate-900 text-sm">{adDetailModalItem.title}</div>
-                        </div>
-
-                        {adDetailModalItem.advertiser && (
-                          <div>
-                            <div className="text-[11px] text-slate-400">Advertiser</div>
-                            <div className="text-slate-800 font-medium">{adDetailModalItem.advertiser}</div>
-                          </div>
-                        )}
-
-                        <div className="grid grid-cols-2 gap-3 pt-1">
-                          <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                            <div className="text-[10px] text-slate-400 uppercase tracking-wider font-bold">Position</div>
-                            <div className="font-bold text-slate-800 text-xs mt-0.5">{adDetailModalItem.position}</div>
-                          </div>
-                          <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                            <div className="text-[10px] text-slate-400 uppercase tracking-wider font-bold">Status</div>
-                            <div className="font-bold text-slate-800 text-xs mt-0.5">{adDetailModalItem.status}</div>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-3 gap-2 pt-1 text-center">
-                          <div className="p-2 rounded-xl bg-blue-50/60 border border-blue-100">
-                            <div className="text-[10px] text-blue-600 font-bold">Impressions</div>
-                            <div className="text-base font-black text-blue-900">{adDetailModalItem.impressions || 0}</div>
-                          </div>
-                          <div className="p-2 rounded-xl bg-emerald-50/60 border border-emerald-100">
-                            <div className="text-[10px] text-emerald-600 font-bold">Clicks</div>
-                            <div className="text-base font-black text-emerald-900">{adDetailModalItem.clicks || 0}</div>
-                          </div>
-                          <div className="p-2 rounded-xl bg-purple-50/60 border border-purple-100">
-                            <div className="text-[10px] text-purple-600 font-bold">CTR</div>
-                            <div className="text-base font-black text-purple-900">
-                              {adDetailModalItem.impressions
-                                ? ((adDetailModalItem.clicks / adDetailModalItem.impressions) * 100).toFixed(1) + '%'
-                                : '0.0%'}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div>
-                          <div className="text-[11px] text-slate-400">Destination URL</div>
-                          <a
-                            href={adDetailModalItem.destinationUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-blue-600 hover:underline truncate block font-mono text-[11px]"
-                          >
-                            {adDetailModalItem.destinationUrl}
-                          </a>
-                        </div>
-                      </div>
-
-                      <div className="pt-2 border-t border-slate-100 flex justify-end">
-                        <button
-                          type="button"
-                          onClick={() => setAdDetailModalItem(null)}
-                          className="px-4 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg"
-                        >
-                          Close
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Media Picker for Banner Creative */}
-                <MediaPickerModal
-                  isOpen={adPickerOpen}
-                  onClose={() => setAdPickerOpen(false)}
-                  onSelect={(asset: MediaAsset) => {
-                    setAdFormImageUrl(asset.url);
-                    setAdPickerOpen(false);
-                  }}
-                />
-              </div>
-            );
-          })()}
-
+          {activeSection === 'ads' && (
+            <AdvertisementManagement
+              isDv={isDv}
+              adsList={adsList}
+              loadAdvertisements={loadAdvertisements}
+              openDeleteDialog={openDeleteDialog}
+              notify={notify}
+              showToast={showToast}
+            />
+          )}
 
           {/* 12. HOMEPAGE MANAGEMENT */}
           {activeSection === 'homepage' && (

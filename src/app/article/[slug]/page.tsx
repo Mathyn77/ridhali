@@ -396,6 +396,9 @@ export default function ArticleDetailPage({
         )}
 
         {/* Content Body or Visual Page Builder Canvas */}
+        {/* Above Article Content Advertisement Placement */}
+        <AdBanner position="article_above_content" className="my-4" />
+
         {post.useBuilder && parsedBlocks.length > 0 ? (
           <BlockRenderer blocks={parsedBlocks} lang={lang} />
         ) : (
@@ -446,18 +449,30 @@ export default function ArticleDetailPage({
                   );
                 }
 
+                const adInsertIndex = Math.min(2, Math.floor(paragraphs.length / 2));
+
                 return paragraphs.map((para, idx) => (
-                  <p key={idx} className="whitespace-pre-line">
-                    {para}
-                  </p>
+                  <React.Fragment key={idx}>
+                    <p className="whitespace-pre-line">
+                      {para}
+                    </p>
+                    {idx === adInsertIndex && (
+                      <div className="not-prose my-6">
+                        <AdBanner position="article_within_content" />
+                      </div>
+                    )}
+                  </React.Fragment>
                 ));
               })()}
             </div>
           </article>
         )}
 
-        {/* Article Content Advertisement Placement */}
-        <AdBanner position="Article Content" className="my-6" />
+        {/* Below Article Content Advertisement Placement */}
+        <AdBanner position="article_below_content" className="my-6" />
+
+        {/* Article Sidebar Advertisement Placement */}
+        <AdBanner position="article_sidebar" className="my-4" />
 
         {/* Bilingual Reader Discussion Section (Matching Image Design) */}
         <section className="bg-white rounded-3xl border border-slate-200/90 p-6 md:p-10 shadow-sm space-y-8">

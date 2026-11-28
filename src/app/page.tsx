@@ -312,8 +312,8 @@ function HomeContent() {
       )}
 
       <main className="max-w-7xl mx-auto px-4 py-6 flex-1 w-full space-y-8">
-        {/* Top Banner Advertisement Placement */}
-        <AdBanner position="Top Banner" />
+        {/* Homepage Top Banner (Below Main Navigation) */}
+        <AdBanner position="homepage_top" />
 
         {/* LOADING SKELETON */}
         {loading && (
@@ -423,30 +423,35 @@ function HomeContent() {
 
         {/* ACTIVE CATEGORY HEADER BANNER */}
         {!loading && queryCategory !== 'ALL' && (
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 md:p-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <span className="w-2.5 h-8 bg-red-600 rounded-full inline-block" />
-              <div>
-                <div className={`text-[11px] font-bold text-slate-400 uppercase tracking-wider ${isDv ? 'font-thaana text-xs' : ''}`}>
-                  {isDv ? 'ކެޓަގަރީ' : 'Category'}
+          <>
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 md:p-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <span className="w-2.5 h-8 bg-red-600 rounded-full inline-block" />
+                <div>
+                  <div className={`text-[11px] font-bold text-slate-400 uppercase tracking-wider ${isDv ? 'font-thaana text-xs' : ''}`}>
+                    {isDv ? 'ކެޓަގަރީ' : 'Category'}
+                  </div>
+                  <h1 className={`text-xl md:text-2xl font-black text-slate-900 ${isDv ? 'font-thaana text-2xl' : ''}`}>
+                    {currentCategory ? (isDv ? currentCategory.nameDv : currentCategory.nameEn) : queryCategory}
+                  </h1>
                 </div>
-                <h1 className={`text-xl md:text-2xl font-black text-slate-900 ${isDv ? 'font-thaana text-2xl' : ''}`}>
-                  {currentCategory ? (isDv ? currentCategory.nameDv : currentCategory.nameEn) : queryCategory}
-                </h1>
+              </div>
+              <div className="flex items-center gap-3 text-xs">
+                <span className={`px-3.5 py-1 rounded-full bg-slate-100 text-slate-700 font-bold ${isDv ? 'font-thaana text-xs' : 'font-mono'}`}>
+                  {filteredPosts.length} {isDv ? 'ލިޔުން' : 'articles'}
+                </span>
+                <Link
+                  href="/"
+                  className={`px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold transition flex items-center gap-1.5 shadow-sm ${isDv ? 'font-thaana text-sm' : ''}`}
+                >
+                  <span>{isDv ? 'ހުރިހާ ޚަބަރެއް' : 'View All Stories'}</span>
+                </Link>
               </div>
             </div>
-            <div className="flex items-center gap-3 text-xs">
-              <span className={`px-3.5 py-1 rounded-full bg-slate-100 text-slate-700 font-bold ${isDv ? 'font-thaana text-xs' : 'font-mono'}`}>
-                {filteredPosts.length} {isDv ? 'ލިޔުން' : 'articles'}
-              </span>
-              <Link
-                href="/"
-                className={`px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold transition flex items-center gap-1.5 shadow-sm ${isDv ? 'font-thaana text-sm' : ''}`}
-              >
-                <span>{isDv ? 'ހުރިހާ ޚަބަރެއް' : 'View All Stories'}</span>
-              </Link>
-            </div>
-          </div>
+
+            {/* Category Page Top Banner */}
+            <AdBanner position="category_top" className="my-2" />
+          </>
         )}
 
         {/* EMPTY CATEGORY STATE */}
@@ -618,16 +623,23 @@ function HomeContent() {
           </section>
         )}
 
-        {/* Homepage Banner Advertisement Placement */}
-        <AdBanner position="Homepage Banner" />
+        {/* Homepage Below Featured News Advertisement Placement */}
+        <AdBanner position="homepage_below_featured" />
 
         {/* 6. MAIN CONTENT AREA: CATEGORY SECTIONS & MOST READ SIDEBAR (Matching Screenshot 2 & 3) */}
         {!loading && homepageConfig?.mode !== 'custom_page' && posts.length > 0 && (!homepageConfig?.sections || homepageConfig.sections.find((s: any) => s.type === 'CATEGORY_ROW')?.enabled !== false) && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start pt-4">
             {/* Main News Sections Column (70% on desktop) */}
             <div className="lg:col-span-8 space-y-10">
-              {categoryGroups.map(({ category, articles }) => (
-                <section key={category.id} className="space-y-4">
+              {queryCategory !== 'ALL' && (
+                <AdBanner position="category_between_articles" className="mb-6" />
+              )}
+              {categoryGroups.map(({ category, articles }, groupIdx) => (
+                <React.Fragment key={category.id}>
+                  {groupIdx === 1 && (
+                    <AdBanner position="homepage_between_sections" className="my-4" />
+                  )}
+                  <section className="space-y-4">
                   {/* Category Header with Red Accent Bar and More link */}
                   <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                     <div className="flex items-center gap-2">
@@ -694,6 +706,7 @@ function HomeContent() {
                     ))}
                   </div>
                 </section>
+              </React.Fragment>
               ))}
             </div>
 
@@ -736,8 +749,11 @@ function HomeContent() {
                 </div>
               </div>
 
-              {/* Sidebar Advertisement Placement */}
-              <AdBanner position="Sidebar" className="pt-2" />
+              {/* Sidebar Advertisement Placement (Homepage or Category) */}
+              <AdBanner
+                position={queryCategory !== 'ALL' ? 'category_sidebar' : 'homepage_sidebar'}
+                className="pt-2"
+              />
             </aside>
           </div>
         )}
@@ -815,8 +831,8 @@ function HomeContent() {
             </div>
           </section>
         )}
-        {/* Footer Advertisement Placement */}
-        <AdBanner position="Footer" className="my-6" />
+        {/* Homepage Above Footer Advertisement Placement */}
+        <AdBanner position="homepage_above_footer" className="my-6" />
           </>
         )}
       </main>

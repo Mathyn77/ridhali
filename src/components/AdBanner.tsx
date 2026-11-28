@@ -2,27 +2,28 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import { useApp } from '@/components/AppProvider';
+import { AdPlacementKey, AdvertisementRecord } from '@/lib/advertisement-types';
 
-export interface AdItem {
-  id: string;
-  title: string;
-  advertiser?: string;
-  imageUrl: string;
-  destinationUrl: string;
-  position: string;
-  targetBlank?: boolean;
-}
+export type AdBannerPosition =
+  | AdPlacementKey
+  | 'Homepage Banner'
+  | 'Top Banner'
+  | 'Sidebar'
+  | 'Footer'
+  | 'Article Content';
 
 interface AdBannerProps {
-  position: 'Homepage Banner' | 'Top Banner' | 'Sidebar' | 'Footer' | 'Article Content';
+  position: AdBannerPosition;
   className?: string;
+  hideOnMobile?: boolean;
 }
 
-export function AdBanner({ position, className = '' }: AdBannerProps) {
+export function AdBanner({ position, className = '', hideOnMobile = false }: AdBannerProps) {
   const { isDv } = useApp();
-  const [ad, setAd] = useState<AdItem | null>(null);
+  const [ad, setAd] = useState<AdvertisementRecord | null>(null);
   const [loaded, setLoaded] = useState<boolean>(false);
-  const impressionTracked = useRef<boolean>(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const impressionTrackedRef = useRef<boolean>(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -31,23 +32,27 @@ export function AdBanner({ position, className = '' }: AdBannerProps) {
         const res = await fetch(`/api/ads?publicOnly=true&position=${encodeURIComponent(position)}`);
         if (!res.ok) return;
         const data = await res.json();
-        if (isMounted && data.ads && data.ads.length > 0) {
-          // If multiple ads exist for this position, pick one (e.g. random or first)
-          const selected = data.ads[Math.floor(Math.random() * data.ads.length)];
-          setAd(selected);
+        const ads: AdvertisementRecord[] = data.ads || [];
 
-          // Track genuine impression once per ad view
-          if (!impressionTracked.current && selected.id) {
-            impressionTracked.current = true;
-            fetch('/api/ads/track', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ id: selected.id, type: 'impression' }),
-            }).catch(() => {});
+        if (isMounted && ads.length > 0) {
+          // Weighted rotation by priority (higher priority ads get higher probability)
+          const totalWeight = ads.reduce((sum, a) => sum + (Math.max(1, a.priority || 5)), 0);
+          let random = Math.random() * totalWeight;
+          let selectedAd = ads[0];
+
+          for (const item of ads) {
+            const weight = Math.max(1, item.priority || 5);
+            if (random < weight) {
+              selectedAd = item;
+              break;
+            }
+            random -= weight;
           }
+
+          setAd(selectedAd);
         }
       } catch (err) {
-        // Silently fail if network or no ads
+        // Silently fail if offline or network unavailable
       } finally {
         if (isMounted) setLoaded(true);
       }
@@ -59,6 +64,46 @@ export function AdBanner({ position, className = '' }: AdBannerProps) {
     };
   }, [position]);
 
+  // Genuine View Impression Tracking via IntersectionObserver
+  useEffect(() => {
+    if (!ad?.id || impressionTrackedRef.current) return;
+
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      // Fallback: track on mount if IntersectionObserver unsupported
+      if (!impressionTrackedRef.current) {
+        impressionTrackedRef.current = true;
+        fetch('/api/ads/track', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: ad.id, type: 'impression' }),
+        }).catch(() => {});
+      }
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry && entry.isIntersecting && !impressionTrackedRef.current) {
+          impressionTrackedRef.current = true;
+          fetch('/api/ads/track', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: ad.id, type: 'impression' }),
+          }).catch(() => {});
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.25 }
+    );
+
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+    };
+  }, [ad?.id]);
+
   const handleClick = () => {
     if (ad?.id) {
       fetch('/api/ads/track', {
@@ -69,31 +114,70 @@ export function AdBanner({ position, className = '' }: AdBannerProps) {
     }
   };
 
+  // If no active ad or loading not completed, collapse completely without leaving gap
   if (!loaded || !ad) {
-    return null; // Do not render empty or broken layout if no active ad exists
+    return null;
   }
 
+  const desktopImage = ad.desktopImageUrl || ad.imageUrl;
+  const mobileImage = ad.mobileImageUrl || desktopImage;
+
+  // Placement-specific aspect-ratio and dimension hints
+  const isSidebar =
+    position === 'homepage_sidebar' ||
+    position === 'category_sidebar' ||
+    position === 'article_sidebar' ||
+    position === 'Sidebar';
+
   return (
-    <div className={`w-full overflow-hidden transition-all ${className}`}>
-      <div className="flex items-center justify-between text-[10px] text-slate-400 mb-1 px-1 font-mono uppercase tracking-widest">
-        <span>{isDv ? 'އިޝްތިހާރު' : 'Advertisement'}</span>
-        {ad.advertiser && <span>{ad.advertiser}</span>}
+    <div
+      ref={containerRef}
+      className={`w-full overflow-hidden transition-all ${
+        hideOnMobile ? 'hidden md:block' : ''
+      } ${className}`}
+      data-ad-placement={position}
+      data-ad-id={ad.id}
+    >
+      {/* Sponsored / Advertisement Badge */}
+      <div
+        className={`flex items-center justify-between text-[10px] text-slate-400 mb-1.5 px-1 font-mono uppercase tracking-widest ${
+          isDv ? 'font-thaana text-right flex-row-reverse' : 'text-left'
+        }`}
+      >
+        <span className="font-semibold text-slate-500">
+          {isDv ? 'އިޝްތިހާރު' : 'Sponsored'}
+        </span>
+        {ad.advertiser && (
+          <span className="truncate max-w-[200px] text-slate-400">
+            {ad.advertiser}
+          </span>
+        )}
       </div>
+
+      {/* Clickable Destination Link */}
       <a
         href={ad.destinationUrl}
         target={ad.targetBlank !== false ? '_blank' : '_self'}
-        rel="noopener noreferrer"
+        rel="noopener noreferrer sponsored"
         onClick={handleClick}
-        className="block group relative overflow-hidden rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition-all duration-300"
+        className={`block group relative overflow-hidden rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all duration-300 bg-slate-50 ${
+          isSidebar ? 'max-w-[340px] mx-auto' : 'w-full'
+        }`}
       >
-        <img
-          src={ad.imageUrl}
-          alt={ad.title || 'Advertisement'}
-          className="w-full h-auto object-cover max-h-[300px] group-hover:scale-[1.01] transition-transform duration-300"
-          loading="lazy"
-        />
+        <picture className="block w-full">
+          {ad.mobileImageUrl && (
+            <source media="(max-width: 767px)" srcSet={mobileImage} />
+          )}
+          <img
+            src={desktopImage}
+            alt={ad.title || 'Advertisement'}
+            className={`w-full h-auto mx-auto object-contain transition-transform duration-300 group-hover:scale-[1.008] ${
+              isSidebar ? 'max-h-[300px]' : 'max-h-[320px]'
+            }`}
+            loading="lazy"
+          />
+        </picture>
       </a>
     </div>
   );
 }
-
