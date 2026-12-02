@@ -7,6 +7,8 @@ import {
   DEFAULT_ADMIN_LANG_SETTINGS,
 } from '@/lib/language-settings';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const key = searchParams.get('key') || searchParams.get('group');
@@ -72,7 +74,7 @@ export async function PUT(req: NextRequest) {
     const payload = { ...body };
     delete payload._settingKey;
 
-    const designKeys = ['appearance', 'header', 'footer', 'homepage', 'templates', 'responsive'];
+    const designKeys = ['appearance', 'website_colors', 'header', 'footer', 'homepage', 'templates', 'responsive'];
     if (designKeys.includes(settingKey)) {
       if (
         !hasPermission(user, 'manage_appearance') &&

@@ -14,6 +14,8 @@ import {
 interface WebsiteColorSettingsProps {
   notify: (msg: string, type?: 'ok' | 'warn' | 'error' | 'success') => void;
   showToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
+  colors?: WebsiteThemeColors;
+  onChange?: (next: WebsiteThemeColors) => void;
 }
 
 interface AreaField {
@@ -50,18 +52,39 @@ const COLOR_AREAS: AreaField[] = [
   },
 ];
 
-export function WebsiteColorSettings({ notify, showToast }: WebsiteColorSettingsProps) {
+export function WebsiteColorSettings({
+  notify,
+  showToast,
+  colors: controlledColors,
+  onChange,
+}: WebsiteColorSettingsProps) {
   const { websiteColors, refreshLanguageSettings } = useApp();
-  const [colors, setColors] = useState<WebsiteThemeColors>(websiteColors || DEFAULT_WEBSITE_COLORS);
+  const [internalColors, setInternalColors] = useState<WebsiteThemeColors>(
+    websiteColors || DEFAULT_WEBSITE_COLORS
+  );
   const [saving, setSaving] = useState(false);
 
+  const isControlled = Boolean(controlledColors && onChange);
+  const colors = isControlled ? controlledColors! : internalColors;
+
   useEffect(() => {
-    setColors(normalizeWebsiteColors(websiteColors));
-  }, [websiteColors]);
+    if (!isControlled) {
+      setInternalColors(normalizeWebsiteColors(websiteColors));
+    }
+  }, [websiteColors, isControlled]);
+
+  const updateColors = (updater: WebsiteThemeColors | ((prev: WebsiteThemeColors) => WebsiteThemeColors)) => {
+    const next = typeof updater === 'function' ? updater(colors) : updater;
+    if (isControlled && onChange) {
+      onChange(next);
+    } else {
+      setInternalColors(next);
+    }
+  };
 
   const applyToAll = (hex: string) => {
     const clean = sanitizeHexColor(hex, colors.allAccent);
-    setColors({
+    updateColors({
       allAccent: clean,
       navbarAccent: clean,
       liveblogAccent: clean,
@@ -74,7 +97,7 @@ export function WebsiteColorSettings({ notify, showToast }: WebsiteColorSettings
     key: keyof Omit<WebsiteThemeColors, 'allAccent'>,
     rawHex: string
   ) => {
-    setColors((prev) => ({
+    updateColors((prev) => ({
       ...prev,
       [key]: rawHex,
     }));
@@ -83,7 +106,7 @@ export function WebsiteColorSettings({ notify, showToast }: WebsiteColorSettings
   const handleSave = async () => {
     if (saving) return;
     const normalized = normalizeWebsiteColors(colors);
-    setColors(normalized);
+    updateColors(normalized);
     setSaving(true);
     try {
       const res = await fetch('/api/settings', {
@@ -109,7 +132,7 @@ export function WebsiteColorSettings({ notify, showToast }: WebsiteColorSettings
   };
 
   const handleReset = () => {
-    setColors({ ...DEFAULT_WEBSITE_COLORS });
+    updateColors({ ...DEFAULT_WEBSITE_COLORS });
   };
 
   return (
@@ -179,9 +202,10 @@ export function WebsiteColorSettings({ notify, showToast }: WebsiteColorSettings
               value={colors.allAccent}
               onChange={(e) => {
                 const v = e.target.value;
-                setColors((prev) => ({ ...prev, allAccent: v }));
                 if (/^#[0-9a-fA-F]{6}$/.test(v.trim())) {
                   applyToAll(v.trim());
+                } else {
+                  updateColors((prev) => ({ ...prev, allAccent: v }));
                 }
               }}
               placeholder="#F37A48"

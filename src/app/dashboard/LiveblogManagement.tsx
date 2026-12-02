@@ -18,10 +18,18 @@ import {
   Send,
   FileText,
   X,
+  Folder,
+  Layers,
+  RotateCcw,
 } from 'lucide-react';
 import { MediaPickerModal, MediaAsset } from '@/components/MediaPickerModal';
 import { RichTextEditor } from '@/components/RichTextEditor';
 import { LiveblogRecord, LiveblogUpdateItem } from '@/lib/liveblog-types';
+import {
+  ContentQuickActions,
+  ContentManagementSection,
+  StatusDonutCard,
+} from './ContentSidebarWidgets';
 
 interface CategoryOption {
   id: string;
@@ -47,6 +55,7 @@ interface LiveblogManagementProps {
   currentUserName: string;
   notify: (msg: string, type?: 'ok' | 'warn' | 'error' | 'success') => void;
   showToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
+  onNavigateSection?: (section: ContentManagementSection) => void;
 }
 
 function formatStartedDate(iso?: string | null): string {
@@ -83,6 +92,7 @@ export function LiveblogManagement({
   currentUserName,
   notify,
   showToast,
+  onNavigateSection,
 }: LiveblogManagementProps) {
   const [liveblogs, setLiveblogs] = useState<LiveblogRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -386,26 +396,33 @@ export function LiveblogManagement({
   if (view === 'form') {
     const isFormDv = formLanguage === 'dv';
     return (
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
-          <div className="flex items-center gap-2.5">
-            <Radio className="w-5 h-5 text-red-600" />
-            <h1 className="text-lg font-bold text-slate-800">
-              {editingId ? 'Edit Liveblog' : 'New Liveblog'}
-            </h1>
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-md shadow-slate-900/10 shrink-0">
+              <Radio className="w-6 h-6 text-sky-400" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+                {editingId ? 'Edit Liveblog' : 'New Liveblog'}
+              </h1>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Configure your liveblog details and cover banner
+              </p>
+            </div>
           </div>
 
           <button
             type="button"
             onClick={() => setView('list')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-blue-600 text-xs font-semibold transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 font-medium text-xs border border-blue-100 transition cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to Liveblogs</span>
           </button>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden max-w-4xl">
+        <div className="w-full bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="px-6 py-3.5 border-b border-slate-200 bg-slate-50/70">
             <h2 className="text-sm font-bold text-blue-600">Liveblog Details</h2>
           </div>
@@ -896,40 +913,50 @@ export function LiveblogManagement({
   }
 
   // =========================================================================
-  // VIEW 1: LIVEBLOG MANAGEMENT TABLE (Matching Screenshot 5)
+  // VIEW 1: LIVEBLOG MANAGEMENT TABLE
   // =========================================================================
+  const totalLiveblogs = liveblogs.length;
+  const activeLiveCount = liveblogs.filter((lb) => lb.published && lb.isLive).length;
+  const pausedPublishedCount = liveblogs.filter((lb) => lb.published && !lb.isLive).length;
+  const draftLiveblogsCount = liveblogs.filter((lb) => !lb.published).length;
+
   return (
-    <div className="space-y-4">
-      {/* Header matching Screenshot 5 */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-800 flex items-center gap-2">
-            <Radio className="w-5 h-5 text-slate-700" />
-            <span>Liveblog Management</span>
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {liveblogs.length} liveblog{liveblogs.length === 1 ? '' : 's'} total
-          </p>
+    <div className="space-y-6">
+      {/* 1. Page Header matching Posts & Articles */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-md shadow-slate-900/10 shrink-0">
+            <Radio className="w-6 h-6 text-sky-400" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+              Live Blog
+            </h1>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Manage live breaking coverage and real-time updates
+            </p>
+          </div>
         </div>
 
         <button
           type="button"
           onClick={openCreateForm}
-          className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs transition cursor-pointer"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black shadow-md shadow-blue-600/20 transition active:scale-95 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>New Liveblog</span>
         </button>
       </div>
 
-      {/* Liveblogs Card & Table */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="px-5 py-3 border-b border-slate-200 bg-slate-50/70">
-          <h2 className="text-sm font-bold text-blue-600">Liveblogs</h2>
-        </div>
+      {/* 2. Main Workspace Grid (Left 9 cols Table, Right 3 cols Quick Actions & Status) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-9 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div className="px-5 py-3 border-b border-slate-200 bg-slate-50/70">
+            <h2 className="text-sm font-bold text-blue-600">Liveblogs</h2>
+          </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm">
             <thead>
               <tr className="border-b border-slate-200 bg-white text-slate-700 text-xs font-bold">
                 <th className="py-3.5 px-4 w-24">Live</th>
@@ -1092,6 +1119,43 @@ export function LiveblogManagement({
               )}
             </tbody>
           </table>
+        </div>
+        </div>
+
+        {/* Right Column (3 cols): Quick Actions & Live Blog Status */}
+        <div className="lg:col-span-3 space-y-6">
+          {onNavigateSection && (
+            <ContentQuickActions
+              currentSection="liveblog"
+              onNavigate={onNavigateSection}
+            />
+          )}
+
+          <StatusDonutCard
+            title="Live Blog Status"
+            total={totalLiveblogs}
+            totalLabel="Total"
+            segments={[
+              {
+                label: 'Live Now',
+                count: activeLiveCount,
+                color: '#10b981',
+                dotClass: 'bg-emerald-500',
+              },
+              {
+                label: 'Paused',
+                count: pausedPublishedCount,
+                color: '#06b6d4',
+                dotClass: 'bg-cyan-500',
+              },
+              {
+                label: 'Draft',
+                count: draftLiveblogsCount,
+                color: '#f59e0b',
+                dotClass: 'bg-amber-500',
+              },
+            ]}
+          />
         </div>
       </div>
     </div>

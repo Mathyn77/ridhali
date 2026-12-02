@@ -16,6 +16,7 @@ import {
   Code2,
   Check,
   X,
+  Megaphone,
 } from 'lucide-react';
 import { MediaPickerModal, MediaAsset } from '@/components/MediaPickerModal';
 import {
@@ -776,13 +777,18 @@ export function AdvertisementManagement({
   return (
     <div className="space-y-4">
       {/* Header & Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-800">Ads Manager</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {allSlots.length} total slots (automatically synced with your {categories.length}{' '}
-            categories) • {adsList.length} ad{adsList.length === 1 ? '' : 's'} created
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-md shadow-slate-900/10 shrink-0">
+            <Megaphone className="w-6 h-6 text-sky-400" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Ads Manager</h1>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {allSlots.length} total slots (automatically synced with your {categories.length}{' '}
+              categories) • {adsList.length} ad{adsList.length === 1 ? '' : 's'} created
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

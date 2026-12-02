@@ -54,6 +54,7 @@ interface AppContextType {
   websiteLangSettings: WebsiteLanguageSettings;
   adminLangSettings: AdminLanguageSettings;
   websiteColors: WebsiteThemeColors;
+  siteThemeMode: 'light' | 'dark';
   refreshLanguageSettings: () => Promise<void>;
   canSwitchLang: boolean;
   isAdminContext: boolean;
@@ -74,6 +75,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [websiteColors, setWebsiteColors] = useState<WebsiteThemeColors>(
     DEFAULT_WEBSITE_COLORS
   );
+  const [siteThemeMode, setSiteThemeMode] = useState<'light' | 'dark'>('light');
 
   const [lang, setLangState] = useState<Language>('en');
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -122,6 +124,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (data.allSettings?.website_colors) {
           setWebsiteColors(normalizeWebsiteColors(data.allSettings.website_colors));
         }
+        const mode = data.allSettings?.general?.themeMode;
+        setSiteThemeMode(mode === 'dark' ? 'dark' : 'light');
       }
     } catch (e) {
       console.error('Failed to load language settings:', e);
@@ -241,6 +245,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     root.setProperty('--ridhali-homepage-accent', websiteColors.homepageAccent);
   }, [websiteColors]);
 
+  // Sync public website Light / Dark mode from General Settings
+  const effectiveSiteTheme: 'light' | 'dark' =
+    !isAdminContext && siteThemeMode === 'dark' ? 'dark' : 'light';
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.dataset.siteTheme = effectiveSiteTheme;
+    document.documentElement.classList.toggle('dark', effectiveSiteTheme === 'dark');
+  }, [effectiveSiteTheme]);
+
   // Configure environment typography custom CSS variables based on active language
   const activeTypography = isAdminContext ? adminLangSettings : websiteLangSettings;
   const fontStyleVars = useMemo(() => {
@@ -279,6 +293,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         websiteLangSettings,
         adminLangSettings,
         websiteColors,
+        siteThemeMode,
         refreshLanguageSettings,
         canSwitchLang,
         isAdminContext,
@@ -286,6 +301,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     >
       <div
         dir={t.dir}
+        data-site-theme={effectiveSiteTheme}
         style={fontStyleVars}
         className={`min-h-screen flex flex-col transition-colors ${
           lang === 'dv' ? 'font-thaana thaana-text' : 'font-sans'

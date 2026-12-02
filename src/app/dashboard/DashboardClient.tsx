@@ -15,6 +15,12 @@ import { RichTextEditor } from '@/components/RichTextEditor';
 import { AdvertisementManagement } from './AdvertisementManagement';
 import { LiveblogManagement } from './LiveblogManagement';
 import { WebsiteColorSettings } from './WebsiteColorSettings';
+import { ContentQuickActions, StatusDonutCard } from './ContentSidebarWidgets';
+import {
+  WebsiteThemeColors,
+  DEFAULT_WEBSITE_COLORS,
+  normalizeWebsiteColors,
+} from '@/lib/theme-colors';
 import {
   PLACEMENT_DEFINITIONS,
   AdPlacementKey,
@@ -322,8 +328,16 @@ export default function DashboardPage() {
     canSwitchLang,
     websiteLangSettings,
     adminLangSettings,
+    websiteColors,
     refreshLanguageSettings,
   } = useApp();
+  const [websiteColorsDraft, setWebsiteColorsDraft] = useState<WebsiteThemeColors>(
+    websiteColors || DEFAULT_WEBSITE_COLORS
+  );
+  const [savingAppearance, setSavingAppearance] = useState(false);
+  useEffect(() => {
+    setWebsiteColorsDraft(normalizeWebsiteColors(websiteColors));
+  }, [websiteColors]);
   const isDv = lang === 'dv';
 
   const [activeSection, setActiveSection] = useState<AdminSection>('dashboard');
@@ -896,7 +910,7 @@ export default function DashboardPage() {
   const [maintenanceDiagnosticsOpen, setMaintenanceDiagnosticsOpen] = useState<boolean>(false);
 
   // 2.7. Appearance Management State
-  const [appearanceActiveTab, setAppearanceActiveTab] = useState<'theme' | 'colors' | 'typography' | 'layout' | 'css'>('colors');
+  const [appearanceActiveTab, setAppearanceActiveTab] = useState<'colors' | 'typography' | 'layout' | 'css'>('colors');
   const [appearanceTheme, setAppearanceTheme] = useState<'default' | 'editorial' | 'magazine'>('default');
   const [appearanceMode, setAppearanceMode] = useState<'light' | 'dark'>('light');
   const [appearanceLogoUrl, setAppearanceLogoUrl] = useState<string>('');
@@ -1647,20 +1661,11 @@ export default function DashboardPage() {
       titleDv: 'ކޮންޓެންޓް ބެލެހެއްޓުން',
       items: [
         {
-          id: 'pages',
-          labelEn: 'Pages',
-          labelDv: 'ޞަފްޙާތައް',
-          icon: FileSpreadsheet,
-          visible: hasPerm('view_pages') || hasPerm('create_page') || hasPerm('edit_own_page'),
-          badge: `${allContent.filter((c) => c.type === 'PAGE').length}`,
-        },
-        {
           id: 'posts',
-          labelEn: 'Posts and Articles',
+          labelEn: 'Articles',
           labelDv: 'ލިޔުންތަކާއި ޚަބަރު',
           icon: FileText,
           visible: hasPerm('view_posts') || hasPerm('create_post') || hasPerm('edit_own_post'),
-          badge: `${allContent.filter((c) => c.type === 'ARTICLE').length}`,
         },
         {
           id: 'liveblog',
@@ -1670,12 +1675,18 @@ export default function DashboardPage() {
           visible: hasPerm('view_posts') || hasPerm('create_post') || hasPerm('edit_own_post'),
         },
         {
-          id: 'comments',
-          labelEn: 'Reader Comments',
-          labelDv: 'ކިޔުންތެރިންގެ ޚިޔާލުތައް',
-          icon: MessageSquare,
-          visible: true,
-          badge: commentsList.length > 0 ? `${commentsList.length}` : undefined,
+          id: 'media',
+          labelEn: 'Media Library',
+          labelDv: 'މީޑިއާ ލައިބްރަރީ',
+          icon: ImageIcon,
+          visible: hasPerm('view_media') || hasPerm('upload_media') || hasPerm('manage_media'),
+        },
+        {
+          id: 'pages',
+          labelEn: 'Pages',
+          labelDv: 'ޞަފްޙާތައް',
+          icon: FileSpreadsheet,
+          visible: hasPerm('view_pages') || hasPerm('create_page') || hasPerm('edit_own_page'),
         },
         {
           id: 'categories',
@@ -1683,15 +1694,6 @@ export default function DashboardPage() {
           labelDv: 'ކެޓަގަރީތައް',
           icon: Folder,
           visible: hasPerm('manage_categories') || hasPerm('create_post') || hasPerm('manage_settings'),
-          badge: `${categories.length}`,
-        },
-        {
-          id: 'media',
-          labelEn: 'Media Library',
-          labelDv: 'މީޑިއާ ލައިބްރަރީ',
-          icon: ImageIcon,
-          visible: hasPerm('view_media') || hasPerm('upload_media') || hasPerm('manage_media'),
-          badge: `${mediaList.length}`,
         },
         {
           id: 'menus',
@@ -1699,9 +1701,14 @@ export default function DashboardPage() {
           labelDv: 'ނެވިގޭޝަން މެނޫ',
           icon: Compass,
           visible: hasPerm('manage_menus'),
-          badge: `${menus.length}`,
         },
-
+        {
+          id: 'comments',
+          labelEn: 'Reader Comments',
+          labelDv: 'ކިޔުންތެރިންގެ ޚިޔާލުތައް',
+          icon: MessageSquare,
+          visible: true,
+        },
       ],
     },
     {
@@ -1709,6 +1716,27 @@ export default function DashboardPage() {
       titleEn: 'Website Design',
       titleDv: 'ވެބްސައިޓް ޑިޒައިން',
       items: [
+        {
+          id: 'appearance',
+          labelEn: 'Appearance & Colors',
+          labelDv: 'ވެބްސައިޓްގެ ސިފަ',
+          icon: Palette,
+          visible: hasPerm('manage_appearance') || hasPerm('manage_settings'),
+        },
+        {
+          id: 'ads',
+          labelEn: 'Ads Manager',
+          labelDv: 'އިޝްތިހާރު ބެލެހެއްޓުން',
+          icon: Megaphone,
+          visible: hasPerm('manage_appearance') || hasPerm('manage_settings'),
+        },
+        {
+          id: 'homepage',
+          labelEn: 'Homepage Management',
+          labelDv: 'ހޯމްޕޭޖް ބެލެހެއްޓުން',
+          icon: Home,
+          visible: hasPerm('manage_appearance') || hasPerm('manage_settings'),
+        },
         {
           id: 'header',
           labelEn: 'Header Management',
@@ -1724,22 +1752,6 @@ export default function DashboardPage() {
           visible: hasPerm('manage_appearance') || hasPerm('manage_settings'),
         },
         {
-          id: 'ads',
-          labelEn: 'Advertisement Management',
-          labelDv: 'އިޝްތިހާރު ބެލެހެއްޓުން',
-          icon: Megaphone,
-          visible: hasPerm('manage_appearance') || hasPerm('manage_settings'),
-          badge: adsList.length > 0 ? `${adsList.length}` : undefined,
-        },
-        {
-          id: 'homepage',
-          labelEn: 'Homepage Management',
-          labelDv: 'ހޯމްޕޭޖް ބެލެހެއްޓުން',
-          icon: Home,
-          visible: hasPerm('manage_appearance') || hasPerm('manage_settings'),
-        },
-
-        {
           id: 'responsive',
           labelEn: 'Responsive Settings',
           labelDv: 'ރެސްޕޮންސިވް ސެޓިންގްސް',
@@ -1754,19 +1766,18 @@ export default function DashboardPage() {
       titleDv: 'އެޑްމިނިސްޓްރޭޝަން',
       items: [
         {
+          id: 'analytics',
+          labelEn: 'Analytics & Reports',
+          labelDv: 'އެނަލިޓިކްސް އަދި ރިޕޯޓްތައް',
+          icon: BarChart3,
+          visible: true,
+        },
+        {
           id: 'users',
           labelEn: 'Users',
           labelDv: 'ޔޫޒަރުން',
           icon: Users,
           visible: hasPerm('manage_users'),
-          badge: `${users.length}`,
-        },
-        {
-          id: 'appearance',
-          labelEn: 'Appearance Settings',
-          labelDv: 'ވެބްސައިޓްގެ ސިފަ',
-          icon: Palette,
-          visible: hasPerm('manage_appearance') || hasPerm('manage_settings'),
         },
         {
           id: 'settings',
@@ -1781,13 +1792,6 @@ export default function DashboardPage() {
           labelDv: 'ރައްކާތެރިކަމުގެ ސެޓިންގްސް',
           icon: ShieldCheck,
           visible: hasPerm('manage_settings') || hasPerm('manage_users') || hasPerm('manage_roles'),
-        },
-        {
-          id: 'analytics',
-          labelEn: 'Analytics & Reports',
-          labelDv: 'އެނަލިޓިކްސް އަދި ރިޕޯޓްތައް',
-          icon: BarChart3,
-          visible: true,
         },
         {
           id: 'backup',
@@ -3385,6 +3389,43 @@ export default function DashboardPage() {
     } else {
       const err = await res.json();
       notify(err.error || 'Failed to save settings', 'warn');
+    }
+  };
+
+  const handleSaveAppearanceAll = async (appearanceValues: Record<string, any>) => {
+    if (savingAppearance) return;
+    setSavingAppearance(true);
+    try {
+      const normalizedColors = normalizeWebsiteColors(websiteColorsDraft);
+      setWebsiteColorsDraft(normalizedColors);
+      const [colorsRes, appearanceRes] = await Promise.all([
+        fetch('/api/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ _settingKey: 'website_colors', ...normalizedColors }),
+        }),
+        fetch('/api/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ _settingKey: 'appearance', ...appearanceValues }),
+        }),
+      ]);
+      if (!colorsRes.ok) {
+        const err = await colorsRes.json().catch(() => ({}));
+        notify(err.error || 'Failed to save website accent colors', 'error');
+        return;
+      }
+      if (!appearanceRes.ok) {
+        const err = await appearanceRes.json().catch(() => ({}));
+        notify(err.error || 'Failed to save appearance settings', 'error');
+        return;
+      }
+      await Promise.all([refreshLanguageSettings(), loadDashboardData()]);
+      notify('Appearance & website accent colors saved!', 'success');
+    } catch {
+      notify('Network error while saving appearance settings', 'error');
+    } finally {
+      setSavingAppearance(false);
     }
   };
 
@@ -5668,99 +5709,6 @@ export default function DashboardPage() {
                   )}
                 </div>
 
-                {/* 2. ARTICLE STATISTICS CARDS (6 Compact Cards with Subtle Colors & Database Values) */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3.5">
-                  {/* Card 1: Total Articles */}
-                  <div className="p-4 rounded-2xl bg-sky-50/70 border border-sky-100 flex items-center gap-3.5 shadow-xs">
-                    <div className="w-11 h-11 rounded-xl bg-sky-100/90 text-sky-600 flex items-center justify-center shrink-0">
-                      <FileText className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-bold text-slate-500 truncate">
-                        {isDv ? 'ޖުމްލަ ލިޔުން' : 'Total Articles'}
-                      </div>
-                      <div className="text-xl font-black text-slate-900 font-mono leading-tight mt-0.5">
-                        {totalArticlesCount}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card 2: Total Views */}
-                  <div className="p-4 rounded-2xl bg-teal-50/70 border border-teal-100 flex items-center gap-3.5 shadow-xs">
-                    <div className="w-11 h-11 rounded-xl bg-teal-100/90 text-teal-600 flex items-center justify-center shrink-0">
-                      <Eye className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-bold text-slate-500 truncate">
-                        {isDv ? 'ޖުމްލަ ވިއުސް' : 'Total Views'}
-                      </div>
-                      <div className="text-xl font-black text-slate-900 font-mono leading-tight mt-0.5">
-                        {totalViewsDisplay}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card 3: Drafts */}
-                  <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-100 flex items-center gap-3.5 shadow-xs">
-                    <div className="w-11 h-11 rounded-xl bg-amber-100/90 text-amber-600 flex items-center justify-center shrink-0">
-                      <Edit3 className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-bold text-slate-500 truncate">
-                        {isDv ? 'ޑްރާފްޓްތައް' : 'Drafts'}
-                      </div>
-                      <div className="text-xl font-black text-slate-900 font-mono leading-tight mt-0.5">
-                        {draftCount}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card 4: Scheduled */}
-                  <div className="p-4 rounded-2xl bg-purple-50/70 border border-purple-100 flex items-center gap-3.5 shadow-xs">
-                    <div className="w-11 h-11 rounded-xl bg-purple-100/90 text-purple-600 flex items-center justify-center shrink-0">
-                      <Clock className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-bold text-slate-500 truncate">
-                        {isDv ? 'ޝެޑިއުލް ކުރެވިފައި' : 'Scheduled'}
-                      </div>
-                      <div className="text-xl font-black text-slate-900 font-mono leading-tight mt-0.5">
-                        {scheduledCount}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card 5: Featured */}
-                  <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-100 flex items-center gap-3.5 shadow-xs">
-                    <div className="w-11 h-11 rounded-xl bg-emerald-100/90 text-emerald-600 flex items-center justify-center shrink-0">
-                      <Star className="w-5 h-5 fill-emerald-500 text-emerald-500" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-bold text-slate-500 truncate">
-                        {isDv ? 'ޚާއްޞަ ލިޔުން' : 'Featured'}
-                      </div>
-                      <div className="text-xl font-black text-slate-900 font-mono leading-tight mt-0.5">
-                        {featuredCount}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card 6: Breaking News */}
-                  <div className="p-4 rounded-2xl bg-rose-50/70 border border-rose-100 flex items-center gap-3.5 shadow-xs">
-                    <div className="w-11 h-11 rounded-xl bg-rose-100/90 text-rose-600 flex items-center justify-center shrink-0">
-                      <Flame className="w-5 h-5 fill-rose-500 text-rose-500" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-bold text-slate-500 truncate">
-                        {isDv ? 'ބްރޭކިންގް ޚަބަރު' : 'Breaking News'}
-                      </div>
-                      <div className="text-xl font-black text-slate-900 font-mono leading-tight mt-0.5">
-                        {breakingCount}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
                 {/* 3. SEARCH & FILTER TOOLBAR (Clean, Integrated & Cohesive) */}
                 <div className="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center gap-2.5 text-xs">
                   {/* Search articles input */}
@@ -6393,134 +6341,11 @@ export default function DashboardPage() {
                   {/* RIGHT: SIDEBAR PANELS (3 Cols - Matching Reference Image) */}
                   <div className="lg:col-span-3 space-y-6">
                     {/* Panel 1: Quick Actions */}
-                    <div className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm space-y-3">
-                      <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-800">
-                        {isDv ? 'އަވަސް ޢަމަލުތައް' : 'Quick Actions'}
-                      </h2>
-
-                      <div className="space-y-1 pt-1 text-xs font-semibold text-slate-700">
-                        {/* 1. Add New Article */}
-                        {hasPerm('create_post') && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setIsNewPageModal(true);
-                              setEditingPageModal({
-                                id: '',
-                                slug: '',
-                                type: 'ARTICLE',
-                                categoryId: null,
-                                status: 'DRAFT',
-                                statusEn: 'DRAFT',
-                                statusDv: 'DRAFT',
-                                featured: false,
-                                breaking: false,
-                                memberOnly: false,
-                                navVisibility: true,
-                                titleEn: '',
-                                contentEn: '',
-                                titleDv: '',
-                                contentDv: '',
-                                useBuilder: false,
-                                views: 0,
-                                updatedAt: new Date().toISOString(),
-                                author: { id: user.id, name: user.name },
-                              });
-                            }}
-                            className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-blue-50/60 hover:text-blue-700 transition text-left"
-                          >
-                            <div className="p-1.5 rounded-lg bg-blue-50 text-blue-600 shrink-0">
-                              <FileText className="w-4 h-4" />
-                            </div>
-                            <span>{isDv ? 'އައު ލިޔުމެއް އިތުރުކުރޭ' : 'Add New Article'}</span>
-                          </button>
-                        )}
-
-                        {/* 2. Upload Media */}
-                        {hasPerm('upload_media') && (
-                          <button
-                            type="button"
-                            onClick={() => setActiveSection('media')}
-                            className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-sky-50/60 hover:text-sky-700 transition text-left"
-                          >
-                            <div className="p-1.5 rounded-lg bg-sky-50 text-sky-600 shrink-0">
-                              <Upload className="w-4 h-4" />
-                            </div>
-                            <span>{isDv ? 'މީޑިއާ އަޕްލޯޑް' : 'Upload Media'}</span>
-                          </button>
-                        )}
-
-                        {/* 3. Add Category */}
-                        {hasPerm('manage_categories') && (
-                          <button
-                            type="button"
-                            onClick={() => setActiveSection('categories')}
-                            className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-amber-50/60 hover:text-amber-700 transition text-left"
-                          >
-                            <div className="p-1.5 rounded-lg bg-amber-50 text-amber-600 shrink-0">
-                              <Folder className="w-4 h-4" />
-                            </div>
-                            <span>{isDv ? 'ކެޓަގަރީއެއް އިތުރުކުރޭ' : 'Add Category'}</span>
-                          </button>
-                        )}
-
-                        {/* 4. Create Page */}
-                        {hasPerm('create_page') && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setActiveSection('pages');
-                              setIsNewPageModal(true);
-                              setEditingPageModal({
-                                id: '',
-                                slug: '',
-                                type: 'PAGE',
-                                status: 'DRAFT',
-                                statusEn: 'DRAFT',
-                                statusDv: 'DRAFT',
-                                featured: false,
-                                breaking: false,
-                                memberOnly: false,
-                                navVisibility: true,
-                                titleEn: '',
-                                contentEn: '',
-                                titleDv: '',
-                                contentDv: '',
-                                useBuilder: false,
-                                views: 0,
-                                updatedAt: new Date().toISOString(),
-                                author: { id: user.id, name: user.name },
-                              });
-                            }}
-                            className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-purple-50/60 hover:text-purple-700 transition text-left"
-                          >
-                            <div className="p-1.5 rounded-lg bg-purple-50 text-purple-600 shrink-0">
-                              <Layers className="w-4 h-4" />
-                            </div>
-                            <span>{isDv ? 'އައު ޞަފްޙާއެއް ހަދާ' : 'Create Page'}</span>
-                          </button>
-                        )}
-
-                        {/* 5. View All Articles */}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setContentSearch('');
-                            setPostCategoryFilter('ALL');
-                            setContentStatusFilter('ALL');
-                            setPostAuthorFilter('ALL');
-                            setPostDateFilter('ALL');
-                            setContentPage(1);
-                          }}
-                          className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-emerald-50/60 hover:text-emerald-700 transition text-left"
-                        >
-                          <div className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 shrink-0">
-                            <RotateCcw className="w-4 h-4" />
-                          </div>
-                          <span>{isDv ? 'ހުރިހާ ލިޔުމެއް ބައްލަވާ' : 'View All Articles'}</span>
-                        </button>
-                      </div>
-                    </div>
+                    <ContentQuickActions
+                      currentSection="posts"
+                      onNavigate={(sec) => setActiveSection(sec)}
+                      isDv={isDv}
+                    />
 
                     {/* Panel 2: Article Status Overview (Donut Chart & Percentages) */}
                     <div className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm space-y-4">
@@ -6977,7 +6802,7 @@ export default function DashboardPage() {
             return (
               <div className="space-y-6">
                 {/* 1. Page Header (Icon in dark square, Titles, Blue Add New Page button) */}
-                <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                   <div className="flex items-center gap-3.5">
                     <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-md shrink-0">
                       <FileText className="w-6 h-6 text-sky-400" />
@@ -7004,89 +6829,6 @@ export default function DashboardPage() {
                   >
                     <span>{isDv ? 'އައު ޞަފްޙާއެއް އުފައްދާ' : 'Add New Page'}</span>
                   </button>
-                </div>
-
-                {/* 2. Page Statistics Cards (Row of 4 Cards) */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {/* Total Pages */}
-                  <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm hover:shadow transition flex items-center justify-between">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                        <FileText className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-semibold text-slate-500">
-                          {isDv ? 'ޖުމްލަ ޞަފްޙާ' : 'Total Pages'}
-                        </div>
-                        <div className="text-2xl font-black text-slate-900 font-mono tracking-tight">
-                          {totalPagesCount}
-                        </div>
-                      </div>
-                    </div>
-                    <span className="text-[11px] font-bold text-emerald-600 flex items-center gap-0.5 bg-emerald-50 px-2 py-0.5 rounded-full">
-                      ↑ 1
-                    </span>
-                  </div>
-
-                  {/* Published Pages */}
-                  <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm hover:shadow transition flex items-center justify-between">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                        <Eye className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-semibold text-slate-500">
-                          {isDv ? 'ޝާއިޢުކުރެވިފައި' : 'Published Pages'}
-                        </div>
-                        <div className="text-2xl font-black text-slate-900 font-mono tracking-tight">
-                          {publishedPagesCount}
-                        </div>
-                      </div>
-                    </div>
-                    <span className="text-[11px] font-bold text-emerald-600 flex items-center gap-0.5 bg-emerald-50 px-2 py-0.5 rounded-full">
-                      ↑ 1
-                    </span>
-                  </div>
-
-                  {/* Draft Pages */}
-                  <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm hover:shadow transition flex items-center justify-between">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
-                        <Clock className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-semibold text-slate-500">
-                          {isDv ? 'ޑްރާފްޓް ޞަފްޙާތައް' : 'Draft Pages'}
-                        </div>
-                        <div className="text-2xl font-black text-slate-900 font-mono tracking-tight">
-                          {draftPagesCount}
-                        </div>
-                      </div>
-                    </div>
-                    <span className="text-[11px] font-bold text-slate-500 flex items-center gap-0.5 bg-slate-100 px-2 py-0.5 rounded-full">
-                      ↑ 0
-                    </span>
-                  </div>
-
-                  {/* Featured Pages */}
-                  <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm hover:shadow transition flex items-center justify-between">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                        <Star className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-semibold text-slate-500">
-                          {isDv ? 'ފީޗަރޑް ޞަފްޙާ' : 'Featured Pages'}
-                        </div>
-                        <div className="text-2xl font-black text-slate-900 font-mono tracking-tight">
-                          {featuredPagesCount}
-                        </div>
-                      </div>
-                    </div>
-                    <span className="text-[11px] font-bold text-slate-500 flex items-center gap-0.5 bg-slate-100 px-2 py-0.5 rounded-full">
-                      ↑ 0
-                    </span>
-                  </div>
                 </div>
 
                 {/* 3. Search and Filtering Toolbar */}
@@ -7511,62 +7253,11 @@ export default function DashboardPage() {
                   {/* Right Column (3 cols): Quick Actions & Page Status Donut Chart */}
                   <div className="lg:col-span-3 space-y-6">
                     {/* Quick Actions Panel */}
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-3.5">
-                      <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
-                        {isDv ? 'އަވަސް ޢަމަލުތައް' : 'Quick Actions'}
-                      </h3>
-
-                      <div className="space-y-1.5 text-xs font-semibold">
-                        <button
-                          type="button"
-                          onClick={openCreatePageModal}
-                          className="w-full flex items-center gap-3 p-2.5 rounded-xl text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition group text-left"
-                        >
-                          <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                            <FileText className="w-4 h-4" />
-                          </div>
-                          <span>{isDv ? 'އައު ޞަފްޙާއެއް' : 'Add New Page'}</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPageSearch('');
-                            setPageStatusFilter('ALL');
-                            setPageLangFilter('ALL');
-                            setPageDateFilter('ALL');
-                            setPagesCurrentPage(1);
-                          }}
-                          className="w-full flex items-center gap-3 p-2.5 rounded-xl text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition group text-left"
-                        >
-                          <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                            <FileText className="w-4 h-4" />
-                          </div>
-                          <span>{isDv ? 'ހުރިހާ ޞަފްޙާތައް' : 'View All Pages'}</span>
-                        </button>
-
-                        <Link
-                          href="/builder"
-                          className="w-full flex items-center gap-3 p-2.5 rounded-xl text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition group text-left"
-                        >
-                          <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                            <Layers className="w-4 h-4" />
-                          </div>
-                          <span>{isDv ? 'ޕޭޖް ބިލްޑަރ' : 'Manage Pages (Builder)'}</span>
-                        </Link>
-
-                        <Link
-                          href="/"
-                          target="_blank"
-                          className="w-full flex items-center gap-3 p-2.5 rounded-xl text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition group text-left"
-                        >
-                          <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                            <Eye className="w-4 h-4" />
-                          </div>
-                          <span>{isDv ? 'ސައިޓް ބައްލަވާ' : 'Preview Website'}</span>
-                        </Link>
-                      </div>
-                    </div>
+                    <ContentQuickActions
+                      currentSection="pages"
+                      onNavigate={(sec) => setActiveSection(sec)}
+                      isDv={isDv}
+                    />
 
                     {/* Page Status Overview Panel (SVG Donut Chart) */}
                     <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
@@ -7759,7 +7450,7 @@ export default function DashboardPage() {
             return (
               <div className="space-y-6">
                 {/* 1. Page Header (Icon in dark square, Titles, Moderation Queue button) */}
-                <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                   <div className="flex items-center gap-3.5">
                     <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-md shrink-0">
                       <MessageSquare className="w-6 h-6 text-sky-400" />
@@ -7795,105 +7486,6 @@ export default function DashboardPage() {
                       </span>
                     )}
                   </button>
-                </div>
-
-                {/* 2. Comment Statistics Cards (Row of 4 Cards) */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {/* Pending Comments */}
-                  <div
-                    onClick={() => {
-                      setCommentsFilter('PENDING');
-                      setCommentPage(1);
-                    }}
-                    className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm hover:shadow transition flex items-center justify-between cursor-pointer group"
-                  >
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                        <MessageSquare className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-semibold text-slate-500">
-                          {isDv ? 'ހިފެހެއްޓިފައި (ރިވިއު)' : 'Pending Comments'}
-                        </div>
-                        <div className="text-2xl font-black text-slate-900 font-mono tracking-tight">
-                          {pendingCommentsCount}
-                        </div>
-                      </div>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 transition-transform group-hover:translate-x-0.5" />
-                  </div>
-
-                  {/* Approved Comments */}
-                  <div
-                    onClick={() => {
-                      setCommentsFilter('APPROVED');
-                      setCommentPage(1);
-                    }}
-                    className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm hover:shadow transition flex items-center justify-between cursor-pointer group"
-                  >
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                        <CheckCircle2 className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-semibold text-slate-500">
-                          {isDv ? 'ހުއްދަދެވިފައި (ލައިވް)' : 'Approved Comments'}
-                        </div>
-                        <div className="text-2xl font-black text-slate-900 font-mono tracking-tight">
-                          {approvedCommentsCount}
-                        </div>
-                      </div>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 transition-transform group-hover:translate-x-0.5" />
-                  </div>
-
-                  {/* Spam Comments */}
-                  <div
-                    onClick={() => {
-                      setCommentsFilter('SPAM');
-                      setCommentPage(1);
-                    }}
-                    className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm hover:shadow transition flex items-center justify-between cursor-pointer group"
-                  >
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                        <Ban className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-semibold text-slate-500">
-                          {isDv ? 'ސްޕޭމް' : 'Spam Comments'}
-                        </div>
-                        <div className="text-2xl font-black text-slate-900 font-mono tracking-tight">
-                          {spamCount}
-                        </div>
-                      </div>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-rose-600 transition-transform group-hover:translate-x-0.5" />
-                  </div>
-
-                  {/* Total Comments */}
-                  <div
-                    onClick={() => {
-                      setCommentsFilter('ALL');
-                      setCommentPage(1);
-                    }}
-                    className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm hover:shadow transition flex items-center justify-between cursor-pointer group"
-                  >
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                        <MessageSquare className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-semibold text-slate-500">
-                          {isDv ? 'ޖުމްލަ ޚިޔާލު' : 'Total Comments'}
-                        </div>
-                        <div className="text-2xl font-black text-slate-900 font-mono tracking-tight">
-                          {totalCommentsCount}
-                        </div>
-                      </div>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-purple-600 transition-transform group-hover:translate-x-0.5" />
-                  </div>
                 </div>
 
                 {/* 3. Search and Filtering Toolbar */}
@@ -8327,129 +7919,42 @@ export default function DashboardPage() {
                     </div>
                   </div>
 
-                  {/* Right Column (3 cols): Quick Actions & Recent Comments */}
+                  {/* Right Column (3 cols): Quick Actions & Comment Status */}
                   <div className="lg:col-span-3 space-y-6">
                     {/* Quick Actions Panel */}
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-3.5">
-                      <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
-                        {isDv ? 'އަވަސް ޢަމަލުތައް' : 'Quick Actions'}
-                      </h3>
+                    <ContentQuickActions
+                      currentSection="comments"
+                      onNavigate={(sec) => setActiveSection(sec)}
+                      isDv={isDv}
+                    />
 
-                      <div className="space-y-1.5 text-xs font-semibold">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCommentsFilter('PENDING');
-                            setCommentPage(1);
-                          }}
-                          className="w-full flex items-center justify-between p-2.5 rounded-xl text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition group text-left"
-                        >
-                          <div className="flex items-center gap-3">
-                            <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                              <Sliders className="w-4 h-4" />
-                            </div>
-                            <span>{isDv ? 'މޮޑެރޭޝަން ކިއު' : 'Moderation Queue'}</span>
-                          </div>
-                          {pendingCommentsCount > 0 && (
-                            <span className="w-5 h-5 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">
-                              {pendingCommentsCount}
-                            </span>
-                          )}
-                        </button>
+                    {/* Comment Status Donut Panel */}
+                    <StatusDonutCard
+                      title={isDv ? 'ޚިޔާލުތަކުގެ ޙާލަތު' : 'Comment Status'}
+                      total={totalCommentsCount}
+                      totalLabel={isDv ? 'ޖުމްލަ' : 'Total'}
+                      segments={[
+                        {
+                          label: isDv ? 'ހުއްދަދެވިފައި' : 'Approved',
+                          count: approvedCommentsCount,
+                          color: '#10b981',
+                          dotClass: 'bg-emerald-500',
+                        },
+                        {
+                          label: isDv ? 'ހިފެހެއްޓިފައި' : 'Pending',
+                          count: pendingCommentsCount,
+                          color: '#06b6d4',
+                          dotClass: 'bg-cyan-500',
+                        },
+                        {
+                          label: isDv ? 'ސްޕޭމް' : 'Spam',
+                          count: spamCount,
+                          color: '#f43f5e',
+                          dotClass: 'bg-rose-500',
+                        },
+                      ]}
+                    />
 
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCommentsSearch('');
-                            setCommentsFilter('ALL');
-                            setCommentsArticleFilter('ALL');
-                            setCommentsAuthorFilter('ALL');
-                            setCommentPage(1);
-                          }}
-                          className="w-full flex items-center gap-3 p-2.5 rounded-xl text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition group text-left"
-                        >
-                          <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                            <MessageSquare className="w-4 h-4" />
-                          </div>
-                          <span>{isDv ? 'ހުރިހާ ޚިޔާލެއް' : 'View All Comments'}</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            notify(isDv ? 'ޚިޔާލު ބެލެހެއްޓުމުގެ ސެޓިންގްސް އޮޓޮމެޓިކުން ހަމަޖެހިފައި' : 'Comment moderation rules active on live portal');
-                          }}
-                          className="w-full flex items-center gap-3 p-2.5 rounded-xl text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition group text-left"
-                        >
-                          <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                            <Settings className="w-4 h-4" />
-                          </div>
-                          <span>{isDv ? 'ސެޓިންގްސް' : 'Manage Settings'}</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(commentsList, null, 2));
-                            const downloadAnchor = document.createElement('a');
-                            downloadAnchor.setAttribute('href', dataStr);
-                            downloadAnchor.setAttribute('download', 'ridhali-comments.json');
-                            document.body.appendChild(downloadAnchor);
-                            downloadAnchor.click();
-                            downloadAnchor.remove();
-                            notify(isDv ? 'ޚިޔާލުތައް އެކްސްޕޯޓްކުރެވިއްޖެ' : 'Comments exported as JSON');
-                          }}
-                          className="w-full flex items-center gap-3 p-2.5 rounded-xl text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition group text-left"
-                        >
-                          <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                            <Download className="w-4 h-4" />
-                          </div>
-                          <span>{isDv ? 'އެކްސްޕޯޓް' : 'Export Comments'}</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Recent Comments Panel */}
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-3.5">
-                      <h3 className="text-sm font-extrabold text-slate-900">
-                        {isDv ? 'އެންމެފަހުގެ ޚިޔާލުތައް' : 'Recent Comments'}
-                      </h3>
-
-                      <div className="space-y-3 text-xs">
-                        {commentsList.slice(0, 4).map((rc, rIdx) => (
-                          <div
-                            key={rc.id}
-                            onClick={() => setInspectingComment(rc)}
-                            className="flex items-start gap-2.5 p-2 rounded-xl hover:bg-slate-50 transition cursor-pointer"
-                          >
-                            <div
-                              className={`w-7 h-7 rounded-full shrink-0 flex items-center justify-center font-bold text-[10px] ${avatarBgColors[rIdx % avatarBgColors.length]
-                                }`}
-                            >
-                              {getInitials(rc.authorName)}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <p
-                                dir={rc.language === 'dv' ? 'rtl' : 'ltr'}
-                                className={`text-slate-800 line-clamp-1 font-semibold ${rc.language === 'dv' ? 'font-thaana text-xs' : ''
-                                  }`}
-                              >
-                                {rc.content}
-                              </p>
-                              <div className="flex items-center justify-between text-[10px] text-slate-400 mt-0.5">
-                                <span>{rc.authorName}</span>
-                                <span>
-                                  {new Date(rc.createdAt).toLocaleDateString('en-US', {
-                                    month: 'short',
-                                    day: 'numeric',
-                                  })}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
                   </div>
                 </div>
 
@@ -8833,9 +8338,9 @@ export default function DashboardPage() {
             return (
               <div className="space-y-6" dir="ltr">
                 {/* 1. Page Header */}
-                <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                   <div className="flex items-center gap-3.5">
-                    <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-md shrink-0">
+                    <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-md shadow-slate-900/10 shrink-0">
                       <FolderTree className="w-6 h-6 text-sky-400" />
                     </div>
                     <div>
@@ -8921,8 +8426,9 @@ export default function DashboardPage() {
                   </div>
                 )}
 
-                {/* 3. Categories Table */}
-                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                {/* 3. Main Workspace Grid (Left 9 cols Table, Right 3 cols Quick Actions & Category Status) */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <div className="lg:col-span-9 bg-white rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
@@ -9061,6 +8567,36 @@ export default function DashboardPage() {
                       </button>
                     </div>
                   </div>
+                </div>
+
+                {/* Right Column (3 cols): Quick Actions & Category Status */}
+                <div className="lg:col-span-3 space-y-6">
+                  <ContentQuickActions
+                    currentSection="categories"
+                    onNavigate={(sec) => setActiveSection(sec)}
+                    isDv={isDv}
+                  />
+
+                  <StatusDonutCard
+                    title={isDv ? 'ކެޓަގަރީތަކުގެ ޙާލަތު' : 'Category Status'}
+                    total={totalCategoriesCount}
+                    totalLabel={isDv ? 'ޖުމްލަ' : 'Total'}
+                    segments={[
+                      {
+                        label: isDv ? 'ބޭނުންކުރެވޭ' : 'Active (Used)',
+                        count: usedCategoriesCount,
+                        color: '#10b981',
+                        dotClass: 'bg-emerald-500',
+                      },
+                      {
+                        label: isDv ? 'ބޭނުންނުކުރެވޭ' : 'Unused',
+                        count: Math.max(0, totalCategoriesCount - usedCategoriesCount),
+                        color: '#06b6d4',
+                        dotClass: 'bg-cyan-500',
+                      },
+                    ]}
+                  />
+                </div>
                 </div>
               </div>
             );
@@ -9225,7 +8761,7 @@ export default function DashboardPage() {
             return (
               <div className="space-y-6">
                 {/* 1. Page Header (Icon in dark square, Titles, Blue Upload Media button) */}
-                <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                   <div className="flex items-center gap-3.5">
                     <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-md shrink-0">
                       <ImageIcon className="w-6 h-6 text-sky-400" />
@@ -9255,89 +8791,6 @@ export default function DashboardPage() {
                       <span>{isDv ? 'ފައިލް އަޕްލޯޑްކުރޭ' : 'Upload Media'}</span>
                     </button>
                   )}
-                </div>
-
-                {/* 2. Media Statistics Cards (Row of 4 Cards) */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {/* Total Files */}
-                  <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm hover:shadow transition flex items-center justify-between">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                        <ImageIcon className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-semibold text-slate-500">
-                          {isDv ? 'ޖުމްލަ ފައިލް' : 'Total Files'}
-                        </div>
-                        <div className="text-2xl font-black text-slate-900 font-mono tracking-tight">
-                          {totalFilesCount}
-                        </div>
-                      </div>
-                    </div>
-                    <span className="text-[11px] font-bold text-emerald-600 flex items-center gap-0.5 bg-emerald-50 px-2 py-0.5 rounded-full">
-                      ↑ 12%
-                    </span>
-                  </div>
-
-                  {/* Images */}
-                  <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm hover:shadow transition flex items-center justify-between">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
-                        <ImageIcon className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-semibold text-slate-500">
-                          {isDv ? 'ތަޞްވީރުތައް' : 'Images'}
-                        </div>
-                        <div className="text-2xl font-black text-slate-900 font-mono tracking-tight">
-                          {imagesCount}
-                        </div>
-                      </div>
-                    </div>
-                    <span className="text-[11px] font-bold text-emerald-600 flex items-center gap-0.5 bg-emerald-50 px-2 py-0.5 rounded-full">
-                      ↑ 15%
-                    </span>
-                  </div>
-
-                  {/* Videos */}
-                  <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm hover:shadow transition flex items-center justify-between">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
-                        <Video className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-semibold text-slate-500">
-                          {isDv ? 'ވީޑިއޯތައް' : 'Videos'}
-                        </div>
-                        <div className="text-2xl font-black text-slate-900 font-mono tracking-tight">
-                          {videosCount}
-                        </div>
-                      </div>
-                    </div>
-                    <span className="text-[11px] font-bold text-slate-500 flex items-center gap-0.5 bg-slate-100 px-2 py-0.5 rounded-full">
-                      ↑ 0%
-                    </span>
-                  </div>
-
-                  {/* Other Files / Documents */}
-                  <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm hover:shadow transition flex items-center justify-between">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                        <FileText className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-semibold text-slate-500">
-                          {isDv ? 'އެހެނިހެން ފައިލް' : 'Other Files'}
-                        </div>
-                        <div className="text-2xl font-black text-slate-900 font-mono tracking-tight">
-                          {documentsCount + otherFilesCount}
-                        </div>
-                      </div>
-                    </div>
-                    <span className="text-[11px] font-bold text-slate-500 flex items-center gap-0.5 bg-slate-100 px-2 py-0.5 rounded-full">
-                      ↑ 0%
-                    </span>
-                  </div>
                 </div>
 
                 {/* 3. Search and Filtering Toolbar */}
@@ -9908,200 +9361,47 @@ export default function DashboardPage() {
                     </div>
                   </div>
 
-                  {/* Right Column (3 cols): Sidebar Panels (Folder Structure, Quick Actions, File Types, Storage Usage) */}
-                  <div className="lg:col-span-3 space-y-5">
-                    {/* Panel 1: Folder Structure */}
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-3">
-                      <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                        <Folder className="w-4 h-4 text-blue-600 fill-blue-600/20" />
-                        <span>{isDv ? 'ފޯލްޑަރތައް' : 'Folder Structure'}</span>
-                      </h3>
+                  {/* Right Column (3 cols): Quick Actions, Media Status & Storage Usage */}
+                  <div className="lg:col-span-3 space-y-6">
+                    {/* Panel 1: Quick Actions */}
+                    <ContentQuickActions
+                      currentSection="media"
+                      onNavigate={(sec) => setActiveSection(sec)}
+                      isDv={isDv}
+                    />
 
-                      <div className="space-y-1.5 text-xs">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMediaFolderFilter('ALL');
-                            setMediaTypeFilter('ALL');
-                            setMediaPage(1);
-                          }}
-                          className={`w-full flex items-center justify-between p-2 rounded-xl transition font-semibold text-left ${mediaFolderFilter === 'ALL'
-                            ? 'bg-blue-50 text-blue-700'
-                            : 'text-slate-700 hover:bg-slate-50'
-                            }`}
-                        >
-                          <div className="flex items-center gap-2.5">
-                            <Folder className="w-4 h-4 text-blue-500" />
-                            <span>{isDv ? 'ހުރިހާ ފައިލެއް' : 'All Files'}</span>
-                          </div>
-                          <span className="font-mono text-[11px] text-slate-400">
-                            {totalFilesCount}
-                          </span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMediaFolderFilter('images');
-                            setMediaTypeFilter('IMAGE');
-                            setMediaPage(1);
-                          }}
-                          className={`w-full flex items-center justify-between p-2 rounded-xl transition font-semibold text-left ${mediaFolderFilter === 'images'
-                            ? 'bg-blue-50 text-blue-700'
-                            : 'text-slate-700 hover:bg-slate-50'
-                            }`}
-                        >
-                          <div className="flex items-center gap-2.5">
-                            <ImageIcon className="w-4 h-4 text-sky-500" />
-                            <span>{isDv ? 'ތަޞްވީރުތައް' : 'Images'}</span>
-                          </div>
-                          <span className="font-mono text-[11px] text-slate-400">
-                            {imagesCount}
-                          </span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMediaFolderFilter('videos');
-                            setMediaTypeFilter('VIDEO');
-                            setMediaPage(1);
-                          }}
-                          className={`w-full flex items-center justify-between p-2 rounded-xl transition font-semibold text-left ${mediaFolderFilter === 'videos'
-                            ? 'bg-blue-50 text-blue-700'
-                            : 'text-slate-700 hover:bg-slate-50'
-                            }`}
-                        >
-                          <div className="flex items-center gap-2.5">
-                            <Video className="w-4 h-4 text-purple-500" />
-                            <span>{isDv ? 'ވީޑިއޯތައް' : 'Videos'}</span>
-                          </div>
-                          <span className="font-mono text-[11px] text-slate-400">
-                            {videosCount}
-                          </span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMediaFolderFilter('documents');
-                            setMediaTypeFilter('DOCUMENT');
-                            setMediaPage(1);
-                          }}
-                          className={`w-full flex items-center justify-between p-2 rounded-xl transition font-semibold text-left ${mediaFolderFilter === 'documents'
-                            ? 'bg-blue-50 text-blue-700'
-                            : 'text-slate-700 hover:bg-slate-50'
-                            }`}
-                        >
-                          <div className="flex items-center gap-2.5">
-                            <FileText className="w-4 h-4 text-rose-500" />
-                            <span>{isDv ? 'ޑޮކިއުމެންޓްތައް' : 'Documents'}</span>
-                          </div>
-                          <span className="font-mono text-[11px] text-slate-400">
-                            {documentsCount}
-                          </span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Panel 2: Quick Actions */}
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-3">
-                      <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
-                        {isDv ? 'އަވަސް ޢަމަލުތައް' : 'Quick Actions'}
-                      </h3>
-
-                      <div className="space-y-1.5 text-xs font-semibold">
-                        {hasPerm('upload_media') && (
-                          <button
-                            type="button"
-                            onClick={() => setIsUploadModalOpen(true)}
-                            className="w-full flex items-center gap-3 p-2.5 rounded-xl text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition group text-left"
-                          >
-                            <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                              <Upload className="w-4 h-4" />
-                            </div>
-                            <span>{isDv ? 'ފައިލް އަޕްލޯޑްކުރޭ' : 'Upload Media'}</span>
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            notify(isDv ? 'ފޯލްޑަރތައް އޮޓޮމެޓިކުން ބައިކުރެވިފައި' : 'Folder system mapped to file formats and CDN access policies');
-                          }}
-                          className="w-full flex items-center gap-3 p-2.5 rounded-xl text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition group text-left"
-                        >
-                          <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                            <Folder className="w-4 h-4" />
-                          </div>
-                          <span>{isDv ? 'އައު ފޯލްޑަރެއް' : 'Add New Folder'}</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMediaSearch('');
-                            setMediaTypeFilter('ALL');
-                            setMediaVisFilter('ALL');
-                            setMediaDateFilter('ALL');
-                            setMediaFolderFilter('ALL');
-                            setMediaPage(1);
-                          }}
-                          className="w-full flex items-center gap-3 p-2.5 rounded-xl text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition group text-left"
-                        >
-                          <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                            <FileText className="w-4 h-4" />
-                          </div>
-                          <span>{isDv ? 'ހުރިހާ ފައިލެއް ބައްލަވާ' : 'View All Files'}</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Panel 3: File Types Breakdown */}
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-3">
-                      <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                        <FolderTree className="w-4 h-4 text-blue-600" />
-                        <span>{isDv ? 'ފައިލްގެ ބާވަތްތައް' : 'File Types'}</span>
-                      </h3>
-
-                      <div className="space-y-2 text-xs">
-                        <div className="flex items-center justify-between p-1">
-                          <div className="flex items-center gap-2 text-slate-700 font-medium">
-                            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                            <span>{isDv ? 'ތަޞްވީރު' : 'Images'}</span>
-                          </div>
-                          <span className="font-mono font-bold text-slate-900">{imagesCount}</span>
-                        </div>
-
-                        <div className="flex items-center justify-between p-1">
-                          <div className="flex items-center gap-2 text-slate-700 font-medium">
-                            <span className="w-2.5 h-2.5 rounded-full bg-purple-500" />
-                            <span>{isDv ? 'ވީޑިއޯ' : 'Videos'}</span>
-                          </div>
-                          <span className="font-mono font-bold text-slate-900">{videosCount}</span>
-                        </div>
-
-                        <div className="flex items-center justify-between p-1">
-                          <div className="flex items-center gap-2 text-slate-700 font-medium">
-                            <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
-                            <span>{isDv ? 'ޑޮކިއުމެންޓް' : 'Documents'}</span>
-                          </div>
-                          <span className="font-mono font-bold text-slate-900">
-                            {documentsCount}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center justify-between p-1">
-                          <div className="flex items-center gap-2 text-slate-700 font-medium">
-                            <span className="w-2.5 h-2.5 rounded-full bg-slate-400" />
-                            <span>{isDv ? 'އެހެނިހެން' : 'Others'}</span>
-                          </div>
-                          <span className="font-mono font-bold text-slate-900">
-                            {otherFilesCount}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
+                    {/* Media Status Donut Panel */}
+                    <StatusDonutCard
+                      title={isDv ? 'މީޑިއާ ޙާލަތު' : 'Media Status'}
+                      total={totalFilesCount}
+                      totalLabel={isDv ? 'ފައިލް' : 'Total'}
+                      segments={[
+                        {
+                          label: isDv ? 'ތަޞްވީރު' : 'Images',
+                          count: imagesCount,
+                          color: '#10b981',
+                          dotClass: 'bg-emerald-500',
+                        },
+                        {
+                          label: isDv ? 'ވީޑިއޯ' : 'Videos',
+                          count: videosCount,
+                          color: '#06b6d4',
+                          dotClass: 'bg-cyan-500',
+                        },
+                        {
+                          label: isDv ? 'ޑޮކިއުމެންޓް' : 'Documents',
+                          count: documentsCount,
+                          color: '#f59e0b',
+                          dotClass: 'bg-amber-500',
+                        },
+                        {
+                          label: isDv ? 'އެހެނިހެން' : 'Others',
+                          count: otherFilesCount,
+                          color: '#f43f5e',
+                          dotClass: 'bg-rose-500',
+                        },
+                      ]}
+                    />
 
                     {/* Panel 4: Storage Usage */}
                     <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-2.5">
@@ -10559,8 +9859,8 @@ export default function DashboardPage() {
                 {/* 1. Page Header */}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                   <div className="flex items-center gap-3.5">
-                    <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-xs shrink-0">
-                      <ListIcon className="w-6 h-6 stroke-[2.5]" />
+                    <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-md shadow-slate-900/10 shrink-0">
+                      <ListIcon className="w-6 h-6 stroke-[2.5] text-sky-400" />
                     </div>
                     <div>
                       <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
@@ -10582,93 +9882,6 @@ export default function DashboardPage() {
                     >
                       <span>{isDv ? 'އައު މެނޫއެއް' : 'Add New Menu'}</span>
                     </button>
-                  </div>
-                </div>
-
-                {/* 2. Menu Statistics Cards (Row of 4 Cards) */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {/* Card 1: Total Menus */}
-                  <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex items-center justify-between">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                        <ListIcon className="w-5 h-5 stroke-[2.5]" />
-                      </div>
-                      <div>
-                        <div className="text-xs text-slate-500 font-medium">
-                          {isDv ? 'ޖުމްލަ މެނޫތައް' : 'Total Menus'}
-                        </div>
-                        <div className="text-2xl font-black text-slate-900 leading-tight">
-                          {totalMenusCount}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-0.5 text-xs font-bold text-emerald-600">
-                      <span>↑</span>
-                      <span>0</span>
-                    </div>
-                  </div>
-
-                  {/* Card 2: Active Menus */}
-                  <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex items-center justify-between">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                        <CheckCircle2 className="w-5 h-5 stroke-[2.5]" />
-                      </div>
-                      <div>
-                        <div className="text-xs text-slate-500 font-medium">
-                          {isDv ? 'އެކްޓިވް މެނޫތައް' : 'Active Menus'}
-                        </div>
-                        <div className="text-2xl font-black text-slate-900 leading-tight">
-                          {activeMenusCount}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-0.5 text-xs font-bold text-emerald-600">
-                      <span>↑</span>
-                      <span>0</span>
-                    </div>
-                  </div>
-
-                  {/* Card 3: Menu Locations */}
-                  <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex items-center justify-between">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
-                        <FolderTree className="w-5 h-5 stroke-[2.5]" />
-                      </div>
-                      <div>
-                        <div className="text-xs text-slate-500 font-medium">
-                          {isDv ? 'މެނޫ ލޮކޭޝަންތައް' : 'Menu Locations'}
-                        </div>
-                        <div className="text-2xl font-black text-slate-900 leading-tight">
-                          {menuLocationsCount}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-0.5 text-xs font-bold text-emerald-600">
-                      <span>↑</span>
-                      <span>0</span>
-                    </div>
-                  </div>
-
-                  {/* Card 4: Featured Menus */}
-                  <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex items-center justify-between">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center shrink-0">
-                        <Star className="w-5 h-5 stroke-[2.5]" />
-                      </div>
-                      <div>
-                        <div className="text-xs text-slate-500 font-medium">
-                          {isDv ? 'ފީޗަރޑް މެނޫތައް' : 'Featured Menus'}
-                        </div>
-                        <div className="text-2xl font-black text-slate-900 leading-tight">
-                          {featuredMenusCount}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-0.5 text-xs font-bold text-emerald-600">
-                      <span>↑</span>
-                      <span>0</span>
-                    </div>
                   </div>
                 </div>
 
@@ -11052,147 +10265,36 @@ export default function DashboardPage() {
                             </div>
                           </div>
 
-                          {/* Right Column (3 cols): Quick Actions + Menu Structure */}
+                          {/* Right Column (3 cols): Quick Actions & Menu Status */}
                           <div className="lg:col-span-3 space-y-6">
                             {/* Panel 1: Quick Actions */}
-                            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-3.5">
-                              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
-                                {isDv ? 'އަވަސް ޢަމަލުތައް' : 'Quick Actions'}
-                              </h3>
+                            <ContentQuickActions
+                              currentSection="menus"
+                              onNavigate={(sec) => setActiveSection(sec)}
+                              isDv={isDv}
+                            />
 
-                              <div className="space-y-1.5 text-xs font-semibold">
-                                {/* 1. Add New Menu */}
-                                <button
-                                  type="button"
-                                  onClick={() => setIsAddMenuModalOpen(true)}
-                                  className="w-full flex items-center gap-3 p-2.5 rounded-xl text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition group text-left"
-                                >
-                                  <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                                    <ListIcon className="w-4 h-4" />
-                                  </div>
-                                  <span>{isDv ? 'އައު މެނޫއެއް' : 'Add New Menu'}</span>
-                                </button>
+                            {/* Menu Status Donut Panel */}
+                            <StatusDonutCard
+                              title={isDv ? 'މެނޫތަކުގެ ޙާލަތު' : 'Menu Status'}
+                              total={totalMenusCount}
+                              totalLabel={isDv ? 'މެނޫ' : 'Total'}
+                              segments={[
+                                {
+                                  label: isDv ? 'އެކްޓިވް' : 'Active',
+                                  count: activeMenusCount,
+                                  color: '#10b981',
+                                  dotClass: 'bg-emerald-500',
+                                },
+                                {
+                                  label: isDv ? 'ޑްރާފްޓް' : 'Draft',
+                                  count: Math.max(0, totalMenusCount - activeMenusCount),
+                                  color: '#06b6d4',
+                                  dotClass: 'bg-cyan-500',
+                                },
+                              ]}
+                            />
 
-                                {/* 2. Manage Menu Locations */}
-                                <button
-                                  type="button"
-                                  onClick={() => setMenuActiveTab('locations')}
-                                  className="w-full flex items-center gap-3 p-2.5 rounded-xl text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition group text-left"
-                                >
-                                  <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                                    <Compass className="w-4 h-4" />
-                                  </div>
-                                  <span>{isDv ? 'ލޮކޭޝަންތައް ބެލެހެއްޓުން' : 'Manage Menu Locations'}</span>
-                                </button>
-
-                                {/* 3. View Menu Items */}
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    if (allMenusCombined.length > 0) {
-                                      setSelectedMenuId(allMenusCombined[0].id);
-                                      setMenuViewMode('editor');
-                                    }
-                                  }}
-                                  className="w-full flex items-center gap-3 p-2.5 rounded-xl text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition group text-left"
-                                >
-                                  <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                                    <Layers className="w-4 h-4" />
-                                  </div>
-                                  <span>{isDv ? 'އައިޓަމްތައް ބައްލަވާ' : 'View Menu Items'}</span>
-                                </button>
-
-                                {/* 4. Export Menus */}
-                                <button
-                                  type="button"
-                                  onClick={handleExportMenus}
-                                  className="w-full flex items-center gap-3 p-2.5 rounded-xl text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition group text-left"
-                                >
-                                  <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                                    <Download className="w-4 h-4" />
-                                  </div>
-                                  <span>{isDv ? 'މެނޫތައް އެކްސްޕޯޓް' : 'Export Menus'}</span>
-                                </button>
-                              </div>
-                            </div>
-
-                            {/* Panel 2: Menu Structure Tree Panel */}
-                            <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-3.5">
-                              <h3 className="text-sm font-extrabold text-slate-900">
-                                {isDv ? 'މެނޫގެ އޮނިގަނޑު' : 'Menu Structure'}
-                              </h3>
-
-                              <div className="space-y-1 text-xs">
-                                {allMenusCombined.map((m) => {
-                                  const isExpanded = menuTreeExpandedIds.includes(m.id);
-                                  const isMenuPublished = m.status === 'PUBLISHED' || m.isActive;
-
-                                  return (
-                                    <div key={m.id} className="space-y-1">
-                                      {/* Menu Node Header */}
-                                      <div
-                                        onClick={() => {
-                                          setMenuTreeExpandedIds((prev) =>
-                                            prev.includes(m.id)
-                                              ? prev.filter((id) => id !== m.id)
-                                              : [...prev, m.id]
-                                          );
-                                        }}
-                                        className="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 cursor-pointer transition font-bold text-slate-800"
-                                      >
-                                        <div className="flex items-center gap-1.5 truncate">
-                                          {isExpanded ? (
-                                            <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                                          ) : (
-                                            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                                          )}
-                                          <span className="truncate">
-                                            {isDv ? m.nameDv || m.name : m.name}
-                                          </span>
-                                        </div>
-
-                                        {isMenuPublished ? (
-                                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 shrink-0">
-                                            Active
-                                          </span>
-                                        ) : (
-                                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 shrink-0">
-                                            Draft
-                                          </span>
-                                        )}
-                                      </div>
-
-                                      {/* Expanded Sub-Items */}
-                                      {isExpanded && (
-                                        <div className="pl-6 space-y-1 pb-1">
-                                          {m.items && m.items.length > 0 ? (
-                                            m.items.slice(0, 5).map((item) => (
-                                              <div
-                                                key={item.id}
-                                                onClick={() => {
-                                                  setSelectedMenuId(m.id);
-                                                  setMenuViewMode('editor');
-                                                }}
-                                                className="flex items-center gap-2 py-1 px-1.5 rounded-lg text-[11px] text-slate-600 hover:text-blue-600 hover:bg-blue-50/50 cursor-pointer transition"
-                                              >
-                                                <FileText className="w-3 h-3 text-slate-400 shrink-0" />
-                                                <span className="truncate">
-                                                  {isDv ? item.labelDv || item.labelEn : item.labelEn}
-                                                </span>
-                                              </div>
-                                            ))
-                                          ) : (
-                                            <div className="text-[11px] text-slate-400 italic py-0.5">
-                                              No items yet
-                                            </div>
-                                          )}
-                                        </div>
-                                      )}
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            </div>
                           </div>
                         </div>
                       </div>
@@ -12436,7 +11538,7 @@ export default function DashboardPage() {
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                   <div className="flex items-center gap-3.5">
                     <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-md shadow-slate-900/10 shrink-0">
-                      <Users className="w-6 h-6 text-white" />
+                      <Users className="w-6 h-6 text-sky-400" />
                     </div>
                     <div>
                       <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
@@ -13672,7 +12774,7 @@ export default function DashboardPage() {
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                   <div className="flex items-center gap-3.5">
                     <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-md shadow-slate-900/10 shrink-0">
-                      <ShieldCheck className="w-6 h-6 text-white" />
+                      <ShieldCheck className="w-6 h-6 text-sky-400" />
                     </div>
                     <div>
                       <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
@@ -14565,7 +13667,7 @@ export default function DashboardPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
                   <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-sm">
-                    <PanelTop className="w-6 h-6 text-white" />
+                    <PanelTop className="w-6 h-6 text-sky-400" />
                   </div>
                   <div>
                     <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
@@ -15587,7 +14689,7 @@ export default function DashboardPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-sm">
-                    <PanelBottom className="w-6 h-6 text-white" />
+                    <PanelBottom className="w-6 h-6 text-sky-400" />
                   </div>
                   <div>
                     <h1 className="text-2xl font-black text-slate-900 tracking-tight">
@@ -16471,6 +15573,7 @@ export default function DashboardPage() {
               currentUserName={user?.name || 'News Desk'}
               notify={notify}
               showToast={showToast}
+              onNavigateSection={(sec) => setActiveSection(sec)}
             />
           )}
 
@@ -16492,16 +15595,20 @@ export default function DashboardPage() {
             <div className="space-y-6">
               <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-                  <div>
-                    <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                      <Home className="w-5 h-5 text-sky-600" />
-                      <span>{isDv ? 'ހޯމްޕޭޖް ބެލެހެއްޓުން' : 'Homepage Section & Layout Management'}</span>
-                    </h2>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {isDv
-                        ? 'ހޯމްޕޭޖްގެ ސެކްޝަންތައް ތަރުތީބުކޮށް، ރީޔޫސަބަލް ބްލޮކްތައް ހޯމްޕޭޖަށް އިތުރުކުރުން'
-                        : 'Organize the public landing page, reorder editorial sections, and embed Visual Page Builder reusable blocks.'}
-                    </p>
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-md shadow-slate-900/10 shrink-0">
+                      <Home className="w-6 h-6 text-sky-400" />
+                    </div>
+                    <div>
+                      <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+                        {isDv ? 'ހޯމްޕޭޖް ބެލެހެއްޓުން' : 'Homepage Management'}
+                      </h1>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {isDv
+                          ? 'ހޯމްޕޭޖްގެ ސެކްޝަންތައް ތަރުތީބުކޮށް، ރީޔޫސަބަލް ބްލޮކްތައް ހޯމްޕޭޖަށް އިތުރުކުރުން'
+                          : 'Organize the public landing page and reorder editorial sections.'}
+                      </p>
+                    </div>
                   </div>
                   <Link
                     href="/"
@@ -16922,7 +16029,7 @@ export default function DashboardPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-sm">
-                    <Palette className="w-6 h-6 text-white" />
+                    <Palette className="w-6 h-6 text-sky-400" />
                   </div>
                   <div>
                     <h1 className="text-2xl font-black text-slate-900 tracking-tight">
@@ -16938,8 +16045,9 @@ export default function DashboardPage() {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    disabled={savingAppearance}
                     onClick={() =>
-                      handleSaveSettingGroup('appearance', {
+                      handleSaveAppearanceAll({
                         theme: appearanceTheme,
                         mode: appearanceMode,
                         logoUrl: appearanceLogoUrl,
@@ -16964,27 +16072,20 @@ export default function DashboardPage() {
                         customCss: appearanceCustomCss,
                       })
                     }
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition active:scale-95"
+                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-60 cursor-pointer"
                   >
                     <Save className="w-4 h-4" />
-                    <span>{isDv ? 'ބަދަލުތައް ސޭވްކުރޭ' : 'Save Changes'}</span>
+                    <span>
+                      {savingAppearance
+                        ? (isDv ? 'ސޭވްކުރަނީ...' : 'Saving...')
+                        : (isDv ? 'ބަދަލުތައް ސޭވްކުރޭ' : 'Save Changes')}
+                    </span>
                   </button>
                 </div>
               </div>
 
               {/* 2. Navigation Tabs */}
               <div className="flex items-center gap-6 border-b border-slate-200 pb-px">
-                <button
-                  type="button"
-                  onClick={() => setAppearanceActiveTab('theme')}
-                  className={`pb-2.5 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${appearanceActiveTab === 'theme'
-                    ? 'border-blue-600 text-blue-600'
-                    : 'border-transparent text-slate-500 hover:text-slate-800'
-                    }`}
-                >
-                  <Palette className="w-3.5 h-3.5" />
-                  <span>{isDv ? 'ތީމް ސެޓިންގްސް' : 'Theme Settings'}</span>
-                </button>
                 <button
                   type="button"
                   onClick={() => setAppearanceActiveTab('colors')}
@@ -17031,390 +16132,10 @@ export default function DashboardPage() {
                 </button>
               </div>
 
-              {/* 3. TAB 1: THEME SETTINGS (EXACT MATCH TO REFERENCE SCREENSHOT) */}
-              {appearanceActiveTab === 'theme' && (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                  {/* Left Column: Theme Configuration */}
-                  <div className="lg:col-span-6 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-6">
-                    <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                      <Settings className="w-4 h-4 text-blue-600" />
-                      <h3 className="text-sm font-bold text-slate-900">
-                        {isDv ? 'ތީމް ކޮންފިގްރޭޝަން' : 'Theme Configuration'}
-                      </h3>
-                    </div>
-
-                    {/* Current Theme Card */}
-                    <div className="space-y-2">
-                      <label className="text-xs font-bold text-slate-700">
-                        {isDv ? 'މިހާރުގެ ތީމް' : 'Current Theme'}
-                      </label>
-                      <div className="border border-slate-200 rounded-xl p-3.5 flex flex-col sm:flex-row gap-3.5 bg-slate-50/40">
-                        {/* Theme Screenshot Thumbnail */}
-                        <div className="w-full sm:w-36 h-24 rounded-lg overflow-hidden bg-slate-200 border border-slate-200/80 shrink-0 relative group">
-                          <img
-                            src="https://images.unsplash.com/photo-1514282401047-d79a71a590e8?w=400&q=80"
-                            alt="Theme Thumbnail"
-                            className="w-full h-full object-cover"
-                          />
-                          <div className="absolute inset-0 bg-blue-950/20 group-hover:bg-blue-950/10 transition" />
-                        </div>
-                        {/* Theme Metadata & Change Action */}
-                        <div className="flex-1 min-w-0 space-y-1.5 flex flex-col justify-between">
-                          <div>
-                            <div className="font-bold text-slate-900 text-xs">
-                              {appearanceTheme === 'editorial'
-                                ? 'Ridhali Editorial Modern'
-                                : appearanceTheme === 'magazine'
-                                  ? 'Ridhali Magazine Broadsheet'
-                                  : 'Ridhali Default Theme'}
-                            </div>
-                            <p className="text-[11px] text-slate-500 line-clamp-2 leading-relaxed">
-                              Clean, modern and responsive theme for Ridhali CMS.
-                            </p>
-                            <div className="pt-1">
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-100">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
-                                Active
-                              </span>
-                            </div>
-                          </div>
-                          <div>
-                            <button
-                              type="button"
-                              onClick={() => setAppearanceThemeModalOpen(true)}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 shadow-2xs transition"
-                            >
-                              <RotateCcw className="w-3.5 h-3.5" />
-                              <span>{isDv ? 'ތީމް ބަދަލުކުރޭ' : 'Change Theme'}</span>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Theme Mode Selection */}
-                    <div className="space-y-2">
-                      <label className="text-xs font-bold text-slate-700">
-                        {isDv ? 'ތީމް މޯޑް' : 'Theme Mode'}
-                      </label>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {/* Light Mode Card */}
-                        <div
-                          onClick={() => setAppearanceMode('light')}
-                          className={`relative rounded-xl border p-3.5 cursor-pointer transition text-center space-y-1.5 ${appearanceMode === 'light'
-                            ? 'border-blue-600 bg-blue-50/20 ring-1 ring-blue-600'
-                            : 'border-slate-200 bg-white hover:bg-slate-50'
-                            }`}
-                        >
-                          {appearanceMode === 'light' && (
-                            <div className="absolute top-2.5 right-2.5 w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px] font-bold">
-                              ✓
-                            </div>
-                          )}
-                          <div className="w-8 h-8 rounded-full bg-amber-50 text-amber-500 mx-auto flex items-center justify-center">
-                            <Sun className="w-4 h-4" />
-                          </div>
-                          <div className="text-xs font-bold text-slate-900">
-                            {isDv ? 'ލައިޓް މޯޑް' : 'Light Mode'}
-                          </div>
-                          <p className="text-[11px] text-slate-400">
-                            {isDv ? 'އަލިގަދަ ސާފު ސިފަ' : 'Clean and bright appearance'}
-                          </p>
-                        </div>
-
-                        {/* Dark Mode Card */}
-                        <div
-                          onClick={() => setAppearanceMode('dark')}
-                          className={`relative rounded-xl border p-3.5 cursor-pointer transition text-center space-y-1.5 ${appearanceMode === 'dark'
-                            ? 'border-blue-600 bg-blue-50/20 ring-1 ring-blue-600'
-                            : 'border-slate-200 bg-white hover:bg-slate-50'
-                            }`}
-                        >
-                          {appearanceMode === 'dark' && (
-                            <div className="absolute top-2.5 right-2.5 w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px] font-bold">
-                              ✓
-                            </div>
-                          )}
-                          <div className="w-8 h-8 rounded-full bg-indigo-50 text-indigo-500 mx-auto flex items-center justify-center">
-                            <Moon className="w-4 h-4" />
-                          </div>
-                          <div className="text-xs font-bold text-slate-900">
-                            {isDv ? 'ޑާކް މޯޑް' : 'Dark Mode'}
-                          </div>
-                          <p className="text-[11px] text-slate-400">
-                            {isDv ? 'ޒަމާނީ އަނދިރި ސިފަ' : 'Modern dark appearance'}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Custom Logo (Optional) */}
-                    <div className="space-y-2">
-                      <label className="text-xs font-bold text-slate-700">
-                        {isDv ? 'ކަސްޓަމް ލޯގޯ (އިޚްތިޔާރީ)' : 'Custom Logo (Optional)'}
-                      </label>
-                      {appearanceLogoUrl ? (
-                        <div className="rounded-xl border border-slate-200 p-3 bg-slate-50/50 flex items-center justify-between">
-                          <img src={appearanceLogoUrl} alt="Logo" className="h-8 max-w-[160px] object-contain" />
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setAppearancePickerTarget('logo');
-                                setAppearancePickerOpen(true);
-                              }}
-                              className="px-2.5 py-1 text-xs font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg"
-                            >
-                              Replace
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setAppearanceLogoUrl('')}
-                              className="px-2.5 py-1 text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 rounded-lg"
-                            >
-                              Remove
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div
-                          onClick={() => {
-                            setAppearancePickerTarget('logo');
-                            setAppearancePickerOpen(true);
-                          }}
-                          className="border-2 border-dashed border-slate-200 hover:border-blue-400 rounded-xl p-5 text-center cursor-pointer transition bg-slate-50/30 group"
-                        >
-                          <div className="w-9 h-9 rounded-full bg-blue-50 group-hover:bg-blue-100 text-blue-600 mx-auto flex items-center justify-center mb-1.5 transition">
-                            <Upload className="w-4 h-4" />
-                          </div>
-                          <div className="text-xs font-bold text-slate-700 group-hover:text-blue-600 transition">
-                            Upload a custom logo
-                          </div>
-                          <p className="text-[11px] text-slate-400 mt-0.5">
-                            PNG, JPG or SVG (Max 2MB)
-                          </p>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Favicon */}
-                    <div className="space-y-2">
-                      <label className="text-xs font-bold text-slate-700">
-                        {isDv ? 'ފެވިކަން (Favicon)' : 'Favicon'}
-                      </label>
-                      <div className="flex items-center gap-3.5">
-                        {/* Favicon preview */}
-                        <div className="w-10 h-10 rounded-xl bg-blue-900 border border-slate-200 flex items-center justify-center text-white font-black text-sm shadow-xs shrink-0 overflow-hidden">
-                          {appearanceFaviconUrl && appearanceFaviconUrl.startsWith('http') ? (
-                            <img src={appearanceFaviconUrl} alt="Favicon" className="w-full h-full object-contain" />
-                          ) : (
-                            <span>R</span>
-                          )}
-                        </div>
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setAppearancePickerTarget('favicon');
-                                setAppearancePickerOpen(true);
-                              }}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 shadow-2xs transition"
-                            >
-                              <Upload className="w-3.5 h-3.5" />
-                              <span>{isDv ? 'ފެވިކަން ބަދަލުކުރޭ' : 'Change Favicon'}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setAppearanceFaviconUrl('/favicon.ico')}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-red-600 hover:bg-red-50 transition"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              <span>{isDv ? 'ފޮހެލާ' : 'Remove'}</span>
-                            </button>
-                          </div>
-                          <p className="text-[11px] text-slate-400">Recommended size: 32×32px</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Right Column: Live Preview & Additional Settings */}
-                  <div className="lg:col-span-6 space-y-6">
-                    {/* Live Preview Card */}
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-3.5">
-                      <div className="flex items-center gap-2 border-b border-slate-100 pb-2">
-                        <Eye className="w-4 h-4 text-blue-600" />
-                        <h4 className="text-xs font-bold text-slate-900">
-                          {isDv ? 'ލައިވް ޕްރިވިއު' : 'Live Preview'}
-                        </h4>
-                      </div>
-
-                      {/* Mockup Preview Container */}
-                      <div className="rounded-xl overflow-hidden border border-slate-200 shadow-sm bg-white font-sans text-xs">
-                        {/* Top Utility Bar */}
-                        <div className="bg-[#0B1F44] text-white px-3 py-1.5 flex items-center justify-between text-[10px]">
-                          <div className="flex items-center gap-2">
-                            <span>📅 Mon, Apr 28, 2025</span>
-                            <span className="opacity-40">|</span>
-                            <span>🕌 12:45 PM</span>
-                          </div>
-                          <div className="flex items-center gap-3">
-                            <span className="cursor-pointer">f</span>
-                            <span className="cursor-pointer">𝕏</span>
-                            <span className="cursor-pointer">▶</span>
-                            <span className="cursor-pointer">📷</span>
-                            <span className="opacity-40">|</span>
-                            <span className="font-bold">EN ▾</span>
-                          </div>
-                        </div>
-
-                        {/* Main Header Bar */}
-                        <div className="p-3 border-b border-slate-100 flex items-center justify-between gap-3 bg-white">
-                          <div className="flex items-center gap-2">
-                            {appearanceLogoUrl ? (
-                              <img src={appearanceLogoUrl} alt="Logo" className="h-6 object-contain" />
-                            ) : (
-                              <div className="flex items-center gap-1.5">
-                                <div className="w-6 h-6 rounded-md bg-blue-600 text-white font-black text-xs flex items-center justify-center">
-                                  R
-                                </div>
-                                <span className="font-black text-sm text-slate-900 tracking-tight">Ridhali</span>
-                              </div>
-                            )}
-                          </div>
-                          {/* Search bar mockup */}
-                          <div className="hidden sm:flex items-center gap-1 bg-slate-100 px-2.5 py-1 rounded-lg text-[11px] text-slate-400 flex-1 max-w-[200px]">
-                            <Search className="w-3 h-3 text-slate-400" />
-                            <span>Search articles...</span>
-                          </div>
-                          {/* Profile avatar mockup */}
-                          <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 rounded-full bg-blue-100 text-blue-700 text-[10px] font-bold flex items-center justify-center">
-                              AD
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Navigation Menu Mockup */}
-                        <div className="bg-[#0B1F44] text-white px-3 py-1.5 flex items-center justify-between text-[11px] font-semibold">
-                          <div className="flex items-center gap-3">
-                            <span className="hover:underline cursor-pointer">Home</span>
-                            <span className="hover:underline cursor-pointer">News ▾</span>
-                            <span className="hover:underline cursor-pointer">Articles ▾</span>
-                            <span className="hover:underline cursor-pointer">About Us</span>
-                            <span className="hover:underline cursor-pointer">Contact Us</span>
-                          </div>
-                          <div className="flex items-center gap-1 px-2 py-0.5 rounded bg-white/10 text-[10px]">
-                            <Menu className="w-3 h-3" />
-                            <span>Menu</span>
-                          </div>
-                        </div>
-
-                        {/* Hero Banner Mockup */}
-                        <div className="relative h-36 bg-slate-800 overflow-hidden">
-                          <img
-                            src="https://images.unsplash.com/photo-1514282401047-d79a71a590e8?w=800&q=80"
-                            alt="Banner"
-                            className="w-full h-full object-cover opacity-80"
-                          />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex flex-col justify-end p-4 text-white">
-                            <div className="text-base font-black tracking-tight leading-tight">
-                              Ridhali News
-                            </div>
-                            <div className="text-[11px] text-slate-200">
-                              Trusted News. Informed Community.
-                            </div>
-                            <div className="flex items-center gap-1 pt-1.5">
-                              <span className="w-1.5 h-1.5 rounded-full bg-white" />
-                              <span className="w-1.5 h-1.5 rounded-full bg-white/50" />
-                              <span className="w-1.5 h-1.5 rounded-full bg-white/50" />
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Additional Settings Card */}
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-4">
-                      <div className="flex items-center gap-2 border-b border-slate-100 pb-2">
-                        <Sliders className="w-4 h-4 text-slate-700" />
-                        <h4 className="text-xs font-bold text-slate-900">
-                          {isDv ? 'އިތުރު ސެޓިންގްސް' : 'Additional Settings'}
-                        </h4>
-                      </div>
-
-                      {/* Enable Breadcrumbs */}
-                      <div className="flex items-center justify-between py-1">
-                        <div>
-                          <div className="text-xs font-bold text-slate-800">
-                            {isDv ? 'ބްރެޑްކްރަމްބްސް ދެއްކުން' : 'Enable Breadcrumbs'}
-                          </div>
-                          <p className="text-[11px] text-slate-400">
-                            Show navigation breadcrumbs on pages
-                          </p>
-                        </div>
-                        <label className="relative inline-flex items-center cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={appearanceEnableBreadcrumbs}
-                            onChange={(e) => setAppearanceEnableBreadcrumbs(e.target.checked)}
-                            className="sr-only peer"
-                          />
-                          <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
-                        </label>
-                      </div>
-
-                      {/* Show Back to Top Button */}
-                      <div className="flex items-center justify-between py-1 border-t border-slate-100">
-                        <div>
-                          <div className="text-xs font-bold text-slate-800">
-                            {isDv ? 'މައްޗަށް ދާ ބަޓަން ދެއްކުން' : 'Show Back to Top Button'}
-                          </div>
-                          <p className="text-[11px] text-slate-400">
-                            Display a back to top button
-                          </p>
-                        </div>
-                        <label className="relative inline-flex items-center cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={appearanceShowBackToTop}
-                            onChange={(e) => setAppearanceShowBackToTop(e.target.checked)}
-                            className="sr-only peer"
-                          />
-                          <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
-                        </label>
-                      </div>
-
-                      {/* Theme Animation */}
-                      <div className="flex items-center justify-between py-1 border-t border-slate-100">
-                        <div>
-                          <div className="text-xs font-bold text-slate-800">
-                            {isDv ? 'ތީމް އެނިމޭޝަން' : 'Theme Animation'}
-                          </div>
-                          <p className="text-[11px] text-slate-400">
-                            Enable smooth animations
-                          </p>
-                        </div>
-                        <select
-                          value={appearanceAnimation}
-                          onChange={(e) => setAppearanceAnimation(e.target.value as any)}
-                          className="px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white font-medium"
-                        >
-                          <option value="Default">Default</option>
-                          <option value="Reduced Motion">Reduced Motion</option>
-                          <option value="None">None</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
               {/* 4. TAB 2: COLORS & STYLING */}
               {appearanceActiveTab === 'colors' && (
                 <div className="space-y-6">
-                <WebsiteColorSettings notify={notify} showToast={showToast} />
+                <WebsiteColorSettings notify={notify} showToast={showToast} colors={websiteColorsDraft} onChange={setWebsiteColorsDraft} />
                 <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-6">
                   <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
                     <div>
@@ -18002,16 +16723,20 @@ export default function DashboardPage() {
             <div className="space-y-6">
               <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-                  <div>
-                    <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                      <Smartphone className="w-5 h-5 text-sky-600" />
-                      <span>{isDv ? 'ރެސްޕޮންސިވް ސެޓިންގްސް' : 'Responsive Viewport & Mobile Presentation Settings'}</span>
-                    </h2>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {isDv
-                        ? 'މޯބައިލް، ޓެބްލެޓް އަދި ޑެސްކްޓޮޕް ސްކްރީންތަކަށް ފައްތައި، ދިވެހި އާރު.ޓީ.އެލް ފޮންޓް ކަށަވަރުކުރުން'
-                        : 'Configure presentation across desktop, tablet, and mobile devices while preserving RTL behavior and Faruma font.'}
-                    </p>
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-md shadow-slate-900/10 shrink-0">
+                      <Smartphone className="w-6 h-6 text-sky-400" />
+                    </div>
+                    <div>
+                      <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+                        {isDv ? 'ރެސްޕޮންސިވް ސެޓިންގްސް' : 'Responsive Settings'}
+                      </h1>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {isDv
+                          ? 'މޯބައިލް، ޓެބްލެޓް އަދި ޑެސްކްޓޮޕް ސްކްރީންތަކަށް ފައްތައި، ދިވެހި އާރު.ޓީ.އެލް ފޮންޓް ކަށަވަރުކުރުން'
+                          : 'Configure presentation across desktop, tablet, and mobile devices while preserving RTL behavior and Faruma font.'}
+                      </p>
+                    </div>
                   </div>
                 </div>
 
@@ -19366,7 +18091,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                   <div className="flex items-center gap-3.5">
                     <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-xs shrink-0">
-                      <History className="w-6 h-6" />
+                      <History className="w-6 h-6 text-sky-400" />
                     </div>
                     <div>
                       <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
@@ -20203,7 +18928,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
               });
               await handleSaveWebsiteLanguages(true, true);
               await handleSaveAdminLanguages(true, true);
-              await loadDashboardData();
+              await Promise.all([refreshLanguageSettings(), loadDashboardData()]);
             };
 
             const handleClearCache = () => {
@@ -20244,6 +18969,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                   siteDescriptionDv:
                     'ޚަބަރާއި މަޢުލޫމާތު އަދި ތަޙުލީލުތައް ފޯރުކޮށްދިނުމުގައި ދިވެހިންގެ އެންމެ އިތުބާރު ހިފޭ ނިއުސް ޕޯޓަލް.',
                   defaultLanguage: 'en',
+                  themeMode: 'light',
                   logoUrl: '/ridhali-logo.png',
                   faviconUrl: '/favicon.ico',
                   maintenanceMode: 'false',
@@ -20306,7 +19032,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
                   <div className="flex items-center gap-3">
                     <div className="w-12 h-12 rounded-2xl bg-slate-900 flex items-center justify-center text-white shadow-sm shrink-0">
-                      <Settings className="w-6 h-6 text-white" />
+                      <Settings className="w-6 h-6 text-sky-400" />
                     </div>
                     <div>
                       <h1 className="text-xl font-extrabold text-slate-900">
@@ -20629,7 +19355,78 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                           </div>
                         </div>
 
-                        {/* Maintenance Mode Card */}
+                        {/* Display Mode (Light / Dark Mode) Card */}
+                        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                          <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+                            {(generalSettings.themeMode || 'light') === 'dark' ? (
+                              <Moon className="w-5 h-5 text-blue-600" />
+                            ) : (
+                              <Sun className="w-5 h-5 text-amber-500" />
+                            )}
+                            <div>
+                              <h2 className="text-sm font-extrabold text-slate-900">
+                                {isDv ? 'ވެބްސައިޓް މޯޑް' : 'Display Mode'}
+                              </h2>
+                              <p className="text-[11px] text-slate-500">
+                                {isDv
+                                  ? 'ލައިޓް މޯޑް ނުވަތަ ޑާކް މޯޑް އިޚްތިޔާރުކުރޭ'
+                                  : 'Choose Light Mode or Dark Mode for the public website'}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-3">
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateGeneral('themeMode', 'light')}
+                              className={`relative rounded-xl border p-4 cursor-pointer transition text-center space-y-1.5 ${(generalSettings.themeMode || 'light') === 'light'
+                                ? 'border-blue-600 bg-blue-50/40 ring-1 ring-blue-600'
+                                : 'border-slate-200 hover:border-slate-300 bg-white'
+                                }`}
+                            >
+                              {(generalSettings.themeMode || 'light') === 'light' && (
+                                <span className="absolute top-2.5 right-2.5 w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center">
+                                  <Check className="w-2.5 h-2.5" />
+                                </span>
+                              )}
+                              <div className="w-9 h-9 rounded-full bg-amber-50 text-amber-500 flex items-center justify-center mx-auto">
+                                <Sun className="w-4 h-4" />
+                              </div>
+                              <div className="text-xs font-bold text-slate-900">
+                                {isDv ? 'ލައިޓް މޯޑް' : 'Light Mode'}
+                              </div>
+                              <div className="text-[11px] text-slate-500">
+                                {isDv ? 'ސާފު އަލި ސިފަ' : 'Clean and bright appearance'}
+                              </div>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateGeneral('themeMode', 'dark')}
+                              className={`relative rounded-xl border p-4 cursor-pointer transition text-center space-y-1.5 ${generalSettings.themeMode === 'dark'
+                                ? 'border-blue-600 bg-blue-50/40 ring-1 ring-blue-600'
+                                : 'border-slate-200 hover:border-slate-300 bg-white'
+                                }`}
+                            >
+                              {generalSettings.themeMode === 'dark' && (
+                                <span className="absolute top-2.5 right-2.5 w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center">
+                                  <Check className="w-2.5 h-2.5" />
+                                </span>
+                              )}
+                              <div className="w-9 h-9 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
+                                <Moon className="w-4 h-4" />
+                              </div>
+                              <div className="text-xs font-bold text-slate-900">
+                                {isDv ? 'ޑާކް މޯޑް' : 'Dark Mode'}
+                              </div>
+                              <div className="text-[11px] text-slate-500">
+                                {isDv ? 'ޒަމާނީ އަނދިރި ސިފަ' : 'Modern dark appearance'}
+                              </div>
+                            </button>
+                          </div>
+                        </div>
+
+                                                {/* Maintenance Mode Card */}
                         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
                           <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
                             <Settings className="w-5 h-5 text-blue-600" />
@@ -21492,7 +20289,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
                   <div className="flex items-center gap-3">
                     <div className="w-12 h-12 rounded-2xl bg-slate-900 flex items-center justify-center text-white shadow-sm shrink-0">
-                      <Lock className="w-6 h-6 text-white" />
+                      <Lock className="w-6 h-6 text-sky-400" />
                     </div>
                     <div>
                       <h1 className="text-xl font-extrabold text-slate-900">
@@ -22231,7 +21028,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
                   <div className="flex items-center gap-3">
                     <div className="w-12 h-12 rounded-2xl bg-slate-900 flex items-center justify-center text-white shadow-sm shrink-0">
-                      <BarChart3 className="w-6 h-6 text-white" />
+                      <BarChart3 className="w-6 h-6 text-sky-400" />
                     </div>
                     <div>
                       <h1 className="text-xl font-extrabold text-slate-900">
@@ -23161,7 +21958,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
                   <div className="flex items-center gap-3">
                     <div className="w-12 h-12 rounded-2xl bg-slate-900 flex items-center justify-center text-white shadow-sm shrink-0">
-                      <HardDrive className="w-6 h-6 text-white" />
+                      <HardDrive className="w-6 h-6 text-sky-400" />
                     </div>
                     <div>
                       <h1 className="text-xl font-extrabold text-slate-900">
@@ -23889,7 +22686,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
                   <div className="flex items-center gap-3">
                     <div className="w-12 h-12 rounded-2xl bg-slate-900 flex items-center justify-center text-white shadow-sm shrink-0">
-                      <Settings className="w-6 h-6 text-white" />
+                      <Settings className="w-6 h-6 text-sky-400" />
                     </div>
                     <div>
                       <h1 className="text-xl font-extrabold text-slate-900">
