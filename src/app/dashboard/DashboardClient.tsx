@@ -341,6 +341,7 @@ export default function DashboardPage() {
   const isDv = lang === 'dv';
 
   const [activeSection, setActiveSection] = useState<AdminSection>('dashboard');
+  const [sectionResetKey, setSectionResetKey] = useState<number>(0);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [toast, setToast] = useState<{ text: string; type?: 'ok' | 'warn' | 'error' | 'success' | 'info' }>({ text: '' });
@@ -1696,18 +1697,18 @@ export default function DashboardPage() {
           visible: hasPerm('manage_categories') || hasPerm('create_post') || hasPerm('manage_settings'),
         },
         {
-          id: 'menus',
-          labelEn: 'Navigation Menus',
-          labelDv: 'ނެވިގޭޝަން މެނޫ',
-          icon: Compass,
-          visible: hasPerm('manage_menus'),
-        },
-        {
           id: 'comments',
           labelEn: 'Reader Comments',
           labelDv: 'ކިޔުންތެރިންގެ ޚިޔާލުތައް',
           icon: MessageSquare,
           visible: true,
+        },
+        {
+          id: 'ads',
+          labelEn: 'Ads Manager',
+          labelDv: 'އިޝްތިހާރު ބެލެހެއްޓުން',
+          icon: Megaphone,
+          visible: hasPerm('manage_appearance') || hasPerm('manage_settings'),
         },
       ],
     },
@@ -1721,13 +1722,6 @@ export default function DashboardPage() {
           labelEn: 'Appearance & Colors',
           labelDv: 'ވެބްސައިޓްގެ ސިފަ',
           icon: Palette,
-          visible: hasPerm('manage_appearance') || hasPerm('manage_settings'),
-        },
-        {
-          id: 'ads',
-          labelEn: 'Ads Manager',
-          labelDv: 'އިޝްތިހާރު ބެލެހެއްޓުން',
-          icon: Megaphone,
           visible: hasPerm('manage_appearance') || hasPerm('manage_settings'),
         },
         {
@@ -1832,6 +1826,31 @@ export default function DashboardPage() {
   };
 
   // Category Management Handlers
+  const resetSectionSubViews = () => {
+    setEditingPageModal(null);
+    setIsNewPageModal(false);
+    setEditingCategoryRecord(null);
+    setIsAddCategoryModalOpen(false);
+    setMenuViewMode('table');
+    setIsAddMenuModalOpen(false);
+    setEditingMenuMetaModal(null);
+    setEditingMenuItem(null);
+    setSelectedMedia(null);
+    setIsUploadModalOpen(false);
+    setInspectingComment(null);
+    setIsAddUserModalOpen(false);
+    setIsEditUserModalOpen(false);
+    setEditingUser(null);
+    setSectionResetKey((k) => k + 1);
+  };
+
+  const navigateToSection = (section: AdminSection) => {
+    resetSectionSubViews();
+    setActiveSection(section);
+    setContentPage(1);
+    setMobileDrawerOpen(false);
+  };
+
   const openAddCategoryModal = () => {
     setEditingCategoryRecord({
       nameEn: '',
@@ -3741,11 +3760,7 @@ export default function DashboardPage() {
                         <button
                           key={item.id}
                           type="button"
-                          onClick={() => {
-                            setActiveSection(item.id as AdminSection);
-                            setContentPage(1);
-                            setMobileDrawerOpen(false);
-                          }}
+                          onClick={() => navigateToSection(item.id as AdminSection)}
                           className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition ${isActive
                             ? 'bg-sky-600 text-white shadow-md'
                             : 'text-slate-400 hover:bg-slate-900 hover:text-white'
@@ -6343,7 +6358,7 @@ export default function DashboardPage() {
                     {/* Panel 1: Quick Actions */}
                     <ContentQuickActions
                       currentSection="posts"
-                      onNavigate={(sec) => setActiveSection(sec)}
+                      onNavigate={(sec) => navigateToSection(sec)}
                       isDv={isDv}
                     />
 
@@ -7255,7 +7270,7 @@ export default function DashboardPage() {
                     {/* Quick Actions Panel */}
                     <ContentQuickActions
                       currentSection="pages"
-                      onNavigate={(sec) => setActiveSection(sec)}
+                      onNavigate={(sec) => navigateToSection(sec)}
                       isDv={isDv}
                     />
 
@@ -7924,7 +7939,7 @@ export default function DashboardPage() {
                     {/* Quick Actions Panel */}
                     <ContentQuickActions
                       currentSection="comments"
-                      onNavigate={(sec) => setActiveSection(sec)}
+                      onNavigate={(sec) => navigateToSection(sec)}
                       isDv={isDv}
                     />
 
@@ -8573,7 +8588,7 @@ export default function DashboardPage() {
                 <div className="lg:col-span-3 space-y-6">
                   <ContentQuickActions
                     currentSection="categories"
-                    onNavigate={(sec) => setActiveSection(sec)}
+                    onNavigate={(sec) => navigateToSection(sec)}
                     isDv={isDv}
                   />
 
@@ -9366,7 +9381,7 @@ export default function DashboardPage() {
                     {/* Panel 1: Quick Actions */}
                     <ContentQuickActions
                       currentSection="media"
-                      onNavigate={(sec) => setActiveSection(sec)}
+                      onNavigate={(sec) => navigateToSection(sec)}
                       isDv={isDv}
                     />
 
@@ -9854,6 +9869,268 @@ export default function DashboardPage() {
               allMenusCombined.find((m) => m.id === selectedMenuId) ||
               (allMenusCombined.length > 0 ? allMenusCombined[0] : null);
 
+            // INLINE FULL-WIDTH SCREEN: Create New Menu (no popup)
+            if (isAddMenuModalOpen) {
+              return (
+                <div className="space-y-6">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex items-center gap-3.5">
+                      <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-md shadow-slate-900/10 shrink-0">
+                        <ListIcon className="w-6 h-6 stroke-[2.5] text-sky-400" />
+                      </div>
+                      <div>
+                        <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+                          {isDv ? 'އައު މެނޫއެއް އުފެއްދުން' : 'Create New Menu'}
+                        </h1>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {isDv
+                            ? 'ވެބްސައިޓްގެ އައު ނެވިގޭޝަން މެނޫއެއް އުފެއްދުން.'
+                            : 'Create a new navigation menu container for your website.'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsAddMenuModalOpen(false)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 font-medium text-xs border border-blue-100 transition cursor-pointer"
+                    >
+                      <span>←</span>
+                      <span>{isDv ? 'މެނޫ ލިސްޓަށް އެނބުރި ދޭ' : 'Back to Menus'}</span>
+                    </button>
+                  </div>
+
+                  <div className="w-full bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+                    <div className="px-6 py-3.5 border-b border-slate-200 bg-slate-50/70">
+                      <h2 className="text-sm font-bold text-blue-600">
+                        {isDv ? 'މެނޫގެ ތަފްޞީލު' : 'Menu Details'}
+                      </h2>
+                    </div>
+
+                    <form
+                      onSubmit={async (e) => {
+                        await handleCreateMenu(e);
+                        setIsAddMenuModalOpen(false);
+                      }}
+                      className="p-6 space-y-5 text-xs"
+                    >
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div>
+                          <label className="font-semibold text-slate-700 block mb-1.5">
+                            Menu Name (English) *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={newMenuNameEn}
+                            onChange={(e) => setNewMenuNameEn(e.target.value)}
+                            placeholder="e.g. Primary Navigation"
+                            className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="font-semibold text-slate-700 block mb-1.5">
+                            {isDv ? 'މެނޫގެ ނަން (ދިވެހި)' : 'Menu Name (Dhivehi RTL)'} *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            dir="rtl"
+                            value={newMenuNameDv}
+                            onChange={(e) => setNewMenuNameDv(e.target.value)}
+                            placeholder="މައި ނެވިގޭޝަން"
+                            className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm font-thaana text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="font-semibold text-slate-700 block mb-1.5">
+                          Menu Description
+                        </label>
+                        <input
+                          type="text"
+                          value={newMenuDescription}
+                          onChange={(e) => setNewMenuDescription(e.target.value)}
+                          placeholder="e.g. Primary website menu"
+                          className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div>
+                          <label className="font-semibold text-slate-700 block mb-1.5">
+                            Assigned Location *
+                          </label>
+                          <select
+                            value={newMenuLocation}
+                            onChange={(e) => setNewMenuLocation(e.target.value)}
+                            className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm font-medium bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                          >
+                            <option value="PRIMARY_DESKTOP">PRIMARY_DESKTOP (Header)</option>
+                            <option value="MOBILE_DRAWER">MOBILE_DRAWER (Mobile Navigation)</option>
+                            <option value="FOOTER">FOOTER (Website Footer)</option>
+                            <option value="SIDEBAR">SIDEBAR (Editorial Sidebar)</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="font-semibold text-slate-700 block mb-1.5">
+                            Initial Status
+                          </label>
+                          <select
+                            value={newMenuStatus}
+                            onChange={(e) => setNewMenuStatus(e.target.value as any)}
+                            className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm font-medium bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                          >
+                            <option value="PUBLISHED">Active (Published)</option>
+                            <option value="DRAFT">Draft</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="pt-4 border-t border-slate-100 flex items-center gap-3">
+                        <button
+                          type="submit"
+                          className="px-5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-xs transition cursor-pointer"
+                        >
+                          {isDv ? 'މެނޫ އުފައްދާ' : 'Create Menu'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsAddMenuModalOpen(false)}
+                          className="px-4 py-2.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-sm transition cursor-pointer"
+                        >
+                          {isDv ? 'ކެންސަލް' : 'Cancel'}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              );
+            }
+
+            // INLINE FULL-WIDTH SCREEN: Edit Menu Info (no popup)
+            if (editingMenuMetaModal) {
+              return (
+                <div className="space-y-6">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex items-center gap-3.5">
+                      <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-md shadow-slate-900/10 shrink-0">
+                        <ListIcon className="w-6 h-6 stroke-[2.5] text-sky-400" />
+                      </div>
+                      <div>
+                        <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+                          {isDv ? 'މެނޫގެ މަޢުލޫމާތު ބަދަލުކުރުން' : 'Edit Menu Info'}
+                        </h1>
+                        <p className="text-xs text-slate-500 font-mono mt-0.5">
+                          Slug: {editingMenuMetaModal.slug}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setEditingMenuMetaModal(null)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 font-medium text-xs border border-blue-100 transition cursor-pointer"
+                    >
+                      <span>←</span>
+                      <span>{isDv ? 'މެނޫ ލިސްޓަށް އެނބުރި ދޭ' : 'Back to Menus'}</span>
+                    </button>
+                  </div>
+
+                  <div className="w-full bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+                    <div className="px-6 py-3.5 border-b border-slate-200 bg-slate-50/70">
+                      <h2 className="text-sm font-bold text-blue-600">
+                        {isDv ? 'މެނޫގެ ތަފްޞީލު' : 'Menu Details'}
+                      </h2>
+                    </div>
+
+                    <div className="p-6 space-y-5 text-xs">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div>
+                          <label className="font-semibold text-slate-700 block mb-1.5">
+                            Menu Name (English)
+                          </label>
+                          <input
+                            type="text"
+                            value={editingMenuMetaModal.name}
+                            onChange={(e) =>
+                              setEditingMenuMetaModal({
+                                ...editingMenuMetaModal,
+                                name: e.target.value,
+                              })
+                            }
+                            className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="font-semibold text-slate-700 block mb-1.5">
+                            Menu Name (Dhivehi RTL)
+                          </label>
+                          <input
+                            type="text"
+                            dir="rtl"
+                            value={editingMenuMetaModal.nameDv || ''}
+                            onChange={(e) =>
+                              setEditingMenuMetaModal({
+                                ...editingMenuMetaModal,
+                                nameDv: e.target.value,
+                              })
+                            }
+                            className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm font-thaana text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="font-semibold text-slate-700 block mb-1.5">
+                          Display Location
+                        </label>
+                        <select
+                          value={editingMenuMetaModal.location}
+                          onChange={(e) =>
+                            setEditingMenuMetaModal({
+                              ...editingMenuMetaModal,
+                              location: e.target.value,
+                            })
+                          }
+                          className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm font-medium bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                        >
+                          <option value="PRIMARY_DESKTOP">PRIMARY_DESKTOP (Header)</option>
+                          <option value="MOBILE_DRAWER">MOBILE_DRAWER (Mobile Navigation)</option>
+                          <option value="FOOTER">FOOTER (Website Footer)</option>
+                          <option value="SIDEBAR">SIDEBAR (Editorial Sidebar)</option>
+                        </select>
+                      </div>
+
+                      <div className="pt-4 border-t border-slate-100 flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingMenuMetaModal(null);
+                            notify('Menu properties updated');
+                          }}
+                          className="px-5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-xs transition cursor-pointer"
+                        >
+                          Save Changes
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingMenuMetaModal(null)}
+                          className="px-4 py-2.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-sm transition cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+
             return (
               <div className="space-y-6">
                 {/* 1. Page Header */}
@@ -10268,11 +10545,7 @@ export default function DashboardPage() {
                           {/* Right Column (3 cols): Quick Actions & Menu Status */}
                           <div className="lg:col-span-3 space-y-6">
                             {/* Panel 1: Quick Actions */}
-                            <ContentQuickActions
-                              currentSection="menus"
-                              onNavigate={(sec) => setActiveSection(sec)}
-                              isDv={isDv}
-                            />
+
 
                             {/* Menu Status Donut Panel */}
                             <StatusDonutCard
@@ -11005,241 +11278,6 @@ export default function DashboardPage() {
                   </div>
                 )}
 
-                {/* MODAL 1: Add New Menu Modal */}
-                {isAddMenuModalOpen && (
-                  <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-                    <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full overflow-hidden animate-in zoom-in-95">
-                      <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                            <ListIcon className="w-5 h-5 stroke-[2.5]" />
-                          </div>
-                          <div>
-                            <h2 className="text-base font-extrabold text-slate-900">
-                              {isDv ? 'އައު މެނޫއެއް އުފެއްދުން' : 'Add New Menu'}
-                            </h2>
-                            <p className="text-xs text-slate-500">
-                              Create a new menu container for your website.
-                            </p>
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => setIsAddMenuModalOpen(false)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
-                        >
-                          <X className="w-5 h-5" />
-                        </button>
-                      </div>
-
-                      <form
-                        onSubmit={async (e) => {
-                          await handleCreateMenu(e);
-                          setIsAddMenuModalOpen(false);
-                        }}
-                        className="p-6 space-y-4 text-xs"
-                      >
-                        <div>
-                          <label className="font-bold text-slate-700 block mb-1">
-                            Menu Name (English) *
-                          </label>
-                          <input
-                            type="text"
-                            required
-                            value={newMenuNameEn}
-                            onChange={(e) => setNewMenuNameEn(e.target.value)}
-                            placeholder="e.g. Primary Navigation"
-                            className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50/50 focus:bg-white"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="font-bold text-slate-700 block mb-1">
-                            {isDv ? 'މެނޫގެ ނަން (ދިވެހި)' : 'Menu Name (Dhivehi RTL)'} *
-                          </label>
-                          <input
-                            type="text"
-                            required
-                            dir="rtl"
-                            value={newMenuNameDv}
-                            onChange={(e) => setNewMenuNameDv(e.target.value)}
-                            placeholder="މައި ނެވިގޭޝަން"
-                            className="w-full px-3 py-2 rounded-xl border border-slate-300 font-thaana focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50/50 focus:bg-white"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="font-bold text-slate-700 block mb-1">
-                            Menu Description
-                          </label>
-                          <input
-                            type="text"
-                            value={newMenuDescription}
-                            onChange={(e) => setNewMenuDescription(e.target.value)}
-                            placeholder="e.g. Primary website menu"
-                            className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50/50 focus:bg-white"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="font-bold text-slate-700 block mb-1">
-                            Assigned Location *
-                          </label>
-                          <select
-                            value={newMenuLocation}
-                            onChange={(e) => setNewMenuLocation(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold bg-white"
-                          >
-                            <option value="PRIMARY_DESKTOP">PRIMARY_DESKTOP (Header)</option>
-                            <option value="MOBILE_DRAWER">MOBILE_DRAWER (Mobile Navigation)</option>
-                            <option value="FOOTER">FOOTER (Website Footer)</option>
-                            <option value="SIDEBAR">SIDEBAR (Editorial Sidebar)</option>
-                          </select>
-                        </div>
-
-                        <div>
-                          <label className="font-bold text-slate-700 block mb-1">
-                            Initial Status
-                          </label>
-                          <select
-                            value={newMenuStatus}
-                            onChange={(e) => setNewMenuStatus(e.target.value as any)}
-                            className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold bg-white"
-                          >
-                            <option value="PUBLISHED">Active (Published)</option>
-                            <option value="DRAFT">Draft</option>
-                          </select>
-                        </div>
-
-                        <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
-                          <button
-                            type="button"
-                            onClick={() => setIsAddMenuModalOpen(false)}
-                            className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="submit"
-                            className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-sm"
-                          >
-                            Create Menu
-                          </button>
-                        </div>
-                      </form>
-                    </div>
-                  </div>
-                )}
-
-                {/* MODAL 2: Edit Menu Info Modal */}
-                {editingMenuMetaModal && (
-                  <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-                    <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full overflow-hidden animate-in zoom-in-95">
-                      <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                            <Settings className="w-5 h-5" />
-                          </div>
-                          <div>
-                            <h2 className="text-base font-extrabold text-slate-900">
-                              {isDv ? 'މެނޫގެ މަޢުލޫމާތު ބަދަލުކުރުން' : 'Edit Menu Info'}
-                            </h2>
-                            <p className="text-xs text-slate-500 font-mono">
-                              Slug: {editingMenuMetaModal.slug}
-                            </p>
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => setEditingMenuMetaModal(null)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
-                        >
-                          <X className="w-5 h-5" />
-                        </button>
-                      </div>
-
-                      <div className="p-6 space-y-4 text-xs">
-                        <div>
-                          <label className="font-bold text-slate-700 block mb-1">
-                            Menu Name (English)
-                          </label>
-                          <input
-                            type="text"
-                            value={editingMenuMetaModal.name}
-                            onChange={(e) =>
-                              setEditingMenuMetaModal({
-                                ...editingMenuMetaModal,
-                                name: e.target.value,
-                              })
-                            }
-                            className="w-full px-3 py-2 rounded-xl border border-slate-300"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="font-bold text-slate-700 block mb-1">
-                            Menu Name (Dhivehi RTL)
-                          </label>
-                          <input
-                            type="text"
-                            dir="rtl"
-                            value={editingMenuMetaModal.nameDv || ''}
-                            onChange={(e) =>
-                              setEditingMenuMetaModal({
-                                ...editingMenuMetaModal,
-                                nameDv: e.target.value,
-                              })
-                            }
-                            className="w-full px-3 py-2 rounded-xl border border-slate-300 font-thaana"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="font-bold text-slate-700 block mb-1">
-                            Display Location
-                          </label>
-                          <select
-                            value={editingMenuMetaModal.location}
-                            onChange={(e) =>
-                              setEditingMenuMetaModal({
-                                ...editingMenuMetaModal,
-                                location: e.target.value,
-                              })
-                            }
-                            className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold"
-                          >
-                            <option value="PRIMARY_DESKTOP">PRIMARY_DESKTOP (Header)</option>
-                            <option value="MOBILE_DRAWER">MOBILE_DRAWER (Mobile Navigation)</option>
-                            <option value="FOOTER">FOOTER (Website Footer)</option>
-                            <option value="SIDEBAR">SIDEBAR (Editorial Sidebar)</option>
-                          </select>
-                        </div>
-
-                        <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
-                          <button
-                            type="button"
-                            onClick={() => setEditingMenuMetaModal(null)}
-                            className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingMenuMetaModal(null);
-                              notify('Menu properties updated');
-                            }}
-                            className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-sm"
-                          >
-                            Save Changes
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
               </div>
             );
           })()}
@@ -15568,18 +15606,21 @@ export default function DashboardPage() {
           {/* 11.4. LIVE BLOG MANAGEMENT */}
           {activeSection === 'liveblog' && (
             <LiveblogManagement
+              key={sectionResetKey}
               categories={categories}
               articles={allContent.filter((c) => c.type === 'ARTICLE')}
               currentUserName={user?.name || 'News Desk'}
               notify={notify}
               showToast={showToast}
-              onNavigateSection={(sec) => setActiveSection(sec)}
+              onNavigateSection={(sec) => navigateToSection(sec)}
             />
           )}
 
           {/* 11.5. ADVERTISEMENT MANAGEMENT */}
           {activeSection === 'ads' && (
             <AdvertisementManagement
+              key={sectionResetKey}
+              onNavigateSection={(sec) => navigateToSection(sec)}
               isDv={isDv}
               adsList={adsList}
               categories={categories}

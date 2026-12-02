@@ -19,21 +19,15 @@ interface CommentSectionProps {
 }
 
 export function CommentSection({ postId, initialComments }: CommentSectionProps) {
-  const { lang, user } = useApp();
+  const { lang } = useApp();
   const isDv = lang === 'dv';
 
   const [comments, setComments] = useState<PublicCommentItem[]>(initialComments || []);
-  const [commenterName, setCommenterName] = useState(user?.name || '');
+  const [commenterName, setCommenterName] = useState('');
   const [commentText, setCommentText] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [commentSuccess, setCommentSuccess] = useState(false);
   const [commentError, setCommentError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (user?.name && !commenterName) {
-      setCommenterName(user.name);
-    }
-  }, [user?.name, commenterName]);
 
   useEffect(() => {
     if (initialComments) {
@@ -83,6 +77,7 @@ export function CommentSection({ postId, initialComments }: CommentSectionProps)
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
+        setCommenterName('');
         setCommentText('');
         setCommentSuccess(true);
         await loadComments();
@@ -146,6 +141,8 @@ export function CommentSection({ postId, initialComments }: CommentSectionProps)
             <input
               type="text"
               required
+              autoComplete="off"
+              name="visitorCommentName"
               dir={isDv ? 'rtl' : 'ltr'}
               value={commenterName}
               onChange={(e) => setCommenterName(e.target.value)}

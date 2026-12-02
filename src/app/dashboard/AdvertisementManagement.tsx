@@ -27,6 +27,11 @@ import {
   buildAdSlots,
   normalizePlacement,
 } from '@/lib/advertisement-types';
+import {
+  ContentQuickActions,
+  ContentManagementSection,
+  StatusDonutCard,
+} from './ContentSidebarWidgets';
 
 interface AdvertisementManagementProps {
   isDv: boolean;
@@ -41,6 +46,7 @@ interface AdvertisementManagementProps {
   }) => void;
   notify: (msg: string, type?: 'ok' | 'warn' | 'error' | 'success') => void;
   showToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
+  onNavigateSection?: (section: ContentManagementSection) => void;
 }
 
 function formatCreatedAt(iso?: string): string {
@@ -59,12 +65,14 @@ function formatCreatedAt(iso?: string): string {
 }
 
 export function AdvertisementManagement({
+  isDv,
   adsList,
   categories,
   loadAdvertisements,
   openDeleteDialog,
   notify,
   showToast,
+  onNavigateSection,
 }: AdvertisementManagementProps) {
   // Navigation between the 3 views:
   // 'slots'  -> Ads Manager slot list (Screenshots 1-3)
@@ -826,8 +834,9 @@ export function AdvertisementManagement({
         </div>
       </div>
 
-      {/* Main Ads Manager Table (Matching Screenshots 1-3) */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+      {/* Main Workspace Grid (Left 9 cols Slots Table, Right 3 cols Quick Actions & Status) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="lg:col-span-9 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
@@ -964,6 +973,52 @@ export function AdvertisementManagement({
             </button>
           </div>
         )}
+      </div>
+
+      {/* Right Column (3 cols): Quick Actions & Ad Slot Status */}
+      <div className="lg:col-span-3 space-y-6">
+        {onNavigateSection && (
+          <ContentQuickActions
+            currentSection="ads"
+            onNavigate={onNavigateSection}
+            isDv={isDv}
+          />
+        )}
+
+        <StatusDonutCard
+          title={isDv ? 'އިޝްތިހާރު ސްލޮޓްތަކުގެ ޙާލަތު' : 'Ad Slot Status'}
+          total={allSlots.length}
+          totalLabel={isDv ? 'ސްލޮޓް' : 'Total'}
+          segments={[
+            {
+              label: isDv ? 'އެކްޓިވް (އިޝްތިހާރު ލާފައި)' : 'Enabled w/ Ads',
+              count: allSlots.filter(
+                (s) =>
+                  slotConfigs[s.key]?.slotActive !== false &&
+                  (adsBySlot[normalizePlacement(s.key)] || []).length > 0
+              ).length,
+              color: '#10b981',
+              dotClass: 'bg-emerald-500',
+            },
+            {
+              label: isDv ? 'އެކްޓިވް (ހުސް)' : 'Enabled (Empty)',
+              count: allSlots.filter(
+                (s) =>
+                  slotConfigs[s.key]?.slotActive !== false &&
+                  (adsBySlot[normalizePlacement(s.key)] || []).length === 0
+              ).length,
+              color: '#06b6d4',
+              dotClass: 'bg-cyan-500',
+            },
+            {
+              label: isDv ? 'ނިއްވާލާފައި' : 'Disabled',
+              count: allSlots.filter((s) => slotConfigs[s.key]?.slotActive === false).length,
+              color: '#f43f5e',
+              dotClass: 'bg-rose-500',
+            },
+          ]}
+        />
+      </div>
       </div>
     </div>
   );

@@ -7,8 +7,8 @@ import {
   Image as ImageIcon,
   Layers,
   Folder,
-  Compass,
   MessageSquare,
+  Megaphone,
 } from 'lucide-react';
 
 export type ContentManagementSection =
@@ -17,8 +17,8 @@ export type ContentManagementSection =
   | 'media'
   | 'pages'
   | 'categories'
-  | 'menus'
-  | 'comments';
+  | 'comments'
+  | 'ads';
 
 export interface QuickActionItem {
   id: string;
@@ -165,17 +165,17 @@ export function ContentQuickActions({
       tone: 'amber',
     },
     {
-      section: 'menus',
-      labelEn: 'Navigation Menus',
-      labelDv: 'ނެވިގޭޝަން މެނޫތައް',
-      icon: <Compass className="w-4 h-4" />,
-      tone: 'emerald',
-    },
-    {
       section: 'comments',
       labelEn: 'Reader Comments',
       labelDv: 'ކިޔުންތެރިންގެ ޚިޔާލުތައް',
       icon: <MessageSquare className="w-4 h-4" />,
+      tone: 'emerald',
+    },
+    {
+      section: 'ads',
+      labelEn: 'Ads Manager',
+      labelDv: 'އިޝްތިހާރު ބެލެހެއްޓުން',
+      icon: <Megaphone className="w-4 h-4" />,
       tone: 'blue',
     },
   ];
