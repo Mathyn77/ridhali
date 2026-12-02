@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Navbar, Footer } from '@/components/Navbar';
 import { BlockRenderer } from '@/components/BlockRenderer';
 import { AdBanner } from '@/components/AdBanner';
+import { CommentSection } from '@/components/CommentSection';
 import { useApp } from '@/components/AppProvider';
 import { PageBuilderBlock } from '@/lib/builder-types';
 import {
@@ -409,9 +410,10 @@ export default function ArticleDetailPage({
           </figure>
         )}
 
-        {/* Content Body or Visual Page Builder Canvas */}
-        {/* Above Article Content Advertisement Placement */}
-        <AdBanner position="article_above_content" className="my-4" />
+        {/* News View Ad — Below Featured Image (All News Articles) */}
+        {post.type !== 'PAGE' && (
+          <AdBanner position="news-view-below-image" variant="banner" className="my-4" />
+        )}
 
         {post.useBuilder && parsedBlocks.length > 0 ? (
           <BlockRenderer blocks={parsedBlocks} lang={lang} />
@@ -503,16 +505,9 @@ export default function ArticleDetailPage({
                 const adInsertIndex = Math.min(2, Math.floor(paragraphs.length / 2));
 
                 return paragraphs.map((para, idx) => (
-                  <React.Fragment key={idx}>
-                    <p className="whitespace-pre-line">
-                      {para}
-                    </p>
-                    {idx === adInsertIndex && (
-                      <div className="not-prose my-6">
-                        <AdBanner position="article_within_content" />
-                      </div>
-                    )}
-                  </React.Fragment>
+                  <p key={idx} className="whitespace-pre-line">
+                    {para}
+                  </p>
                 ));
               })()}
             </div>
@@ -537,126 +532,15 @@ export default function ArticleDetailPage({
           </article>
         )}
 
-        {/* Below Article Content Advertisement Placement */}
-        <AdBanner position="article_below_content" className="my-6" />
+        {/* News View Ad — Above Comments Section (All News Articles) */}
+        {post.type !== 'PAGE' && (
+          <AdBanner position="news-view-before-comments" variant="banner" className="my-6" />
+        )}
 
-        {/* Article Sidebar Advertisement Placement */}
-        <AdBanner position="article_sidebar" className="my-4" />
-
-        {/* Bilingual Reader Discussion Section (Matching Image Design) */}
-        <section className="bg-white rounded-3xl border border-slate-200/90 p-6 md:p-10 shadow-sm space-y-8">
-          <div className="flex items-center gap-2.5 border-b border-slate-100 pb-4">
-            <MessageSquare className="w-5 h-5 text-red-600" />
-            <h3 className={`text-xl font-bold text-slate-900 ${isDv ? 'font-thaana text-2xl' : ''}`}>
-              {isDv ? `ކިޔުންތެރިންގެ ޚިޔާލު (${post.comments?.length || 0})` : `${t.article.comments} (${post.comments?.length || 0})`}
-            </h3>
-          </div>
-
-          {/* Comment Submission Form (Matching User Reference Image) */}
-          <div className="bg-[#fafbfc] rounded-2xl border border-slate-200 p-6 md:p-8 space-y-5">
-            <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
-              <h4 className={`text-lg font-extrabold text-slate-900 ${isDv ? 'font-thaana text-xl' : ''}`}>
-                {isDv ? 'ޚިޔާލު ފޮނުއްވާ' : 'Leave a Comment'}
-              </h4>
-            </div>
-
-            {commentSuccess && (
-              <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
-                <span>✓ {isDv ? 'ތިޔަބޭފުޅާގެ ޚިޔާލު ކާމިޔާބުކަމާއެކު ފޮނުވިއްޖެ! މޮޑެރޭޓްކުރުމަށްފަހު ފެންނާނެއެވެ.' : 'Your comment has been submitted and will appear once approved by moderation.'}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleCommentSubmit} className="space-y-4">
-              {/* Name Field */}
-              <div className="space-y-1.5">
-                <label className={`block text-xs font-bold text-slate-700 ${isDv ? 'font-thaana text-sm text-right' : ''}`}>
-                  <span className="text-red-500 font-bold">*</span> {isDv ? 'ނަން' : 'Name'}
-                </label>
-                <input
-                  type="text"
-                  required
-                  dir={isDv ? 'rtl' : 'ltr'}
-                  value={commenterName}
-                  onChange={(e) => setCommenterName(e.target.value)}
-                  placeholder={isDv ? 'އަހުމަދު އަލީ' : 'Your Name'}
-                  className={`w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 transition ${isDv ? 'font-thaana text-right' : ''
-                    }`}
-                />
-              </div>
-
-              {/* Comment Content Textarea */}
-              <div className="space-y-1.5">
-                <label className={`block text-xs font-bold text-slate-700 ${isDv ? 'font-thaana text-sm text-right' : ''}`}>
-                  <span className="text-red-500 font-bold">*</span> {isDv ? 'ޚިޔާލު' : 'Comment'}
-                </label>
-                <textarea
-                  rows={4}
-                  required
-                  dir={isDv ? 'rtl' : 'ltr'}
-                  value={commentText}
-                  onChange={(e) => setCommentText(e.target.value)}
-                  placeholder={isDv ? 'މި ލިޔުމާ މެދު ތިޔަބޭފުޅާގެ ޚިޔާލު...' : 'Write your comment here...'}
-                  className={`w-full p-4 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 transition leading-relaxed ${isDv ? 'font-thaana text-right text-base' : ''
-                    }`}
-                />
-              </div>
-
-              {/* Submit Button & Disclaimer */}
-              <div className="pt-2 flex flex-col items-end gap-3">
-                <button
-                  type="submit"
-                  disabled={submittingComment || !commentText.trim()}
-                  className="px-8 py-3 rounded-xl bg-[#e04403] hover:bg-[#c93d02] disabled:opacity-50 text-white font-extrabold text-sm shadow-md transition font-thaana flex items-center gap-2"
-                >
-                  <Send className="w-4 h-4" />
-                  <span>{isDv ? 'ސަބްމިޓް ކުރޭ' : 'Submit Comment'}</span>
-                </button>
-
-                <p className={`text-[11px] text-slate-400 text-right ${isDv ? 'font-thaana text-xs' : ''}`}>
-                  {isDv
-                    ? 'ކިޔުންތެރިން ފާޅުކުރާ ޚިޔާލުތަކަކީ އެ ފަރާތްތަކުގެ އަމިއްލަ ޚިޔާލެވެ. ރިދަލީގެ ޚިޔާލެއް ނޫނެވެ.'
-                    : 'Comments expressed by readers are their personal opinions and do not represent the views of Ridhali.'}
-                </p>
-              </div>
-            </form>
-          </div>
-
-          {/* List of Existing Reader Comments */}
-          <div className="space-y-3 pt-2">
-            {(post.comments || []).length === 0 ? (
-              <p className="text-slate-400 text-xs italic py-4 text-center font-thaana">
-                {isDv ? 'އަދި އެއްވެސް ޚިޔާލެއް ފާޅުކޮށްފައެއް ނުވެއެވެ. ފުރަތަމަ ޚިޔާލު ފާޅުކުރައްވާ ބޭފުޅަކަށް ވެވަޑައިގަންނަވާ!' : 'No comments yet. Be the first to share your thoughts!'}
-              </p>
-            ) : (
-              (post.comments || []).map((c) => (
-                <div
-                  key={c.id}
-                  className="p-4 md:p-5 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-2 hover:bg-slate-50 transition"
-                >
-                  <div className="flex items-center justify-between text-xs text-slate-500">
-                    <span className={`font-bold text-slate-900 ${isDv ? 'font-thaana text-sm' : ''}`}>
-                      {c.authorName || (isDv ? c.user?.nameDv || c.user?.name : c.user?.name) || (isDv ? 'ކިޔުންތެރިއެއް' : 'Reader')}
-                    </span>
-                    <span className="font-mono text-[11px] text-slate-400">
-                      {new Date(c.createdAt).toLocaleDateString(isDv ? 'dv-MV' : 'en-US', {
-                        year: 'numeric',
-                        month: 'short',
-                        day: 'numeric',
-                      })}
-                    </span>
-                  </div>
-                  <p
-                    dir={c.language === 'dv' ? 'rtl' : 'ltr'}
-                    className={`text-sm text-slate-800 leading-relaxed ${c.language === 'dv' ? 'font-thaana text-base' : ''
-                      }`}
-                  >
-                    {c.content}
-                  </p>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
+        {/* Unified Reader Comments Section */}
+        {post.type !== 'PAGE' && (
+          <CommentSection postId={post.id} initialComments={post.comments || []} />
+        )}
       </main>
 
       <Footer />

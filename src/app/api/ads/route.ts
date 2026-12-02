@@ -11,6 +11,8 @@ import {
   isAdActiveForPublic,
 } from '@/lib/advertisement-types';
 
+export const dynamic = 'force-dynamic';
+
 export type { AdvertisementRecord };
 
 async function loadSlotConfigs(): Promise<Record<string, AdSlotThirdPartyConfig>> {
@@ -90,10 +92,17 @@ export async function GET(req: NextRequest) {
       });
 
       const normPos = positionFilter ? normalizePlacement(positionFilter) : '';
-      const thirdParty =
+      const slotCfg =
         (positionFilter && slotConfigs[positionFilter]) ||
         (normPos && slotConfigs[normPos]) ||
         null;
+
+      // If this slot is explicitly disabled in Ads Manager, return no ads so website hides it (or shows news fallback)
+      if (slotCfg && slotCfg.slotActive === false) {
+        return NextResponse.json({ ads: [], thirdParty: null, disabled: true });
+      }
+
+      const thirdParty = slotCfg;
 
       return NextResponse.json({ ads: activeAds, thirdParty });
     }
@@ -382,15 +391,19 @@ export async function PATCH(req: NextRequest) {
   try {
     const body = await req.json();
     const slotKey = String(body.slotKey || '').trim();
-    const enabled = Boolean(body.enabled);
-    const code = typeof body.code === 'string' ? body.code : '';
 
     if (!slotKey) {
       return NextResponse.json({ error: 'Slot key is required' }, { status: 400 });
     }
 
     const slotConfigs = await loadSlotConfigs();
-    slotConfigs[slotKey] = { enabled, code };
+    const existing = slotConfigs[slotKey] || { enabled: false, code: '', slotActive: true };
+    const enabled = body.enabled !== undefined ? Boolean(body.enabled) : Boolean(existing.enabled);
+    const code = typeof body.code === 'string' ? body.code : (existing.code || '');
+    const slotActive =
+      body.slotActive !== undefined ? Boolean(body.slotActive) : existing.slotActive !== false;
+
+    slotConfigs[slotKey] = { enabled, code, slotActive };
 
     await prisma.siteSetting.upsert({
       where: { key: 'ad_slot_configs' },
@@ -404,7 +417,7 @@ export async function PATCH(req: NextRequest) {
         action: 'UPDATE_AD_SLOT_CONFIG',
         entity: 'AdSlot',
         entityId: slotKey,
-        details: `Updated 3rd-party ad config for slot "${slotKey}" (enabled=${enabled})`,
+        details: `Updated ad slot "${slotKey}" (slotActive=${slotActive}, thirdParty=${enabled})`,
       },
     });
 

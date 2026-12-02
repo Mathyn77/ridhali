@@ -1,8 +1,8 @@
 export type AdPlacementKey =
-  // Homepage fixed slots
+  // Homepage fixed slots (Dhuvas-style layout)
+  | 'home-page-top'
   | 'home-page-featured-left'
   | 'home-page-below-latest'
-  | 'home-page-top'
   // Legacy homepage keys (mapped automatically)
   | 'homepage_top'
   | 'homepage_below_featured'
@@ -13,7 +13,11 @@ export type AdPlacementKey =
   | 'category_top'
   | 'category_sidebar'
   | 'category_between_articles'
-  // Article Pages
+  // News Article View (applies to all news articles)
+  | 'news-view-below-image'
+  | 'news-view-before-comments'
+  | 'liveblog-sidebar'
+  // Legacy article keys (mapped automatically)
   | 'article-top'
   | 'article-in-content'
   | 'article-bottom'
@@ -28,12 +32,21 @@ export type AdStatus = 'Active' | 'Paused' | 'Scheduled' | 'Expired';
 export interface AdSlotThirdPartyConfig {
   enabled: boolean;
   code: string;
+  slotActive?: boolean; // Controls whether this ad slot is shown on the public website (default: true)
 }
 
 export interface AdSlotDefinition {
   key: string;
   name: string;
-  group: 'Homepage' | 'Homepage Categories' | 'Category Top' | 'Category Left' | 'Article Pages';
+  description: string;
+  group:
+    | 'Homepage'
+    | 'Homepage Categories'
+    | 'Category Top'
+    | 'Category Side'
+    | 'Category Below Latest'
+    | 'Live Blog'
+    | 'News View';
   categorySlug?: string;
   categoryName?: string;
 }
@@ -79,27 +92,27 @@ export interface PlacementMeta {
 
 export const PLACEMENT_DEFINITIONS: PlacementMeta[] = [
   {
-    key: 'home-page-featured-left',
-    labelEn: 'Home Page Featured Left',
-    labelDv: 'ފުރަތަމަ ޞަފްޙާގެ ޚާއްޞަ ޚަބަރުގެ ވާތްފަރާތް',
+    key: 'home-page-top',
+    labelEn: 'Home Page Top (Full-Width Banner)',
+    labelDv: 'ފުރަތަމަ ޞަފްޙާގެ މަތީ ބެނަރ',
     group: 'Homepage',
-    desktopSize: '300 × 250 px',
+    desktopSize: '1200 × 200 px',
     mobileSize: '320 × 100 px',
+  },
+  {
+    key: 'home-page-featured-left',
+    labelEn: 'Home Page Featured Side Block (Replaces Side News When Active)',
+    labelDv: 'ފުރަތަމަ ޞަފްޙާގެ ޚާއްޞަ ޚަބަރުގެ އަރިމަތި',
+    group: 'Homepage',
+    desktopSize: '320 × 480 px',
+    mobileSize: '320 × 250 px',
   },
   {
     key: 'home-page-below-latest',
-    labelEn: 'Home Page Below Latest',
+    labelEn: 'Home Page Below Latest / Most Preferred (Full-Width Banner)',
     labelDv: 'ފަހުގެ ޚަބަރުތަކުގެ ތިރީ ބެނަރ',
     group: 'Homepage',
-    desktopSize: '728 × 90 px',
-    mobileSize: '320 × 100 px',
-  },
-  {
-    key: 'home-page-top',
-    labelEn: 'Home Page Top',
-    labelDv: 'ފުރަތަމަ ޞަފްޙާގެ މަތީ ބެނަރ',
-    group: 'Homepage',
-    desktopSize: '970 × 250 px',
+    desktopSize: '1200 × 200 px',
     mobileSize: '320 × 100 px',
   },
   {
@@ -137,63 +150,149 @@ export const PLACEMENT_DEFINITIONS: PlacementMeta[] = [
 ];
 
 /**
- * Builds the complete ordered list of ad slots matching the Ads Manager design:
- * 1. Fixed homepage slots (home-page-featured-left, home-page-below-latest, home-page-top)
- * 2. homepage-category-<slug> for every category
- * 3. category-top-<slug> for every category
- * 4. category-left-<slug> for every category
- * 5. Article page slots
+ * Builds a clean, readable slot identifier from the category's Name (`nameEn`)
+ * instead of ugly auto-generated `cat-179...` slugs or Display Name (`nameDv`).
+ */
+export function getCategoryAdKey(cat: { nameEn?: string | null; slug?: string | null }): string {
+  const rawName = (cat.nameEn || '').trim();
+  if (rawName) {
+    const cleaned = rawName
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s-]+/gu, '')
+      .trim()
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-');
+    if (cleaned) return cleaned;
+  }
+  return (cat.slug || '').toLowerCase().trim();
+}
+
+/**
+ * Returns all dynamic slot keys associated with a specific category.
+ */
+export function getCategorySlotKeys(
+  slugOrCat: string | { nameEn?: string | null; slug?: string | null }
+): string[] {
+  const key =
+    typeof slugOrCat === 'string'
+      ? slugOrCat.toLowerCase().trim()
+      : getCategoryAdKey(slugOrCat);
+  return [
+    `homepage-category-${key}`,
+    `category-top-${key}`,
+    `category-left-${key}`,
+    `category-below-latest-${key}`,
+  ];
+}
+
+/**
+ * Builds the complete ordered list of ad slots matching the Dhuvas-style layout:
+ * 1. Fixed Homepage slots:
+ *    - home-page-top (Top full-width banner)
+ *    - home-page-featured-left (Hero side block — optional ad, otherwise shows latest news)
+ *    - home-page-below-latest (Full-width banner below Latest / Most Preferred)
+ * 2. homepage-category-<slug> for every active category (first to last)
+ * 3. Category Page slots mirroring the front page for every active category:
+ *    - category-top-<slug> (Top full-width banner)
+ *    - category-left-<slug> (Hero side block — optional ad, otherwise shows latest news)
+ *    - category-below-latest-<slug> (Full-width banner below Latest / Most Preferred)
+ * 4. Article page slots
  */
 export function buildAdSlots(categories: AdCategoryInput[]): AdSlotDefinition[] {
   const slots: AdSlotDefinition[] = [
-    { key: 'home-page-featured-left', name: 'home-page-featured-left', group: 'Homepage' },
-    { key: 'home-page-below-latest', name: 'home-page-below-latest', group: 'Homepage' },
-    { key: 'home-page-top', name: 'home-page-top', group: 'Homepage' },
+    {
+      key: 'home-page-top',
+      name: 'home-page-top',
+      description: 'Full-width banner at top of Homepage',
+      group: 'Homepage',
+    },
+    {
+      key: 'home-page-featured-left',
+      name: 'home-page-featured-left',
+      description: 'Hero side block on Homepage (shows latest news when empty)',
+      group: 'Homepage',
+    },
+    {
+      key: 'home-page-below-latest',
+      name: 'home-page-below-latest',
+      description: 'Full-width banner below Latest / Most Preferred on Homepage',
+      group: 'Homepage',
+    },
   ];
 
-  const cleanCategories = categories.filter((c) => c && c.slug);
+  const cleanCategories = categories.filter((c) => c && (c.nameEn || c.slug));
 
   for (const cat of cleanCategories) {
-    const slug = cat.slug.toLowerCase().trim();
-    const label = cat.nameEn || cat.nameDv || slug;
+    const adKey = getCategoryAdKey(cat);
+    const label = (cat.nameEn || cat.slug || adKey).trim();
     slots.push({
-      key: `homepage-category-${slug}`,
-      name: `homepage-category-${slug}`,
+      key: `homepage-category-${adKey}`,
+      name: `homepage-category-${adKey}`,
+      description: `Full-width banner above ${label} section on Homepage`,
       group: 'Homepage Categories',
-      categorySlug: slug,
+      categorySlug: adKey,
       categoryName: label,
     });
   }
 
   for (const cat of cleanCategories) {
-    const slug = cat.slug.toLowerCase().trim();
-    const label = cat.nameEn || cat.nameDv || slug;
+    const adKey = getCategoryAdKey(cat);
+    const label = (cat.nameEn || cat.slug || adKey).trim();
     slots.push({
-      key: `category-top-${slug}`,
-      name: `category-top-${slug}`,
+      key: `category-top-${adKey}`,
+      name: `category-top-${adKey}`,
+      description: `Full-width top banner on ${label} page`,
       group: 'Category Top',
-      categorySlug: slug,
+      categorySlug: adKey,
       categoryName: label,
     });
   }
 
   for (const cat of cleanCategories) {
-    const slug = cat.slug.toLowerCase().trim();
-    const label = cat.nameEn || cat.nameDv || slug;
+    const adKey = getCategoryAdKey(cat);
+    const label = (cat.nameEn || cat.slug || adKey).trim();
     slots.push({
-      key: `category-left-${slug}`,
-      name: `category-left-${slug}`,
-      group: 'Category Left',
-      categorySlug: slug,
+      key: `category-left-${adKey}`,
+      name: `category-left-${adKey}`,
+      description: `Tall side ad (2 rows) in ${label} news grid (shows 4 columns when empty/disabled)`,
+      group: 'Category Side',
+      categorySlug: adKey,
+      categoryName: label,
+    });
+  }
+
+  for (const cat of cleanCategories) {
+    const adKey = getCategoryAdKey(cat);
+    const label = (cat.nameEn || cat.slug || adKey).trim();
+    slots.push({
+      key: `category-below-latest-${adKey}`,
+      name: `category-below-latest-${adKey}`,
+      description: `Full-width banner below top 4 news on ${label} page`,
+      group: 'Category Below Latest',
+      categorySlug: adKey,
       categoryName: label,
     });
   }
 
   slots.push(
-    { key: 'article-top', name: 'article-top', group: 'Article Pages' },
-    { key: 'article-in-content', name: 'article-in-content', group: 'Article Pages' },
-    { key: 'article-bottom', name: 'article-bottom', group: 'Article Pages' },
-    { key: 'article-sidebar', name: 'article-sidebar', group: 'Article Pages' }
+    {
+      key: 'news-view-below-image',
+      name: 'news-view-below-image',
+      description: 'Full-width banner below featured image on all News Article pages',
+      group: 'News View',
+    },
+    {
+      key: 'news-view-before-comments',
+      name: 'news-view-before-comments',
+      description: 'Full-width banner above Comments section on all News Article pages',
+      group: 'News View',
+    },
+    {
+      key: 'liveblog-sidebar',
+      name: 'liveblog-sidebar',
+      description: 'Sidebar ad space on Live Blog pages',
+      group: 'Live Blog',
+    }
   );
 
   return slots;
@@ -208,11 +307,14 @@ const ALIAS_MAP: Record<string, string> = {
   'sidebar': 'home-page-featured-left',
   'homepage_sidebar': 'home-page-featured-left',
   'footer': 'homepage_above_footer',
-  'article content': 'article-in-content',
-  'article_above_content': 'article-top',
-  'article_within_content': 'article-in-content',
-  'article_below_content': 'article-bottom',
-  'article_sidebar': 'article-sidebar',
+  'article content': 'news-view-below-image',
+  'article-top': 'news-view-below-image',
+  'article_above_content': 'news-view-below-image',
+  'article_within_content': 'news-view-below-image',
+  'article-bottom': 'news-view-before-comments',
+  'article_below_content': 'news-view-before-comments',
+  'article-sidebar': 'news-view-before-comments',
+  'article_sidebar': 'news-view-before-comments',
 };
 
 export function normalizePlacement(pos: string): string {

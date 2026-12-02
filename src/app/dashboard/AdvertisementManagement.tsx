@@ -78,8 +78,9 @@ export function AdvertisementManagement({
   const [slotPage, setSlotPage] = useState(1);
   const slotsPerPage = 25;
 
-  // Per-slot 3rd-party Ads Manager configs
+  // Per-slot configs (website visibility + 3rd-party code)
   const [slotConfigs, setSlotConfigs] = useState<Record<string, AdSlotThirdPartyConfig>>({});
+  const [togglingSlotKey, setTogglingSlotKey] = useState<string | null>(null);
   const [thirdPartyEnabled, setThirdPartyEnabled] = useState(false);
   const [thirdPartyCode, setThirdPartyCode] = useState('');
   const [savingSlotConfig, setSavingSlotConfig] = useState(false);
@@ -99,10 +100,10 @@ export function AdvertisementManagement({
   // Dynamically generate all ad slots from live categories
   const allSlots: AdSlotDefinition[] = useMemo(() => buildAdSlots(categories), [categories]);
 
-  // Load 3rd-party slot configs from /api/ads
+  // Load 3rd-party slot configs and latest ads from /api/ads
   const loadSlotConfigs = async () => {
     try {
-      const res = await fetch('/api/ads');
+      const res = await fetch('/api/ads', { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         if (data.slotConfigs && typeof data.slotConfigs === 'object') {
@@ -115,7 +116,9 @@ export function AdvertisementManagement({
   };
 
   useEffect(() => {
+    loadAdvertisements();
     loadSlotConfigs();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Group ads by normalized slot key
@@ -186,6 +189,52 @@ export function AdvertisementManagement({
     setView('form');
   };
 
+  // One-click Enable / Disable toggle for whether a slot is shown on the public website
+  const handleToggleSlotActive = async (slotKey: string) => {
+    if (togglingSlotKey) return;
+    const currentCfg = slotConfigs[slotKey] || { enabled: false, code: '', slotActive: true };
+    const nextActive = currentCfg.slotActive === false ? true : false;
+
+    setTogglingSlotKey(slotKey);
+    // Optimistic update
+    setSlotConfigs((prev) => ({
+      ...prev,
+      [slotKey]: { ...currentCfg, slotActive: nextActive },
+    }));
+
+    try {
+      const res = await fetch('/api/ads', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          slotKey,
+          slotActive: nextActive,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        // Revert on failure
+        setSlotConfigs((prev) => ({ ...prev, [slotKey]: currentCfg }));
+        showToast(data.error || 'Failed to update slot status', 'error');
+        return;
+      }
+      if (data.slotConfigs) {
+        setSlotConfigs(data.slotConfigs);
+      }
+      notify(
+        nextActive
+          ? `${slotKey} enabled on website`
+          : `${slotKey} disabled on website`,
+        'success'
+      );
+    } catch {
+      setSlotConfigs((prev) => ({ ...prev, [slotKey]: currentCfg }));
+      showToast('Network error while updating slot status', 'error');
+    } finally {
+      setTogglingSlotKey(null);
+    }
+  };
+
   // Save 3rd-party slot config
   const handleSaveSlotConfig = async () => {
     if (!activeSlotKey) return;
@@ -252,7 +301,7 @@ export function AdvertisementManagement({
   // Create or Update Ad inside the active slot
   const handleSubmitAd = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeSlotKey) return;
+    if (!activeSlotKey || savingAd || uploadingImage) return;
 
     const cleanName = customerName.trim();
     let cleanUrl = websiteUrl.trim();
@@ -499,6 +548,8 @@ export function AdvertisementManagement({
   // VIEW 2: MANAGE AD SLOT (Matching Screenshot 4)
   // =========================================================================
   if (view === 'manage' && activeSlot) {
+    const activeSlotIsEnabled = slotConfigs[activeSlot.key]?.slotActive !== false;
+    const activeSlotToggling = togglingSlotKey === activeSlot.key;
     return (
       <div className="space-y-5">
         {/* Header Bar */}
@@ -508,6 +559,27 @@ export function AdvertisementManagement({
             <h1 className="text-lg font-bold text-slate-800">
               Manage Ad Slot : <span className="font-semibold text-slate-900">{activeSlot.name}</span>
             </h1>
+            <button
+              type="button"
+              disabled={activeSlotToggling}
+              onClick={() => handleToggleSlotActive(activeSlot.key)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold border transition cursor-pointer disabled:opacity-60 ${
+                activeSlotIsEnabled
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-700 hover:bg-emerald-100'
+                  : 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100'
+              }`}
+            >
+              {activeSlotToggling ? (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              ) : (
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    activeSlotIsEnabled ? 'bg-emerald-500' : 'bg-rose-500'
+                  }`}
+                />
+              )}
+              <span>{activeSlotIsEnabled ? 'Enabled on Website' : 'Disabled on Website'}</span>
+            </button>
           </div>
 
           <div className="flex items-center gap-2">
@@ -738,10 +810,12 @@ export function AdvertisementManagement({
           >
             <option value="ALL">All Locations</option>
             <option value="Homepage">Homepage</option>
-            <option value="Homepage Categories">Homepage Category Slots</option>
-            <option value="Category Top">Category Top Slots</option>
-            <option value="Category Left">Category Left Slots</option>
-            <option value="Article Pages">Article Slots</option>
+            <option value="Homepage Categories">Homepage Category Banners</option>
+            <option value="Category Top">Category Top Banners</option>
+            <option value="Category Side">Category Hero Side Slots</option>
+            <option value="Category Below Latest">Category Below Latest Banners</option>
+            <option value="News View">News View (All Articles)</option>
+            <option value="Live Blog">Live Blog</option>
           </select>
         </div>
       </div>
@@ -754,7 +828,7 @@ export function AdvertisementManagement({
               <tr className="border-b border-slate-200 bg-slate-50/70 text-slate-700 text-xs font-bold">
                 <th className="py-3.5 px-5 w-16">#</th>
                 <th className="py-3.5 px-4">Name</th>
-                <th className="py-3.5 px-4">3rd party Ads Manager</th>
+                <th className="py-3.5 px-4">Show on Website</th>
                 <th className="py-3.5 px-4">Code</th>
                 <th className="py-3.5 px-5 text-right w-32"></th>
               </tr>
@@ -770,7 +844,8 @@ export function AdvertisementManagement({
                 paginatedSlots.map((slot, idx) => {
                   const rowNumber = (clampedPage - 1) * slotsPerPage + idx + 1;
                   const cfg = slotConfigs[slot.key];
-                  const isThirdPartyEnabled = Boolean(cfg?.enabled);
+                  const isSlotEnabled = cfg?.slotActive !== false;
+                  const isToggling = togglingSlotKey === slot.key;
                   const codeSnippet = cfg?.code?.trim() || '';
                   const slotAdsCount = (adsBySlot[normalizePlacement(slot.key)] || []).length;
 
@@ -781,20 +856,46 @@ export function AdvertisementManagement({
                       </td>
                       <td className="py-3 px-4 text-slate-800 text-[13px]">
                         <div className="flex items-center gap-2">
-                          <span>{slot.name}</span>
+                          <span className="font-medium">{slot.name}</span>
                           {slotAdsCount > 0 && (
                             <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-semibold">
                               {slotAdsCount} {slotAdsCount === 1 ? 'ad' : 'ads'}
                             </span>
                           )}
                         </div>
-                      </td>
-                      <td className="py-3 px-4 text-xs text-slate-600">
-                        {isThirdPartyEnabled ? (
-                          <span className="text-emerald-700 font-semibold">Enable</span>
-                        ) : (
-                          <span>Disable</span>
+                        {slot.description && (
+                          <div className="text-[11px] text-slate-400 mt-0.5">
+                            {slot.description}
+                          </div>
                         )}
+                      </td>
+                      <td className="py-3 px-4 text-xs">
+                        <button
+                          type="button"
+                          disabled={isToggling}
+                          onClick={() => handleToggleSlotActive(slot.key)}
+                          title={
+                            isSlotEnabled
+                              ? 'Currently shown on website — click to disable'
+                              : 'Currently hidden on website — click to enable'
+                          }
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold border transition cursor-pointer disabled:opacity-60 ${
+                            isSlotEnabled
+                              ? 'bg-emerald-50 border-emerald-300 text-emerald-700 hover:bg-emerald-100'
+                              : 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100'
+                          }`}
+                        >
+                          {isToggling ? (
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                          ) : (
+                            <span
+                              className={`w-2 h-2 rounded-full ${
+                                isSlotEnabled ? 'bg-emerald-500' : 'bg-rose-500'
+                              }`}
+                            />
+                          )}
+                          <span>{isSlotEnabled ? 'Enabled' : 'Disabled'}</span>
+                        </button>
                       </td>
                       <td className="py-3 px-4 text-xs font-mono text-slate-500 max-w-[200px] truncate">
                         {codeSnippet || ''}

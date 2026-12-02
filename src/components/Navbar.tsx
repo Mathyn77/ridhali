@@ -431,7 +431,7 @@ export function Navbar({ activeCategory }: { activeCategory?: string }) {
               href="/"
               className={`px-3.5 py-2 rounded-lg text-xs font-extrabold transition whitespace-nowrap ${
                 pathname === '/' && (!activeCategory || activeCategory === 'ALL')
-                  ? 'bg-red-600 text-white'
+                  ? 'bg-[var(--ridhali-nav-accent,#F37A48)] text-white'
                   : 'text-slate-200 hover:text-white hover:bg-slate-800'
               } ${isDv ? 'font-thaana text-sm' : ''}`}
             >
@@ -473,7 +473,7 @@ export function Navbar({ activeCategory }: { activeCategory?: string }) {
                           onClick={() => setOpenDropdownId(isDropdownOpen ? null : item.id)}
                           className={`inline-flex items-center gap-1 px-3 py-2 rounded-lg text-xs font-bold transition whitespace-nowrap ${
                             hasActiveChild || isItemActive
-                              ? 'bg-red-600 text-white font-extrabold shadow-sm'
+                              ? 'bg-[var(--ridhali-nav-accent,#F37A48)] text-white font-extrabold shadow-sm'
                               : 'text-slate-200 hover:text-white hover:bg-slate-800'
                           } ${isDv ? 'font-thaana text-sm' : ''}`}
                         >
@@ -504,7 +504,7 @@ export function Navbar({ activeCategory }: { activeCategory?: string }) {
                                   onClick={() => setOpenDropdownId(null)}
                                   className={`block px-4 py-2 text-xs font-semibold transition ${
                                     isChildActive
-                                      ? 'bg-red-600 text-white font-extrabold'
+                                      ? 'bg-[var(--ridhali-nav-accent,#F37A48)] text-white font-extrabold'
                                       : 'text-slate-300 hover:text-white hover:bg-slate-800'
                                   } ${isDv ? 'font-thaana text-sm' : ''}`}
                                 >
@@ -530,7 +530,7 @@ export function Navbar({ activeCategory }: { activeCategory?: string }) {
                       target={item.target || '_self'}
                       className={`px-3 py-2 rounded-lg text-xs font-bold transition whitespace-nowrap ${
                         isItemActive
-                          ? 'bg-red-600 text-white font-extrabold shadow-sm'
+                          ? 'bg-[var(--ridhali-nav-accent,#F37A48)] text-white font-extrabold shadow-sm'
                           : 'text-slate-200 hover:text-white hover:bg-slate-800'
                       } ${isDv ? 'font-thaana text-sm' : ''}`}
                     >
@@ -544,7 +544,7 @@ export function Navbar({ activeCategory }: { activeCategory?: string }) {
                     key={cat.id}
                     href={`/?category=${cat.slug}`}
                     className={`px-3 py-2 rounded-lg text-xs font-bold transition whitespace-nowrap text-slate-300 hover:text-white hover:bg-slate-800 ${
-                      activeCategory === cat.slug ? 'bg-red-600 text-white' : ''
+                      activeCategory === cat.slug ? 'bg-[var(--ridhali-nav-accent,#F37A48)] text-white' : ''
                     } ${isDv ? 'font-thaana text-sm' : ''}`}
                   >
                     {cat.nameDv || cat.nameEn}
@@ -726,7 +726,7 @@ export function Navbar({ activeCategory }: { activeCategory?: string }) {
                     onClick={() => setMobileOpen(false)}
                     className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition ${
                       isMobileItemActive
-                        ? 'bg-red-600 text-white font-extrabold shadow-sm'
+                        ? 'bg-[var(--ridhali-nav-accent,#F37A48)] text-white font-extrabold shadow-sm'
                         : 'text-slate-300 hover:text-white hover:bg-slate-900'
                     } ${isDv ? 'font-thaana text-sm' : ''}`}
                   >
@@ -741,7 +741,7 @@ export function Navbar({ activeCategory }: { activeCategory?: string }) {
                   onClick={() => setMobileOpen(false)}
                   className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition ${
                     activeCategory === cat.slug
-                      ? 'bg-red-600 text-white'
+                      ? 'bg-[var(--ridhali-nav-accent,#F37A48)] text-white'
                       : 'text-slate-300 hover:text-white hover:bg-slate-900'
                   } ${isDv ? 'font-thaana text-sm' : ''}`}
                 >

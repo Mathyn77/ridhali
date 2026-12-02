@@ -10,6 +10,11 @@ import {
   DEFAULT_WEBSITE_LANG_SETTINGS,
   DEFAULT_ADMIN_LANG_SETTINGS,
 } from '@/lib/language-settings';
+import {
+  WebsiteThemeColors,
+  DEFAULT_WEBSITE_COLORS,
+  normalizeWebsiteColors,
+} from '@/lib/theme-colors';
 
 export interface AuthUser {
   id: string;
@@ -48,6 +53,7 @@ interface AppContextType {
   translationUrls: TranslationContextUrls | null;
   websiteLangSettings: WebsiteLanguageSettings;
   adminLangSettings: AdminLanguageSettings;
+  websiteColors: WebsiteThemeColors;
   refreshLanguageSettings: () => Promise<void>;
   canSwitchLang: boolean;
   isAdminContext: boolean;
@@ -64,6 +70,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
   const [adminLangSettings, setAdminLangSettings] = useState<AdminLanguageSettings>(
     DEFAULT_ADMIN_LANG_SETTINGS
+  );
+  const [websiteColors, setWebsiteColors] = useState<WebsiteThemeColors>(
+    DEFAULT_WEBSITE_COLORS
   );
 
   const [lang, setLangState] = useState<Language>('en');
@@ -109,6 +118,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             ...DEFAULT_ADMIN_LANG_SETTINGS,
             ...data.allSettings.admin_languages,
           });
+        }
+        if (data.allSettings?.website_colors) {
+          setWebsiteColors(normalizeWebsiteColors(data.allSettings.website_colors));
         }
       }
     } catch (e) {
@@ -206,7 +218,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     refreshAuth();
   }, [refreshLanguageSettings, refreshAuth]);
 
+  // Prevent benign DOM Event promise rejections (e.g. HMR chunk/link load events) from triggering `[object Event]` overlay crashes
+  useEffect(() => {
+    const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
+      if (event.reason instanceof Event) {
+        event.preventDefault();
+      }
+    };
+    window.addEventListener('unhandledrejection', handleUnhandledRejection);
+    return () => window.removeEventListener('unhandledrejection', handleUnhandledRejection);
+  }, []);
+
   const t = dictionaries[lang];
+
+  // Sync configured public website accent colors onto root CSS variables
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement.style;
+    root.setProperty('--ridhali-nav-accent', websiteColors.navbarAccent);
+    root.setProperty('--ridhali-liveblog-accent', websiteColors.liveblogAccent);
+    root.setProperty('--ridhali-comment-accent', websiteColors.commentAccent);
+    root.setProperty('--ridhali-homepage-accent', websiteColors.homepageAccent);
+  }, [websiteColors]);
 
   // Configure environment typography custom CSS variables based on active language
   const activeTypography = isAdminContext ? adminLangSettings : websiteLangSettings;
@@ -220,8 +253,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       '--font-custom-body': activeFont,
       '--font-custom-nav': activeFont,
       '--font-custom-buttons': activeFont,
+      '--ridhali-nav-accent': websiteColors.navbarAccent,
+      '--ridhali-liveblog-accent': websiteColors.liveblogAccent,
+      '--ridhali-comment-accent': websiteColors.commentAccent,
+      '--ridhali-homepage-accent': websiteColors.homepageAccent,
     } as React.CSSProperties;
-  }, [activeTypography, lang]);
+  }, [activeTypography, lang, websiteColors]);
 
   return (
     <AppContext.Provider
@@ -241,6 +278,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         translationUrls,
         websiteLangSettings,
         adminLangSettings,
+        websiteColors,
         refreshLanguageSettings,
         canSwitchLang,
         isAdminContext,

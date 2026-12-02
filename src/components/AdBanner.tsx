@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useState, useRef } from 'react';
-import { useApp } from '@/components/AppProvider';
 import { AdPlacementKey, AdSlotThirdPartyConfig, AdvertisementRecord } from '@/lib/advertisement-types';
 
 export type AdBannerPosition =
@@ -17,10 +16,19 @@ interface AdBannerProps {
   position: AdBannerPosition;
   className?: string;
   hideOnMobile?: boolean;
+  variant?: 'banner' | 'side' | 'tall';
+  fallback?: React.ReactNode;
+  onAvailabilityChange?: (hasAd: boolean) => void;
 }
 
-export function AdBanner({ position, className = '', hideOnMobile = false }: AdBannerProps) {
-  const { isDv } = useApp();
+export function AdBanner({
+  position,
+  className = '',
+  hideOnMobile = false,
+  variant,
+  fallback = null,
+  onAvailabilityChange,
+}: AdBannerProps) {
   const [ad, setAd] = useState<AdvertisementRecord | null>(null);
   const [thirdParty, setThirdParty] = useState<AdSlotThirdPartyConfig | null>(null);
   const [loaded, setLoaded] = useState<boolean>(false);
@@ -35,8 +43,11 @@ export function AdBanner({ position, className = '', hideOnMobile = false }: AdB
     impressionTrackedRef.current = false;
 
     async function fetchAd() {
+      let available = false;
       try {
-        const res = await fetch(`/api/ads?publicOnly=true&position=${encodeURIComponent(position)}`);
+        const res = await fetch(`/api/ads?publicOnly=true&position=${encodeURIComponent(position)}`, {
+          cache: 'no-store',
+        });
         if (!res.ok) return;
         const data = await res.json();
         const ads: AdvertisementRecord[] = data.ads || [];
@@ -45,6 +56,7 @@ export function AdBanner({ position, className = '', hideOnMobile = false }: AdB
         if (isMounted) {
           if (tp && tp.enabled && tp.code && tp.code.trim()) {
             setThirdParty(tp);
+            available = true;
           } else if (ads.length > 0) {
             // Weighted rotation by priority (higher priority ads get higher probability)
             const totalWeight = ads.reduce((sum, a) => sum + (Math.max(1, a.priority || 5)), 0);
@@ -61,12 +73,16 @@ export function AdBanner({ position, className = '', hideOnMobile = false }: AdB
             }
 
             setAd(selectedAd);
+            available = true;
           }
         }
-      } catch (err) {
+      } catch {
         // Silently fail if offline or network unavailable
       } finally {
-        if (isMounted) setLoaded(true);
+        if (isMounted) {
+          setLoaded(true);
+          onAvailabilityChange?.(available);
+        }
       }
     }
 
@@ -82,14 +98,13 @@ export function AdBanner({ position, className = '', hideOnMobile = false }: AdB
 
     const el = containerRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') {
-      // Fallback: track on mount if IntersectionObserver unsupported
       if (!impressionTrackedRef.current) {
         impressionTrackedRef.current = true;
         fetch('/api/ads/track', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ id: ad.id, type: 'impression' }),
-        }).catch(() => { });
+        }).catch(() => {});
       }
       return;
     }
@@ -103,7 +118,7 @@ export function AdBanner({ position, className = '', hideOnMobile = false }: AdB
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ id: ad.id, type: 'impression' }),
-          }).catch(() => { });
+          }).catch(() => {});
           observer.disconnect();
         }
       },
@@ -122,7 +137,7 @@ export function AdBanner({ position, className = '', hideOnMobile = false }: AdB
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: ad.id, type: 'click' }),
-      }).catch(() => { });
+      }).catch(() => {});
     }
   };
 
@@ -142,65 +157,59 @@ export function AdBanner({ position, className = '', hideOnMobile = false }: AdB
     );
   }
 
-  // If no active ad or loading not completed, collapse completely without leaving gap
+  // If no active ad exists (or still loading), render fallback (e.g. side news list) or collapse cleanly
   if (!loaded || !ad) {
-    return null;
+    return fallback ? <>{fallback}</> : null;
   }
 
   const desktopImage = ad.desktopImageUrl || ad.imageUrl;
   const mobileImage = ad.mobileImageUrl || desktopImage;
 
-  // Placement-specific aspect-ratio and dimension hints
-  const isSidebar =
-    position === 'homepage_sidebar' ||
-    position === 'category_sidebar' ||
-    position === 'article_sidebar' ||
-    position === 'home-page-featured-left' ||
-    position === 'article-sidebar' ||
-    position.startsWith('category-left-') ||
-    position === 'Sidebar';
+  const isTall = variant === 'tall';
+  const isSide =
+    isTall ||
+    variant === 'side' ||
+    (variant !== 'banner' &&
+      (position === 'homepage_sidebar' ||
+        position === 'category_sidebar' ||
+        position === 'article_sidebar' ||
+        position === 'home-page-featured-left' ||
+        position === 'article-sidebar' ||
+        position.startsWith('category-left-') ||
+        position === 'Sidebar'));
 
   return (
     <div
       ref={containerRef}
-      className={`w-full overflow-hidden transition-all ${hideOnMobile ? 'hidden md:block' : ''
-        } ${className}`}
+      className={`w-full overflow-hidden transition-all ${isSide ? 'h-full flex' : ''} ${
+        hideOnMobile ? 'hidden md:block' : ''
+      } ${className}`}
       data-ad-placement={position}
       data-ad-id={ad.id}
     >
-      {/* Sponsored / Advertisement Badge */}
-      <div
-        className={`flex items-center justify-between text-[10px] text-slate-400 mb-1.5 px-1 font-mono uppercase tracking-widest ${isDv ? 'font-thaana text-right flex-row-reverse' : 'text-left'
-          }`}
-      >
-        <span className="font-semibold text-slate-500">
-          {isDv ? 'އިޝްތިހާރު' : 'Sponsored'}
-        </span>
-        {ad.advertiser && (
-          <span className="truncate max-w-[200px] text-slate-400">
-            {ad.advertiser}
-          </span>
-        )}
-      </div>
-
-      {/* Clickable Destination Link */}
       <a
         href={ad.destinationUrl}
         target={ad.targetBlank !== false ? '_blank' : '_self'}
         rel="noopener noreferrer sponsored"
         onClick={handleClick}
-        className={`block group relative overflow-hidden rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all duration-300 bg-slate-50 ${isSidebar ? 'max-w-[340px] mx-auto' : 'w-full'
-          }`}
+        className={`block group relative overflow-hidden rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition-all duration-300 bg-white ${
+          isSide ? 'w-full h-full flex items-center justify-center bg-slate-50' : 'w-full'
+        }`}
       >
-        <picture className="block w-full">
+        <picture className={`block w-full ${isSide ? 'h-full' : ''}`}>
           {ad.mobileImageUrl && (
             <source media="(max-width: 767px)" srcSet={mobileImage} />
           )}
           <img
             src={desktopImage}
             alt={ad.title || 'Advertisement'}
-            className={`w-full h-auto mx-auto object-contain transition-transform duration-300 group-hover:scale-[1.008] ${isSidebar ? 'max-h-[300px]' : 'max-h-[320px]'
-              }`}
+            className={
+              isTall
+                ? 'w-full h-full min-h-[380px] object-cover transition-transform duration-300 group-hover:scale-[1.01]'
+                : isSide
+                ? 'w-full h-full min-h-[260px] max-h-[520px] object-cover transition-transform duration-300 group-hover:scale-[1.01]'
+                : 'w-full h-auto max-h-[260px] mx-auto object-cover transition-transform duration-300 group-hover:scale-[1.006]'
+            }
             loading="lazy"
           />
         </picture>
