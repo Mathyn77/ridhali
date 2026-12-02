@@ -313,7 +313,7 @@ function HomeContent() {
 
       <main className="max-w-7xl mx-auto px-4 py-6 flex-1 w-full space-y-8">
         {/* Homepage Top Banner (Below Main Navigation) */}
-        <AdBanner position="homepage_top" />
+        <AdBanner position="home-page-top" />
 
         {/* LOADING SKELETON */}
         {loading && (
@@ -455,8 +455,8 @@ function HomeContent() {
               </div>
             </div>
 
-            {/* Category Page Top Banner */}
-            <AdBanner position="category_top" className="my-2" />
+            {/* Category Page Top Banner (dynamic per category slug) */}
+            <AdBanner position={`category-top-${queryCategory.toLowerCase()}`} className="my-2" />
           </>
         )}
 
@@ -623,14 +623,17 @@ function HomeContent() {
                       </div>
                     </article>
                   ))}
+                  {queryCategory === 'ALL' && (
+                    <AdBanner position="home-page-featured-left" className="pt-1" />
+                  )}
                 </div>
               )}
             </div>
           </section>
         )}
 
-        {/* Homepage Below Featured News Advertisement Placement */}
-        <AdBanner position="homepage_below_featured" />
+        {/* Homepage Below Latest / Featured News Advertisement Placement */}
+        <AdBanner position="home-page-below-latest" />
 
         {/* 6. MAIN CONTENT AREA: CATEGORY SECTIONS & MOST READ SIDEBAR (Matching Screenshot 2 & 3) */}
         {!loading && homepageConfig?.mode !== 'custom_page' && posts.length > 0 && (!homepageConfig?.sections || homepageConfig.sections.find((s: any) => s.type === 'CATEGORY_ROW')?.enabled !== false) && (
@@ -646,6 +649,10 @@ function HomeContent() {
                     <AdBanner position="homepage_between_sections" className="my-4" />
                   )}
                   <section className="space-y-4">
+                  {/* Dynamic Homepage Category Slot (homepage-category-<slug>) */}
+                  {queryCategory === 'ALL' && (
+                    <AdBanner position={`homepage-category-${category.slug.toLowerCase()}`} className="mb-3" />
+                  )}
                   {/* Category Header with Red Accent Bar and More link */}
                   <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                     <div className="flex items-center gap-2">
@@ -755,11 +762,13 @@ function HomeContent() {
                 </div>
               </div>
 
-              {/* Sidebar Advertisement Placement (Homepage or Category) */}
-              <AdBanner
-                position={queryCategory !== 'ALL' ? 'category_sidebar' : 'homepage_sidebar'}
-                className="pt-2"
-              />
+              {/* Sidebar / Left Advertisement Placement (Category-specific on category views) */}
+              {queryCategory !== 'ALL' && (
+                <AdBanner
+                  position={`category-left-${queryCategory.toLowerCase()}`}
+                  className="pt-2"
+                />
+              )}
             </aside>
           </div>
         )}

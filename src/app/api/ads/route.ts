@@ -4,6 +4,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { hasPermission } from '@/lib/permissions';
 import {
   AdvertisementRecord,
+  AdSlotThirdPartyConfig,
   AdStatus,
   computeAdStatus,
   normalizePlacement,
@@ -11,6 +12,19 @@ import {
 } from '@/lib/advertisement-types';
 
 export type { AdvertisementRecord };
+
+async function loadSlotConfigs(): Promise<Record<string, AdSlotThirdPartyConfig>> {
+  const cfgSetting = await prisma.siteSetting.findUnique({
+    where: { key: 'ad_slot_configs' },
+  });
+  if (!cfgSetting?.value) return {};
+  try {
+    const parsed = JSON.parse(cfgSetting.value);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
 
 // GET /api/ads
 export async function GET(req: NextRequest) {
@@ -55,6 +69,8 @@ export async function GET(req: NextRequest) {
       };
     });
 
+    const slotConfigs = await loadSlotConfigs();
+
     // Public delivery endpoint
     if (publicOnly) {
       let activeAds = ads.filter((a) => a.status === 'Active');
@@ -73,7 +89,13 @@ export async function GET(req: NextRequest) {
         return (a.displayOrder || 0) - (b.displayOrder || 0);
       });
 
-      return NextResponse.json({ ads: activeAds });
+      const normPos = positionFilter ? normalizePlacement(positionFilter) : '';
+      const thirdParty =
+        (positionFilter && slotConfigs[positionFilter]) ||
+        (normPos && slotConfigs[normPos]) ||
+        null;
+
+      return NextResponse.json({ ads: activeAds, thirdParty });
     }
 
     // Admin view filtering
@@ -110,6 +132,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       ads: filtered,
+      slotConfigs,
       totalCount: ads.length,
       activeCount: ads.filter((a) => a.status === 'Active').length,
       pausedCount: ads.filter((a) => a.status === 'Paused').length,
@@ -336,6 +359,59 @@ export async function PUT(req: NextRequest) {
   } catch (error) {
     console.error('Error updating advertisement:', error);
     return NextResponse.json({ error: 'Failed to update advertisement' }, { status: 500 });
+  }
+}
+
+// PATCH /api/ads (Update 3rd-party Ads Manager config per slot)
+export async function PATCH(req: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: 'Unauthorized: Authentication required' }, { status: 401 });
+  }
+
+  const canManage =
+    user.role === 'SUPER_ADMIN' ||
+    user.role === 'ADMIN' ||
+    hasPermission(user, 'manage_appearance') ||
+    hasPermission(user, 'manage_settings');
+
+  if (!canManage) {
+    return NextResponse.json({ error: 'Forbidden: Insufficient permissions' }, { status: 403 });
+  }
+
+  try {
+    const body = await req.json();
+    const slotKey = String(body.slotKey || '').trim();
+    const enabled = Boolean(body.enabled);
+    const code = typeof body.code === 'string' ? body.code : '';
+
+    if (!slotKey) {
+      return NextResponse.json({ error: 'Slot key is required' }, { status: 400 });
+    }
+
+    const slotConfigs = await loadSlotConfigs();
+    slotConfigs[slotKey] = { enabled, code };
+
+    await prisma.siteSetting.upsert({
+      where: { key: 'ad_slot_configs' },
+      update: { value: JSON.stringify(slotConfigs) },
+      create: { key: 'ad_slot_configs', value: JSON.stringify(slotConfigs) },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        userId: user.id,
+        action: 'UPDATE_AD_SLOT_CONFIG',
+        entity: 'AdSlot',
+        entityId: slotKey,
+        details: `Updated 3rd-party ad config for slot "${slotKey}" (enabled=${enabled})`,
+      },
+    });
+
+    return NextResponse.json({ slotKey, config: slotConfigs[slotKey], slotConfigs });
+  } catch (error) {
+    console.error('Error updating ad slot config:', error);
+    return NextResponse.json({ error: 'Failed to update ad slot settings' }, { status: 500 });
   }
 }
 

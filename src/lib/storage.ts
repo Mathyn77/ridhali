@@ -145,7 +145,8 @@ export function validateMediaUpload(
     if (buffer.length < 16 || buffer.toString('ascii', 0, 4) !== 'RIFF' || buffer.toString('ascii', 8, 12) !== 'WEBP') {
       return { valid: false, error: 'File content does not match a valid WebP header.' };
     }
-    return { valid: true };
+    const dims = parseWebpDimensions(buffer);
+    return { valid: true, width: dims?.width, height: dims?.height };
   }
 
   if (mimeType === 'application/pdf') {
@@ -156,6 +157,32 @@ export function validateMediaUpload(
   }
 
   return { valid: true };
+}
+
+function parseWebpDimensions(buffer: Buffer): { width: number; height: number } | null {
+  try {
+    if (buffer.length < 30) return null;
+    const chunk = buffer.toString('ascii', 12, 16);
+    if (chunk === 'VP8X' && buffer.length >= 30) {
+      const width = 1 + (buffer[24] | (buffer[25] << 8) | (buffer[26] << 16));
+      const height = 1 + (buffer[27] | (buffer[28] << 8) | (buffer[29] << 16));
+      return { width, height };
+    }
+    if (chunk === 'VP8 ' && buffer.length >= 30) {
+      const width = buffer.readUInt16LE(26) & 0x3fff;
+      const height = buffer.readUInt16LE(28) & 0x3fff;
+      return { width, height };
+    }
+    if (chunk === 'VP8L' && buffer.length >= 25) {
+      const bits = buffer.readUInt32LE(21);
+      const width = (bits & 0x3fff) + 1;
+      const height = ((bits >> 14) & 0x3fff) + 1;
+      return { width, height };
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 function parseJpegDimensions(buffer: Buffer): { width: number; height: number } | null {

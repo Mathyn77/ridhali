@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from './AppProvider';
+import AttachmentDetailsModal from './AttachmentDetailsModal';
 import {
   X,
   Upload,
@@ -59,6 +60,7 @@ export function MediaPickerModal({
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<MediaAsset | null>(null);
+  const [editingAttachment, setEditingAttachment] = useState(false);
 
   // Upload state
   const [dragActive, setDragActive] = useState(false);
@@ -393,6 +395,17 @@ export function MediaPickerModal({
                         <span className="font-bold text-slate-800">Visibility:</span> {selected.visibility}
                       </div>
                     </div>
+                    {selected.mimeType.startsWith('image/') && (
+                      <div className="pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setEditingAttachment(true)}
+                          className="w-full px-3 py-1.5 rounded-[3px] border border-[#2271b1] text-[#2271b1] bg-white hover:bg-[#f0f0f1] font-semibold text-xs transition cursor-pointer"
+                        >
+                          Edit Image &amp; Details
+                        </button>
+                      </div>
+                    )}
                   </>
                 ) : (
                   <div className="py-12 text-center text-slate-400">
@@ -439,6 +452,44 @@ export function MediaPickerModal({
           </div>
         </div>
       </div>
+
+      {editingAttachment && selected && (() => {
+        const idx = media.findIndex((m) => m.id === selected.id);
+        return (
+          <AttachmentDetailsModal
+            media={selected}
+            hasPrev={idx > 0}
+            hasNext={idx >= 0 && idx < media.length - 1}
+            onPrev={() => {
+              if (idx > 0) setSelected(media[idx - 1]);
+            }}
+            onNext={() => {
+              if (idx >= 0 && idx < media.length - 1) setSelected(media[idx + 1]);
+            }}
+            onClose={() => setEditingAttachment(false)}
+            canEdit={true}
+            canDelete={false}
+            initialEditMode={true}
+            onSaved={(updated) => {
+              setSelected(updated);
+              setMedia((prev) =>
+                prev.map((m) => (m.id === updated.id ? { ...m, ...updated } : m))
+              );
+            }}
+            onDelete={() => {}}
+            onCopyUrl={(url) => {
+              const full = url.startsWith('http') ? url : `${window.location.origin}${url}`;
+              navigator.clipboard?.writeText(full);
+            }}
+            onDownload={(url, filename) => {
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = filename;
+              a.click();
+            }}
+          />
+        );
+      })()}
     </div>
   );
 }

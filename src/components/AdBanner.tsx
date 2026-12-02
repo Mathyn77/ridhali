@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import { useApp } from '@/components/AppProvider';
-import { AdPlacementKey, AdvertisementRecord } from '@/lib/advertisement-types';
+import { AdPlacementKey, AdSlotThirdPartyConfig, AdvertisementRecord } from '@/lib/advertisement-types';
 
 export type AdBannerPosition =
   | AdPlacementKey
@@ -10,7 +10,8 @@ export type AdBannerPosition =
   | 'Top Banner'
   | 'Sidebar'
   | 'Footer'
-  | 'Article Content';
+  | 'Article Content'
+  | string;
 
 interface AdBannerProps {
   position: AdBannerPosition;
@@ -21,35 +22,46 @@ interface AdBannerProps {
 export function AdBanner({ position, className = '', hideOnMobile = false }: AdBannerProps) {
   const { isDv } = useApp();
   const [ad, setAd] = useState<AdvertisementRecord | null>(null);
+  const [thirdParty, setThirdParty] = useState<AdSlotThirdPartyConfig | null>(null);
   const [loaded, setLoaded] = useState<boolean>(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const impressionTrackedRef = useRef<boolean>(false);
 
   useEffect(() => {
     let isMounted = true;
+    setAd(null);
+    setThirdParty(null);
+    setLoaded(false);
+    impressionTrackedRef.current = false;
+
     async function fetchAd() {
       try {
         const res = await fetch(`/api/ads?publicOnly=true&position=${encodeURIComponent(position)}`);
         if (!res.ok) return;
         const data = await res.json();
         const ads: AdvertisementRecord[] = data.ads || [];
+        const tp: AdSlotThirdPartyConfig | null = data.thirdParty || null;
 
-        if (isMounted && ads.length > 0) {
-          // Weighted rotation by priority (higher priority ads get higher probability)
-          const totalWeight = ads.reduce((sum, a) => sum + (Math.max(1, a.priority || 5)), 0);
-          let random = Math.random() * totalWeight;
-          let selectedAd = ads[0];
+        if (isMounted) {
+          if (tp && tp.enabled && tp.code && tp.code.trim()) {
+            setThirdParty(tp);
+          } else if (ads.length > 0) {
+            // Weighted rotation by priority (higher priority ads get higher probability)
+            const totalWeight = ads.reduce((sum, a) => sum + (Math.max(1, a.priority || 5)), 0);
+            let random = Math.random() * totalWeight;
+            let selectedAd = ads[0];
 
-          for (const item of ads) {
-            const weight = Math.max(1, item.priority || 5);
-            if (random < weight) {
-              selectedAd = item;
-              break;
+            for (const item of ads) {
+              const weight = Math.max(1, item.priority || 5);
+              if (random < weight) {
+                selectedAd = item;
+                break;
+              }
+              random -= weight;
             }
-            random -= weight;
-          }
 
-          setAd(selectedAd);
+            setAd(selectedAd);
+          }
         }
       } catch (err) {
         // Silently fail if offline or network unavailable
@@ -114,6 +126,22 @@ export function AdBanner({ position, className = '', hideOnMobile = false }: AdB
     }
   };
 
+  // If 3rd party ad code is enabled for this slot, render it cleanly
+  if (loaded && thirdParty?.enabled && thirdParty.code?.trim()) {
+    return (
+      <div
+        className={`w-full overflow-hidden transition-all ${hideOnMobile ? 'hidden md:block' : ''} ${className}`}
+        data-ad-placement={position}
+        data-ad-third-party="true"
+      >
+        <div
+          className="w-full flex justify-center"
+          dangerouslySetInnerHTML={{ __html: thirdParty.code }}
+        />
+      </div>
+    );
+  }
+
   // If no active ad or loading not completed, collapse completely without leaving gap
   if (!loaded || !ad) {
     return null;
@@ -127,6 +155,9 @@ export function AdBanner({ position, className = '', hideOnMobile = false }: AdB
     position === 'homepage_sidebar' ||
     position === 'category_sidebar' ||
     position === 'article_sidebar' ||
+    position === 'home-page-featured-left' ||
+    position === 'article-sidebar' ||
+    position.startsWith('category-left-') ||
     position === 'Sidebar';
 
   return (

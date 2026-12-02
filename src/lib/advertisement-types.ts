@@ -1,5 +1,9 @@
 export type AdPlacementKey =
-  // Homepage
+  // Homepage fixed slots
+  | 'home-page-featured-left'
+  | 'home-page-below-latest'
+  | 'home-page-top'
+  // Legacy homepage keys (mapped automatically)
   | 'homepage_top'
   | 'homepage_below_featured'
   | 'homepage_between_sections'
@@ -10,12 +14,36 @@ export type AdPlacementKey =
   | 'category_sidebar'
   | 'category_between_articles'
   // Article Pages
+  | 'article-top'
+  | 'article-in-content'
+  | 'article-bottom'
+  | 'article-sidebar'
   | 'article_above_content'
   | 'article_within_content'
   | 'article_below_content'
   | 'article_sidebar';
 
 export type AdStatus = 'Active' | 'Paused' | 'Scheduled' | 'Expired';
+
+export interface AdSlotThirdPartyConfig {
+  enabled: boolean;
+  code: string;
+}
+
+export interface AdSlotDefinition {
+  key: string;
+  name: string;
+  group: 'Homepage' | 'Homepage Categories' | 'Category Top' | 'Category Left' | 'Article Pages';
+  categorySlug?: string;
+  categoryName?: string;
+}
+
+export interface AdCategoryInput {
+  id: string;
+  slug: string;
+  nameEn: string;
+  nameDv?: string | null;
+}
 
 export interface AdvertisementRecord {
   id: string;
@@ -50,85 +78,40 @@ export interface PlacementMeta {
 }
 
 export const PLACEMENT_DEFINITIONS: PlacementMeta[] = [
-  // Homepage
   {
-    key: 'homepage_top',
-    labelEn: 'Homepage Top Banner (Below Main Navigation)',
+    key: 'home-page-featured-left',
+    labelEn: 'Home Page Featured Left',
+    labelDv: 'ފުރަތަމަ ޞަފްޙާގެ ޚާއްޞަ ޚަބަރުގެ ވާތްފަރާތް',
+    group: 'Homepage',
+    desktopSize: '300 × 250 px',
+    mobileSize: '320 × 100 px',
+  },
+  {
+    key: 'home-page-below-latest',
+    labelEn: 'Home Page Below Latest',
+    labelDv: 'ފަހުގެ ޚަބަރުތަކުގެ ތިރީ ބެނަރ',
+    group: 'Homepage',
+    desktopSize: '728 × 90 px',
+    mobileSize: '320 × 100 px',
+  },
+  {
+    key: 'home-page-top',
+    labelEn: 'Home Page Top',
     labelDv: 'ފުރަތަމަ ޞަފްޙާގެ މަތީ ބެނަރ',
     group: 'Homepage',
     desktopSize: '970 × 250 px',
     mobileSize: '320 × 100 px',
   },
   {
-    key: 'homepage_below_featured',
-    labelEn: 'Homepage Below Featured News',
-    labelDv: 'ޚާއްޞަ ޚަބަރުތަކުގެ ތިރީ ބެނަރ',
-    group: 'Homepage',
-    desktopSize: '728 × 90 px',
-    mobileSize: '320 × 100 px',
-  },
-  {
-    key: 'homepage_between_sections',
-    labelEn: 'Homepage Between News Sections',
-    labelDv: 'ޚަބަރު ބައިތަކުގެ ދެމެދު ބެނަރ',
-    group: 'Homepage',
-    desktopSize: '970 × 150 px',
-    mobileSize: '320 × 100 px',
-  },
-  {
-    key: 'homepage_sidebar',
-    labelEn: 'Homepage Sidebar Banner',
-    labelDv: 'ފުރަތަމަ ޞަފްޙާގެ އަރިމަތީ ބެނަރ',
-    group: 'Homepage',
-    desktopSize: '300 × 250 px',
-    mobileSize: '320 × 100 px',
-  },
-  {
-    key: 'homepage_above_footer',
-    labelEn: 'Homepage Above Footer',
-    labelDv: 'ފުޓަރގެ މަތީ ބެނަރ',
-    group: 'Homepage',
-    desktopSize: '970 × 150 px',
-    mobileSize: '320 × 100 px',
-  },
-
-  // Category Pages
-  {
-    key: 'category_top',
-    labelEn: 'Category Page Top Banner',
-    labelDv: 'ކެޓަގަރީ ޞަފްޙާގެ މަތީ ބެނަރ',
-    group: 'Category Pages',
-    desktopSize: '970 × 250 px',
-    mobileSize: '320 × 100 px',
-  },
-  {
-    key: 'category_sidebar',
-    labelEn: 'Category Page Sidebar Banner',
-    labelDv: 'ކެޓަގަރީ ޞަފްޙާގެ އަރިމަތީ ބެނަރ',
-    group: 'Category Pages',
-    desktopSize: '300 × 250 px',
-    mobileSize: '320 × 100 px',
-  },
-  {
-    key: 'category_between_articles',
-    labelEn: 'Category Between Article Listings',
-    labelDv: 'ކެޓަގަރީ ލިޔުންތަކުގެ ދެމެދު ބެނަރ',
-    group: 'Category Pages',
-    desktopSize: '728 × 90 px',
-    mobileSize: '320 × 100 px',
-  },
-
-  // Article Pages
-  {
-    key: 'article_above_content',
-    labelEn: 'Article Above Content',
+    key: 'article-top',
+    labelEn: 'Article Top Banner',
     labelDv: 'ލިޔުމުގެ މަތީ ބެނަރ',
     group: 'Article Pages',
     desktopSize: '728 × 90 px',
     mobileSize: '320 × 100 px',
   },
   {
-    key: 'article_within_content',
+    key: 'article-in-content',
     labelEn: 'Article Within Content',
     labelDv: 'ލިޔުމުގެ މެދުތެރޭ ބެނަރ',
     group: 'Article Pages',
@@ -136,7 +119,7 @@ export const PLACEMENT_DEFINITIONS: PlacementMeta[] = [
     mobileSize: '320 × 100 px',
   },
   {
-    key: 'article_below_content',
+    key: 'article-bottom',
     labelEn: 'Article Below Content',
     labelDv: 'ލިޔުމުގެ ތިރީ ބެނަރ',
     group: 'Article Pages',
@@ -144,7 +127,7 @@ export const PLACEMENT_DEFINITIONS: PlacementMeta[] = [
     mobileSize: '320 × 100 px',
   },
   {
-    key: 'article_sidebar',
+    key: 'article-sidebar',
     labelEn: 'Article Sidebar Banner',
     labelDv: 'ލިޔުމުގެ އަރިމަތީ ބެނަރ',
     group: 'Article Pages',
@@ -153,22 +136,92 @@ export const PLACEMENT_DEFINITIONS: PlacementMeta[] = [
   },
 ];
 
-const ALIAS_MAP: Record<string, AdPlacementKey> = {
-  // Legacy string mappings
-  'top banner': 'homepage_top',
-  'homepage banner': 'homepage_below_featured',
-  'sidebar': 'homepage_sidebar',
+/**
+ * Builds the complete ordered list of ad slots matching the Ads Manager design:
+ * 1. Fixed homepage slots (home-page-featured-left, home-page-below-latest, home-page-top)
+ * 2. homepage-category-<slug> for every category
+ * 3. category-top-<slug> for every category
+ * 4. category-left-<slug> for every category
+ * 5. Article page slots
+ */
+export function buildAdSlots(categories: AdCategoryInput[]): AdSlotDefinition[] {
+  const slots: AdSlotDefinition[] = [
+    { key: 'home-page-featured-left', name: 'home-page-featured-left', group: 'Homepage' },
+    { key: 'home-page-below-latest', name: 'home-page-below-latest', group: 'Homepage' },
+    { key: 'home-page-top', name: 'home-page-top', group: 'Homepage' },
+  ];
+
+  const cleanCategories = categories.filter((c) => c && c.slug);
+
+  for (const cat of cleanCategories) {
+    const slug = cat.slug.toLowerCase().trim();
+    const label = cat.nameEn || cat.nameDv || slug;
+    slots.push({
+      key: `homepage-category-${slug}`,
+      name: `homepage-category-${slug}`,
+      group: 'Homepage Categories',
+      categorySlug: slug,
+      categoryName: label,
+    });
+  }
+
+  for (const cat of cleanCategories) {
+    const slug = cat.slug.toLowerCase().trim();
+    const label = cat.nameEn || cat.nameDv || slug;
+    slots.push({
+      key: `category-top-${slug}`,
+      name: `category-top-${slug}`,
+      group: 'Category Top',
+      categorySlug: slug,
+      categoryName: label,
+    });
+  }
+
+  for (const cat of cleanCategories) {
+    const slug = cat.slug.toLowerCase().trim();
+    const label = cat.nameEn || cat.nameDv || slug;
+    slots.push({
+      key: `category-left-${slug}`,
+      name: `category-left-${slug}`,
+      group: 'Category Left',
+      categorySlug: slug,
+      categoryName: label,
+    });
+  }
+
+  slots.push(
+    { key: 'article-top', name: 'article-top', group: 'Article Pages' },
+    { key: 'article-in-content', name: 'article-in-content', group: 'Article Pages' },
+    { key: 'article-bottom', name: 'article-bottom', group: 'Article Pages' },
+    { key: 'article-sidebar', name: 'article-sidebar', group: 'Article Pages' }
+  );
+
+  return slots;
+}
+
+const ALIAS_MAP: Record<string, string> = {
+  // Legacy string & underscore mappings to canonical slot names
+  'top banner': 'home-page-top',
+  'homepage_top': 'home-page-top',
+  'homepage banner': 'home-page-below-latest',
+  'homepage_below_featured': 'home-page-below-latest',
+  'sidebar': 'home-page-featured-left',
+  'homepage_sidebar': 'home-page-featured-left',
   'footer': 'homepage_above_footer',
-  'article content': 'article_within_content',
+  'article content': 'article-in-content',
+  'article_above_content': 'article-top',
+  'article_within_content': 'article-in-content',
+  'article_below_content': 'article-bottom',
+  'article_sidebar': 'article-sidebar',
 };
 
-export function normalizePlacement(pos: string): AdPlacementKey | string {
-  if (!pos) return 'homepage_top';
+export function normalizePlacement(pos: string): string {
+  if (!pos) return 'home-page-top';
   const clean = pos.toLowerCase().trim();
   if (ALIAS_MAP[clean]) {
     return ALIAS_MAP[clean];
   }
-  return pos;
+  return clean;
 }
 
 /**
@@ -179,7 +232,6 @@ export function normalizePlacement(pos: string): AdPlacementKey | string {
  * - Otherwise -> Active
  */
 export function computeAdStatus(ad: Partial<AdvertisementRecord>): AdStatus {
-  // Respect explicit pause / inactivation
   if (ad.status === 'Paused' || (ad.status as string) === 'Inactive') {
     return 'Paused';
   }
