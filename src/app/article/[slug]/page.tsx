@@ -402,9 +402,15 @@ export default function ArticleDetailPage({
           <article className="bg-white rounded-3xl border border-slate-200/90 p-6 md:p-12 shadow-sm space-y-6">
             {/* Lead Story Summary / Excerpt (when distinct from full content) */}
             {(() => {
+              if (post.type === 'PAGE') return null;
               const excerptText = (isDv ? post.excerptDv || post.metaDescDv : post.excerptEn || post.metaDescEn || post.excerptDv)?.trim() || '';
               const contentText = (isDv ? post.contentDv : post.contentEn || post.contentDv)?.trim() || '';
-              const hasDistinctExcerpt = excerptText && contentText && excerptText !== contentText;
+              const plainContent = contentText.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+              const hasDistinctExcerpt =
+                excerptText &&
+                plainContent &&
+                excerptText !== plainContent &&
+                !plainContent.startsWith(excerptText.replace(/\.\.\.$/, '').trim());
 
               if (!hasDistinctExcerpt) return null;
 
@@ -430,6 +436,23 @@ export default function ArticleDetailPage({
                   (isDv
                     ? post.contentDv || post.excerptDv || post.metaDescDv || post.contentEn || post.excerptEn
                     : post.contentEn || post.excerptEn || post.metaDescEn || post.contentDv || post.excerptDv) || '';
+
+                const isRichHtml = /<(p|div|h[1-6]|ul|ol|li|strong|b|em|i|a|br)\b/i.test(bodyText);
+                if (isRichHtml) {
+                  const sanitizedHtml = bodyText
+                    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+                    .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+                    .replace(/javascript:/gi, '');
+
+                  return (
+                    <div
+                      className={`[&_h1]:text-3xl [&_h1]:font-extrabold [&_h1]:my-4 [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:my-3 [&_h3]:text-xl [&_h3]:font-bold [&_h3]:my-2.5 [&_p]:mb-4 [&_ul]:list-disc [&_ul]:my-3 [&_ol]:list-decimal [&_ol]:my-3 [&_li]:my-1 [&_a]:text-sky-600 [&_a]:underline [&_b]:font-bold [&_strong]:font-bold [&_i]:italic [&_em]:italic ${
+                        isDv ? '[&_ul]:pr-6 [&_ol]:pr-6' : '[&_ul]:pl-6 [&_ol]:pl-6'
+                      }`}
+                      dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
+                    />
+                  );
+                }
 
                 const paragraphs = bodyText
                   .split('\n\n')

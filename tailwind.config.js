@@ -25,10 +25,10 @@ module.exports = {
         }
       },
       fontFamily: {
-        sans: ['Inter', 'Faruma', 'sans-serif'],
+        sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Faruma', 'sans-serif'],
         serif: ['Georgia', 'Cambria', 'Times New Roman', 'serif'],
-        thaana: ['Faruma', 'sans-serif'],
-        faruma: ['Faruma', 'sans-serif'],
+        thaana: ['Faruma', 'Inter', 'system-ui', 'sans-serif'],
+        faruma: ['Faruma', 'Inter', 'system-ui', 'sans-serif'],
       }
     },
   },

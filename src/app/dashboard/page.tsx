@@ -10,6 +10,7 @@ import {
   DEFAULT_ADMIN_LANG_SETTINGS,
 } from '@/lib/language-settings';
 import { MediaPickerModal, MediaAsset } from '@/components/MediaPickerModal';
+import { RichTextEditor } from '@/components/RichTextEditor';
 import { AdvertisementManagement } from './AdvertisementManagement';
 import {
   PLACEMENT_DEFINITIONS,
@@ -430,6 +431,47 @@ export default function DashboardPage() {
   const [editingPageModal, setEditingPageModal] = useState<CMSPostRecord | null>(null);
   const [isNewPageModal, setIsNewPageModal] = useState(false);
   const [pickerOpenForPage, setPickerOpenForPage] = useState(false);
+
+  // Simplified Page Editor Form State (Language, Name, Menu Position, Menu Name, Menu Order)
+  const [pageFormLang, setPageFormLang] = useState<'' | 'en' | 'dv'>('');
+  const [pageFormName, setPageFormName] = useState<string>('');
+  const [pageFormMenuPosition, setPageFormMenuPosition] = useState<'header' | 'footer' | 'none'>('header');
+  const [pageFormMenuName, setPageFormMenuName] = useState<string>('');
+  const [pageFormMenuOrder, setPageFormMenuOrder] = useState<number>(0);
+
+  useEffect(() => {
+    if (editingPageModal && editingPageModal.type === 'PAGE') {
+      if (activeSection !== 'pages') {
+        setActiveSection('pages');
+      }
+      if (isNewPageModal) {
+        setPageFormLang('');
+        setPageFormName('');
+        setPageFormMenuPosition('header');
+        setPageFormMenuName('');
+        setPageFormMenuOrder(0);
+      } else {
+        const savedMeta = (allSettings.page_menu_settings || {})[editingPageModal.id] || {};
+        setPageFormLang(
+          savedMeta.language === 'dv' || savedMeta.language === 'en'
+            ? savedMeta.language
+            : editingPageModal.titleEn
+              ? 'en'
+              : 'dv'
+        );
+        setPageFormName(savedMeta.name || editingPageModal.slug || '');
+        setPageFormMenuPosition(
+          savedMeta.menuPosition === 'footer' || savedMeta.menuPosition === 'none'
+            ? savedMeta.menuPosition
+            : editingPageModal.navVisibility === false
+              ? 'none'
+              : 'header'
+        );
+        setPageFormMenuName(savedMeta.menuName || '');
+        setPageFormMenuOrder(Number(savedMeta.menuOrder) || 0);
+      }
+    }
+  }, [editingPageModal?.id, editingPageModal?.type, isNewPageModal]);
 
   // Pages Management Section Enhancement State
   const [pageSearch, setPageSearch] = useState('');
@@ -2058,6 +2100,101 @@ export default function DashboardPage() {
         .replace(/\s+/g, '-')
         .replace(/-+/g, '-')
         .slice(0, 90);
+
+    // Simplified Page Save Flow (Language, Name, Title, Content, Status, Menu Position, Category, Menu Order)
+    if (editingPageModal.type === 'PAGE') {
+      const selectedLang: 'en' | 'dv' = pageFormLang === 'dv' ? 'dv' : 'en';
+      const activeTitle = (
+        selectedLang === 'dv' ? editingPageModal.titleDv : editingPageModal.titleEn
+      )?.trim() || editingPageModal.titleEn?.trim() || editingPageModal.titleDv?.trim() || '';
+
+      if (!activeTitle) {
+        notify('Page Title is required', 'warn');
+        return;
+      }
+
+      const activeContent = (
+        selectedLang === 'dv' ? editingPageModal.contentDv : editingPageModal.contentEn
+      ) || editingPageModal.contentEn || editingPageModal.contentDv || '';
+
+      const trimmedName = pageFormName.trim();
+      const autoSlug =
+        (!isNewPageModal && editingPageModal.slug?.trim()) ||
+        cleanSlug(trimmedName || activeTitle) ||
+        `page-${Date.now()}`;
+
+      const pageStatus = editingPageModal.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT';
+      const titleEn = selectedLang === 'en' ? activeTitle : (editingPageModal.titleEn?.trim() || activeTitle);
+      const titleDv = selectedLang === 'dv' ? activeTitle : (editingPageModal.titleDv?.trim() || activeTitle);
+      const contentEn = selectedLang === 'en' ? activeContent : (editingPageModal.contentEn?.trim() || activeContent);
+      const contentDv = selectedLang === 'dv' ? activeContent : (editingPageModal.contentDv?.trim() || activeContent);
+      const plainSummarySource = activeContent.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+      const excerptSummary = plainSummarySource.length > 250 ? `${plainSummarySource.slice(0, 250)}...` : plainSummarySource;
+
+      const payload = {
+        ...editingPageModal,
+        type: 'PAGE',
+        slug: autoSlug,
+        titleEn,
+        titleDv,
+        contentEn,
+        contentDv,
+        excerptEn: excerptSummary,
+        excerptDv: excerptSummary,
+        metaTitleEn: titleEn,
+        metaTitleDv: titleDv,
+        metaDescEn: excerptSummary,
+        metaDescDv: excerptSummary,
+        status: pageStatus,
+        statusEn: pageStatus,
+        statusDv: pageStatus,
+        categoryId: null,
+        parentId: null,
+        coverImage: null,
+        navVisibility: pageFormMenuPosition !== 'none',
+        useBuilder: false,
+      };
+
+      const method = isNewPageModal ? 'POST' : 'PATCH';
+      const url = isNewPageModal ? '/api/posts' : `/api/posts/${editingPageModal.id}`;
+
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (res.ok) {
+        const savedJson = await res.json().catch(() => ({}));
+        const savedId = savedJson.post?.id || editingPageModal.id;
+        if (savedId) {
+          const existingMeta = (allSettings.page_menu_settings || {}) as Record<string, any>;
+          const nextMeta = {
+            ...existingMeta,
+            [savedId]: {
+              language: selectedLang,
+              name: trimmedName || activeTitle,
+              menuPosition: pageFormMenuPosition,
+              menuName: pageFormMenuName.trim(),
+              menuOrder: Number(pageFormMenuOrder) || 0,
+            },
+          };
+          await fetch('/api/settings', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ _settingKey: 'page_menu_settings', ...nextMeta }),
+          }).catch(() => {});
+        }
+        setEditingPageModal(null);
+        setIsNewPageModal(false);
+        await loadDashboardData();
+        notify('Page saved successfully!');
+      } else {
+        const err = await res.json();
+        notify(err.error || 'Failed to save page', 'warn');
+      }
+      return;
+    }
 
     const autoSlug =
       editingPageModal.slug?.trim() ||
@@ -5932,6 +6069,9 @@ export default function DashboardPage() {
                 breaking: false,
                 memberOnly: false,
                 navVisibility: true,
+                categoryId: null,
+                parentId: null,
+                coverImage: null,
                 titleEn: '',
                 contentEn: '',
                 titleDv: '',
@@ -5942,6 +6082,214 @@ export default function DashboardPage() {
                 author: { id: user.id, name: user.name },
               });
             };
+
+            // Simplified Create / Edit Page View (Matching Reference Screenshots)
+            if (editingPageModal && editingPageModal.type === 'PAGE') {
+              const isPageDv = pageFormLang === 'dv';
+              const activeTitleVal = isPageDv
+                ? editingPageModal.titleDv || ''
+                : editingPageModal.titleEn || '';
+              const activeContentVal = isPageDv
+                ? editingPageModal.contentDv || ''
+                : editingPageModal.contentEn || '';
+
+              const setActiveTitleVal = (val: string) => {
+                setEditingPageModal((prev) =>
+                  prev
+                    ? isPageDv
+                      ? { ...prev, titleDv: val }
+                      : { ...prev, titleEn: val }
+                    : null
+                );
+              };
+
+              const setActiveContentVal = (val: string) => {
+                setEditingPageModal((prev) =>
+                  prev
+                    ? isPageDv
+                      ? { ...prev, contentDv: val }
+                      : { ...prev, contentEn: val }
+                    : null
+                );
+              };
+
+              return (
+                <div className="space-y-6" dir="ltr">
+                  {/* Top Bar: Create New Page / Edit Page + Back to Page List */}
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex items-center gap-2.5">
+                      <FileText className="w-5 h-5 text-slate-600" />
+                      <h1 className="text-lg font-semibold text-slate-800">
+                        {isNewPageModal ? 'Create New Page' : 'Edit Page'}
+                      </h1>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingPageModal(null);
+                        setIsNewPageModal(false);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 font-medium text-xs border border-blue-100 transition cursor-pointer"
+                    >
+                      <span>←</span>
+                      <span>Back to Page List</span>
+                    </button>
+                  </div>
+
+                  {/* Page Details Card */}
+                  <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+                    <div className="px-6 py-3.5 border-b border-slate-200 bg-slate-50/70">
+                      <h2 className="text-sm font-semibold text-blue-600">
+                        Page Details
+                      </h2>
+                    </div>
+
+                    <form onSubmit={handleSavePageModal} className="p-6 space-y-5">
+                      {/* Row 1: Language, Name, Title */}
+                      <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+                        <div className="md:col-span-2">
+                          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Language
+                          </label>
+                          <select
+                            value={pageFormLang}
+                            onChange={(e) => setPageFormLang(e.target.value as '' | 'en' | 'dv')}
+                            className="w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                          >
+                            <option value="">Select Language</option>
+                            <option value="en">English</option>
+                            <option value="dv">Dhivehi</option>
+                          </select>
+                        </div>
+
+                        <div className="md:col-span-4">
+                          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Name
+                          </label>
+                          <input
+                            type="text"
+                            value={pageFormName}
+                            onChange={(e) => setPageFormName(e.target.value)}
+                            placeholder="Name"
+                            className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                          />
+                        </div>
+
+                        <div className="md:col-span-6">
+                          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Title
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            dir={isPageDv ? 'rtl' : 'ltr'}
+                            value={activeTitleVal}
+                            onChange={(e) => setActiveTitleVal(e.target.value)}
+                            placeholder="Title"
+                            className={`w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition ${
+                              isPageDv ? 'font-thaana text-right' : ''
+                            }`}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Row 2: Rich Text Content Editor */}
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                          Content
+                        </label>
+                        <RichTextEditor
+                          key={`${editingPageModal.id || 'new'}-${isPageDv ? 'dv' : 'en'}`}
+                          value={activeContentVal}
+                          onChange={setActiveContentVal}
+                          dir={isPageDv ? 'rtl' : 'ltr'}
+                          isDhivehi={isPageDv}
+                          placeholder="Enter the content here"
+                        />
+                      </div>
+
+                      {/* Row 3: Status, Menu Position, Category, Menu Order */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Status
+                          </label>
+                          <select
+                            value={editingPageModal.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT'}
+                            onChange={(e) =>
+                              setEditingPageModal({
+                                ...editingPageModal,
+                                status: e.target.value,
+                                statusEn: e.target.value,
+                                statusDv: e.target.value,
+                              })
+                            }
+                            className="w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                          >
+                            <option value="DRAFT">Unpublished</option>
+                            <option value="PUBLISHED">Published</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Menu Position
+                          </label>
+                          <select
+                            value={pageFormMenuPosition}
+                            onChange={(e) =>
+                              setPageFormMenuPosition(e.target.value as 'header' | 'footer' | 'none')
+                            }
+                            className="w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                          >
+                            <option value="header">Header</option>
+                            <option value="footer">Footer</option>
+                            <option value="none">None</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Menu Name
+                          </label>
+                          <input
+                            type="text"
+                            value={pageFormMenuName}
+                            onChange={(e) => setPageFormMenuName(e.target.value)}
+                            placeholder="Menu Name"
+                            className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Menu Order
+                          </label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={pageFormMenuOrder}
+                            onChange={(e) => setPageFormMenuOrder(parseInt(e.target.value, 10) || 0)}
+                            className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Save Button */}
+                      <div className="pt-1">
+                        <button
+                          type="submit"
+                          className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-xs transition cursor-pointer"
+                        >
+                          Save
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              );
+            }
 
             return (
               <div className="space-y-6">
@@ -24336,8 +24684,8 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
         </main>
       </div>
 
-      {/* Page / Article Full Metadata, Hierarchy & Bilingual Editor Modal */}
-      {editingPageModal && (
+      {/* Article Full Metadata & Bilingual Editor Modal (Pages use the dedicated simplified view in the Pages section) */}
+      {editingPageModal && editingPageModal.type !== 'PAGE' && (
         <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto p-6 md:p-8 space-y-5">
             <div className="flex items-center justify-between border-b border-slate-200 pb-4">
@@ -24396,12 +24744,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
               </div>
 
               {/* Core Taxonomy & Status Row (URL Slug auto-generated behind the scenes) */}
-              <div
-                className={`grid gap-3 ${editingPageModal.type === 'PAGE'
-                  ? 'grid-cols-1 md:grid-cols-3'
-                  : 'grid-cols-1 md:grid-cols-2'
-                  }`}
-              >
+              <div className="grid gap-3 grid-cols-1 md:grid-cols-2">
                 {/* Category Selection */}
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">
@@ -24420,39 +24763,11 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                     <option value="">— {isDv ? 'ކެޓަގަރީއެއް ނެތް' : 'Uncategorized'} —</option>
                     {categories.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {isDv ? c.nameDv : c.nameEn} {c.nameDv && !isDv ? `(${c.nameDv})` : ''}
+                        {c.nameDv || c.nameEn}
                       </option>
                     ))}
                   </select>
                 </div>
-
-                {/* Parent Page (Hierarchy) only for PAGE types */}
-                {editingPageModal.type === 'PAGE' && (
-                  <div>
-                    <label className="font-bold text-slate-700 block mb-1">
-                      Parent Page (Hierarchy)
-                    </label>
-                    <select
-                      value={editingPageModal.parentId || ''}
-                      onChange={(e) =>
-                        setEditingPageModal({
-                          ...editingPageModal,
-                          parentId: e.target.value || null,
-                        })
-                      }
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
-                    >
-                      <option value="">— Top-Level (No Parent) —</option>
-                      {pagesOnly
-                        .filter((p) => p.id !== editingPageModal.id)
-                        .map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.titleEn} (/{p.slug})
-                          </option>
-                        ))}
-                    </select>
-                  </div>
-                )}
 
                 {/* Overall Status */}
                 <div>
