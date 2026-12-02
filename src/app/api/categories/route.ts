@@ -22,26 +22,36 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const { nameEn, nameDv, slug, descEn, descDv, color } = body;
-    if (!nameEn || !nameDv) {
-      return NextResponse.json({ error: 'Both English and Dhivehi names are required' }, { status: 400 });
+    const { name, displayName, nameEn, nameDv, slug } = body;
+    const finalName = String(name ?? nameEn ?? nameDv ?? '').trim();
+    const finalDisplayName = String(displayName ?? nameDv ?? finalName).trim() || finalName;
+
+    if (!finalName) {
+      return NextResponse.json({ error: 'Category name is required' }, { status: 400 });
     }
 
-    const cleanSlug =
-      (slug || nameEn)
+    const baseSlug =
+      String(slug || finalName)
         .toLowerCase()
         .replace(/[^a-z0-9\s-]/g, '')
         .trim()
-        .replace(/\s+/g, '-') || `cat-${Date.now()}`;
+        .replace(/\s+/g, '-')
+        .replace(/-+/g, '-') || `cat-${Date.now()}`;
+
+    let cleanSlug = baseSlug;
+    const existing = await prisma.category.findUnique({ where: { slug: cleanSlug } });
+    if (existing) {
+      cleanSlug = `${baseSlug}-${Math.floor(1000 + Math.random() * 9000)}`;
+    }
 
     const category = await prisma.category.create({
       data: {
         slug: cleanSlug,
-        nameEn,
-        nameDv,
-        descEn: descEn || null,
-        descDv: descDv || null,
-        color: color || '#0f172a',
+        nameEn: finalName,
+        nameDv: finalDisplayName,
+        descEn: null,
+        descDv: null,
+        color: '#0f172a',
       },
     });
 
@@ -60,25 +70,29 @@ export async function PATCH(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const { id, nameEn, nameDv, slug, descEn, descDv, color, order } = body;
+    const { id, name, displayName, nameEn, nameDv, order } = body;
     if (!id) {
       return NextResponse.json({ error: 'Category ID is required' }, { status: 400 });
     }
 
     const data: Record<string, any> = {};
-    if (nameEn !== undefined) data.nameEn = nameEn;
-    if (nameDv !== undefined) data.nameDv = nameDv;
-    if (descEn !== undefined) data.descEn = descEn || null;
-    if (descDv !== undefined) data.descDv = descDv || null;
-    if (color !== undefined) data.color = color;
-    if (order !== undefined) data.order = Number(order) || 0;
-    if (slug) {
-      data.slug = slug
-        .toLowerCase()
-        .replace(/[^a-z0-9\s-]/g, '')
-        .trim()
-        .replace(/\s+/g, '-');
+    const resolvedName = name !== undefined ? name : nameEn;
+    const resolvedDisplayName = displayName !== undefined ? displayName : nameDv;
+
+    if (resolvedName !== undefined) {
+      const trimmed = String(resolvedName).trim();
+      if (!trimmed) {
+        return NextResponse.json({ error: 'Category name is required' }, { status: 400 });
+      }
+      data.nameEn = trimmed;
+      if (resolvedDisplayName === undefined || !String(resolvedDisplayName).trim()) {
+        data.nameDv = trimmed;
+      }
     }
+    if (resolvedDisplayName !== undefined && String(resolvedDisplayName).trim()) {
+      data.nameDv = String(resolvedDisplayName).trim();
+    }
+    if (order !== undefined) data.order = Number(order) || 0;
 
     const category = await prisma.category.update({
       where: { id },

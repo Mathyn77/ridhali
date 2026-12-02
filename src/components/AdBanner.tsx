@@ -77,7 +77,7 @@ export function AdBanner({ position, className = '', hideOnMobile = false }: AdB
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ id: ad.id, type: 'impression' }),
-        }).catch(() => {});
+        }).catch(() => { });
       }
       return;
     }
@@ -91,7 +91,7 @@ export function AdBanner({ position, className = '', hideOnMobile = false }: AdB
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ id: ad.id, type: 'impression' }),
-          }).catch(() => {});
+          }).catch(() => { });
           observer.disconnect();
         }
       },
@@ -110,7 +110,7 @@ export function AdBanner({ position, className = '', hideOnMobile = false }: AdB
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: ad.id, type: 'click' }),
-      }).catch(() => {});
+      }).catch(() => { });
     }
   };
 
@@ -132,17 +132,15 @@ export function AdBanner({ position, className = '', hideOnMobile = false }: AdB
   return (
     <div
       ref={containerRef}
-      className={`w-full overflow-hidden transition-all ${
-        hideOnMobile ? 'hidden md:block' : ''
-      } ${className}`}
+      className={`w-full overflow-hidden transition-all ${hideOnMobile ? 'hidden md:block' : ''
+        } ${className}`}
       data-ad-placement={position}
       data-ad-id={ad.id}
     >
       {/* Sponsored / Advertisement Badge */}
       <div
-        className={`flex items-center justify-between text-[10px] text-slate-400 mb-1.5 px-1 font-mono uppercase tracking-widest ${
-          isDv ? 'font-thaana text-right flex-row-reverse' : 'text-left'
-        }`}
+        className={`flex items-center justify-between text-[10px] text-slate-400 mb-1.5 px-1 font-mono uppercase tracking-widest ${isDv ? 'font-thaana text-right flex-row-reverse' : 'text-left'
+          }`}
       >
         <span className="font-semibold text-slate-500">
           {isDv ? 'އިޝްތިހާރު' : 'Sponsored'}
@@ -160,9 +158,8 @@ export function AdBanner({ position, className = '', hideOnMobile = false }: AdB
         target={ad.targetBlank !== false ? '_blank' : '_self'}
         rel="noopener noreferrer sponsored"
         onClick={handleClick}
-        className={`block group relative overflow-hidden rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all duration-300 bg-slate-50 ${
-          isSidebar ? 'max-w-[340px] mx-auto' : 'w-full'
-        }`}
+        className={`block group relative overflow-hidden rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md transition-all duration-300 bg-slate-50 ${isSidebar ? 'max-w-[340px] mx-auto' : 'w-full'
+          }`}
       >
         <picture className="block w-full">
           {ad.mobileImageUrl && (
@@ -171,9 +168,8 @@ export function AdBanner({ position, className = '', hideOnMobile = false }: AdB
           <img
             src={desktopImage}
             alt={ad.title || 'Advertisement'}
-            className={`w-full h-auto mx-auto object-contain transition-transform duration-300 group-hover:scale-[1.008] ${
-              isSidebar ? 'max-h-[300px]' : 'max-h-[320px]'
-            }`}
+            className={`w-full h-auto mx-auto object-contain transition-transform duration-300 group-hover:scale-[1.008] ${isSidebar ? 'max-h-[300px]' : 'max-h-[320px]'
+              }`}
             loading="lazy"
           />
         </picture>

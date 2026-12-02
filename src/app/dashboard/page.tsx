@@ -1797,17 +1797,11 @@ export default function DashboardPage() {
   const handleSaveCategoryModal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingCategoryRecord) return;
-    const finalNameDv = editingCategoryRecord.nameDv.trim();
-    const finalNameEn = isContentEnglishEnabled
-      ? editingCategoryRecord.nameEn.trim()
-      : (editingCategoryRecord.nameEn.trim() || finalNameDv);
+    const finalName = editingCategoryRecord.nameEn.trim();
+    const finalDisplayName = editingCategoryRecord.nameDv.trim() || finalName;
 
-    if (!finalNameDv) {
-      notify(isDv ? 'ކެޓަގަރީގެ ނަން ލިޔުއްވާ' : 'Dhivehi category name is required', 'warn');
-      return;
-    }
-    if (isContentEnglishEnabled && !finalNameEn) {
-      notify('Both English and Dhivehi category names are required', 'warn');
+    if (!finalName) {
+      notify('Category Name is required', 'warn');
       return;
     }
 
@@ -1820,20 +1814,17 @@ export default function DashboardPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             id: editingCategoryRecord.id,
-            nameEn: finalNameEn,
-            nameDv: finalNameDv,
-            slug: editingCategoryRecord.slug,
-            descEn: editingCategoryRecord.descEn,
-            descDv: editingCategoryRecord.descDv,
-            color: editingCategoryRecord.color || '#0284c7',
-            order: Number(editingCategoryRecord.order) || 0,
+            name: finalName,
+            displayName: finalDisplayName,
+            nameEn: finalName,
+            nameDv: finalDisplayName,
           }),
         });
         if (res.ok) {
           setIsAddCategoryModalOpen(false);
           setEditingCategoryRecord(null);
           await loadDashboardData();
-          notify(isDv ? 'ކެޓަގަރީ އިޞްލާޙުކުރެވިއްޖެ!' : 'Category updated successfully!');
+          notify('Category updated successfully!');
         } else {
           const err = await res.json();
           notify(err.error || 'Failed to update category', 'warn');
@@ -1844,19 +1835,17 @@ export default function DashboardPage() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            nameEn: finalNameEn,
-            nameDv: finalNameDv,
-            slug: editingCategoryRecord.slug,
-            descEn: editingCategoryRecord.descEn,
-            descDv: editingCategoryRecord.descDv,
-            color: editingCategoryRecord.color || '#0284c7',
+            name: finalName,
+            displayName: finalDisplayName,
+            nameEn: finalName,
+            nameDv: finalDisplayName,
           }),
         });
         if (res.ok) {
           setIsAddCategoryModalOpen(false);
           setEditingCategoryRecord(null);
           await loadDashboardData();
-          notify(isDv ? 'ކެޓަގަރީ ކާމިޔާބުކަމާއެކު އުފައްދައިފި!' : 'Category created successfully!');
+          notify('Category created successfully!');
         } else {
           const err = await res.json();
           notify(err.error || 'Failed to create category', 'warn');
@@ -3077,26 +3066,29 @@ export default function DashboardPage() {
     }
   };
 
-  const handleSaveWebsiteLanguages = async (publish: boolean) => {
-    if (!websiteLangForm.dhivehiEnabled && !websiteLangForm.englishEnabled) {
-      notify('Safety Rule: At least one language must remain enabled on the public website', 'warn');
-      return;
-    }
-    if (websiteLangForm.defaultLanguage === 'dv' && !websiteLangForm.dhivehiEnabled) {
-      notify('Dhivehi is set as default but is disabled. Enable it or change default first.', 'warn');
-      return;
-    }
-    if (websiteLangForm.defaultLanguage === 'en' && !websiteLangForm.englishEnabled) {
-      notify('English is set as default but is disabled. Enable it or change default first.', 'warn');
-      return;
-    }
+  const handleSaveWebsiteLanguages = async (publish: boolean, silent = false) => {
+    const selectedLang: 'en' | 'dv' = websiteLangForm.defaultLanguage === 'dv' ? 'dv' : 'en';
+    const isSelectedDv = selectedLang === 'dv';
+    const activeFont = isSelectedDv ? 'Faruma, sans-serif' : 'Inter, system-ui, sans-serif';
 
     setSavingLang(true);
     try {
-      const payload = {
+      const nowIso = new Date().toISOString();
+      const payload: WebsiteLanguageSettings = {
         ...websiteLangForm,
-        publishedAt: publish ? new Date().toISOString() : websiteLangForm.publishedAt,
-        updatedAt: new Date().toISOString(),
+        dhivehiEnabled: true,
+        englishEnabled: true,
+        defaultLanguage: selectedLang,
+        direction: isSelectedDv ? 'rtl' : 'ltr',
+        showSwitcher: false,
+        fontDhivehi: websiteLangForm.fontDhivehi || 'Faruma, sans-serif',
+        fontEnglish: websiteLangForm.fontEnglish || 'Inter, system-ui, sans-serif',
+        fontHeadings: activeFont,
+        fontBody: activeFont,
+        fontNav: activeFont,
+        fontButtons: activeFont,
+        publishedAt: publish ? nowIso : websiteLangForm.publishedAt,
+        updatedAt: nowIso,
       };
       const res = await fetch('/api/settings', {
         method: 'PUT',
@@ -3104,13 +3096,20 @@ export default function DashboardPage() {
         body: JSON.stringify({ _settingKey: 'website_languages', ...payload }),
       });
       if (res.ok) {
+        setWebsiteLangForm(payload);
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('ridhali_website_lang', selectedLang);
+          localStorage.setItem('ridhali_website_lang_ts', String(Date.parse(nowIso)));
+        }
         await refreshLanguageSettings();
-        await loadDashboardData();
-        notify(
-          publish
-            ? (isDv ? 'ވެބްސައިޓްގެ ބަހުގެ ސެޓިންގްސް ޝާއިޢުކުރެވިއްޖެ' : 'Public Website Language Settings Published!')
-            : (isDv ? 'ވެބްސައިޓްގެ ބަހުގެ ސެޓިންގްސް ރައްކާކުރެވިއްޖެ' : 'Saved Website Language Settings draft')
-        );
+        if (!silent) {
+          await loadDashboardData();
+          notify(
+            isDv
+              ? 'ވެބްސައިޓްގެ ބަހުގެ ސެޓިންގްސް ރައްކާކުރެވިއްޖެ'
+              : 'Public Website language settings saved!'
+          );
+        }
       } else {
         const err = await res.json();
         notify(err.error || 'Failed to save website language settings', 'warn');
@@ -3122,26 +3121,29 @@ export default function DashboardPage() {
     }
   };
 
-  const handleSaveAdminLanguages = async (apply: boolean) => {
-    if (!adminLangForm.englishEnabled && !adminLangForm.dhivehiEnabled) {
-      notify('Safety Rule: At least one language must remain enabled in the administration dashboard', 'warn');
-      return;
-    }
-    if (adminLangForm.defaultLanguage === 'en' && !adminLangForm.englishEnabled) {
-      notify('English is set as default but is disabled. Enable it or change default first.', 'warn');
-      return;
-    }
-    if (adminLangForm.defaultLanguage === 'dv' && !adminLangForm.dhivehiEnabled) {
-      notify('Dhivehi is set as default but is disabled. Enable it or change default first.', 'warn');
-      return;
-    }
+  const handleSaveAdminLanguages = async (apply: boolean, silent = false) => {
+    const selectedLang: 'en' | 'dv' = adminLangForm.defaultLanguage === 'dv' ? 'dv' : 'en';
+    const isSelectedDv = selectedLang === 'dv';
+    const activeFont = isSelectedDv ? 'Faruma, sans-serif' : 'Inter, system-ui, sans-serif';
 
     setSavingLang(true);
     try {
-      const payload = {
+      const nowIso = new Date().toISOString();
+      const payload: AdminLanguageSettings = {
         ...adminLangForm,
-        appliedAt: apply ? new Date().toISOString() : adminLangForm.appliedAt,
-        updatedAt: new Date().toISOString(),
+        englishEnabled: true,
+        dhivehiEnabled: true,
+        defaultLanguage: selectedLang,
+        direction: isSelectedDv ? 'rtl' : 'ltr',
+        showSwitcher: true,
+        fontEnglish: adminLangForm.fontEnglish || 'Inter, system-ui, sans-serif',
+        fontDhivehi: adminLangForm.fontDhivehi || 'Faruma, sans-serif',
+        fontHeadings: activeFont,
+        fontBody: activeFont,
+        fontNav: activeFont,
+        fontButtons: activeFont,
+        appliedAt: apply ? nowIso : adminLangForm.appliedAt,
+        updatedAt: nowIso,
       };
       const res = await fetch('/api/settings', {
         method: 'PUT',
@@ -3149,13 +3151,20 @@ export default function DashboardPage() {
         body: JSON.stringify({ _settingKey: 'admin_languages', ...payload }),
       });
       if (res.ok) {
+        setAdminLangForm(payload);
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('ridhali_admin_lang', selectedLang);
+          localStorage.setItem('ridhali_admin_lang_ts', String(Date.parse(nowIso)));
+        }
         await refreshLanguageSettings();
-        await loadDashboardData();
-        notify(
-          apply
-            ? (isDv ? 'އެޑްމިން ބަހުގެ ސެޓިންގްސް ކާމިޔާބުކަމާއެކު އެޕްލައިކުރެވިއްޖެ' : 'Admin Language Settings Applied to Dashboard!')
-            : (isDv ? 'އެޑްމިން ބަހުގެ ސެޓިންގްސް ރައްކާކުރެވިއްޖެ' : 'Saved Admin Language Settings')
-        );
+        if (!silent) {
+          await loadDashboardData();
+          notify(
+            isSelectedDv
+              ? 'އެޑްމިން ބަހުގެ ސެޓިންގްސް ރައްކާކުރެވިއްޖެ'
+              : 'Admin Dashboard language settings saved!'
+          );
+        }
       } else {
         const err = await res.json();
         notify(err.error || 'Failed to save admin language settings', 'warn');
@@ -7703,22 +7712,107 @@ export default function DashboardPage() {
               },
             ];
 
+            // Add / Edit Category View (Clean Reference Layout)
+            if (isAddCategoryModalOpen && editingCategoryRecord) {
+              return (
+                <div className="space-y-6" dir="ltr">
+                  {/* Top Bar: Title & Back to Category List */}
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-4 h-4 rounded-full border-2 border-slate-500 inline-block shrink-0" />
+                      <h1 className="text-lg font-semibold text-slate-800">
+                        {editingCategoryRecord.id ? 'Edit Category' : 'Add New Category'}
+                      </h1>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsAddCategoryModalOpen(false);
+                        setEditingCategoryRecord(null);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 font-medium text-xs border border-blue-100 transition cursor-pointer"
+                    >
+                      <span>←</span>
+                      <span>Back to Category List</span>
+                    </button>
+                  </div>
+
+                  {/* Category Details Card */}
+                  <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+                    <div className="px-6 py-3.5 border-b border-slate-200 bg-slate-50/70">
+                      <h2 className="text-sm font-semibold text-blue-600">
+                        Category Details
+                      </h2>
+                    </div>
+
+                    <form onSubmit={handleSaveCategoryModal} className="p-6 space-y-5">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Name
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={editingCategoryRecord.nameEn}
+                            onChange={(e) =>
+                              setEditingCategoryRecord((prev) =>
+                                prev ? { ...prev, nameEn: e.target.value } : null
+                              )
+                            }
+                            placeholder="Name"
+                            className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Display Name
+                          </label>
+                          <input
+                            type="text"
+                            value={editingCategoryRecord.nameDv}
+                            onChange={(e) =>
+                              setEditingCategoryRecord((prev) =>
+                                prev ? { ...prev, nameDv: e.target.value } : null
+                              )
+                            }
+                            placeholder="Display Name"
+                            className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <button
+                          type="submit"
+                          disabled={savingCategory}
+                          className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-sm shadow-xs transition cursor-pointer"
+                        >
+                          {savingCategory ? 'Saving...' : 'Save'}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              );
+            }
+
             return (
-              <div className="space-y-6">
-                {/* 1. Page Header (Icon in dark square, Titles, Blue Add Category button) */}
+              <div className="space-y-6" dir="ltr">
+                {/* 1. Page Header */}
                 <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
                   <div className="flex items-center gap-3.5">
                     <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-md shrink-0">
                       <FolderTree className="w-6 h-6 text-sky-400" />
                     </div>
                     <div>
-                      <h1 className={`text-xl sm:text-2xl font-black text-slate-900 tracking-tight ${isDv ? 'thaana-heading' : ''}`}>
-                        {isDv ? 'ކެޓަގަރީތަކާއި ބައިތައް' : 'Categories'}
+                      <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                        Categories
                       </h1>
                       <p className="text-xs text-slate-500 font-medium">
-                        {isDv
-                          ? 'ލިޔުންތަކާއި ޚަބަރުތައް ވަކިވަކި ބައިތަކަށް އިންތިޒާމުކުރުން.'
-                          : 'Organize your articles with categories'}
+                        Organize your articles with categories
                       </p>
                     </div>
                   </div>
@@ -7726,99 +7820,15 @@ export default function DashboardPage() {
                   <button
                     type="button"
                     onClick={openAddCategoryModal}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm hover:shadow transition"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm hover:shadow transition cursor-pointer"
                   >
-                    <span>{isDv ? 'އައު ކެޓަގަރީއެއް އިތުރުކުރޭ' : 'Add New Category'}</span>
+                    <span>Add New Category</span>
                   </button>
                 </div>
 
-                {/* 2. Category Statistics Cards (Row of 4 Cards) */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {/* Total Categories */}
-                  <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm hover:shadow transition flex items-center justify-between">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                        <Folder className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-semibold text-slate-500">
-                          {isDv ? 'ޖުމްލަ ކެޓަގަރީ' : 'Total Categories'}
-                        </div>
-                        <div className="text-2xl font-black text-slate-900 font-mono tracking-tight">
-                          {totalCategoriesCount}
-                        </div>
-                      </div>
-                    </div>
-                    <span className="text-[11px] font-bold text-emerald-600 flex items-center gap-0.5 bg-emerald-50 px-2 py-0.5 rounded-full">
-                      ↑ 1
-                    </span>
-                  </div>
-
-                  {/* Used Categories */}
-                  <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm hover:shadow transition flex items-center justify-between">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center shrink-0">
-                        <FolderCheck className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-semibold text-slate-500">
-                          {isDv ? 'ބޭނުންކުރެވިފައިވާ ބައިތައް' : 'Used Categories'}
-                        </div>
-                        <div className="text-2xl font-black text-slate-900 font-mono tracking-tight">
-                          {usedCategoriesCount}
-                        </div>
-                      </div>
-                    </div>
-                    <span className="text-[11px] font-bold text-slate-500 flex items-center gap-0.5 bg-slate-100 px-2 py-0.5 rounded-full">
-                      ↑ 0
-                    </span>
-                  </div>
-
-                  {/* Total Articles */}
-                  <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm hover:shadow transition flex items-center justify-between">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
-                        <FileText className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-semibold text-slate-500">
-                          {isDv ? 'ޖުމްލަ ލިޔުންތައް' : 'Total Articles'}
-                        </div>
-                        <div className="text-2xl font-black text-slate-900 font-mono tracking-tight">
-                          {totalArticlesInCategoriesCount}
-                        </div>
-                      </div>
-                    </div>
-                    <span className="text-[11px] font-bold text-emerald-600 flex items-center gap-0.5 bg-emerald-50 px-2 py-0.5 rounded-full">
-                      ↑ 12%
-                    </span>
-                  </div>
-
-                  {/* Featured Categories */}
-                  <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm hover:shadow transition flex items-center justify-between">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                        <Star className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-semibold text-slate-500">
-                          {isDv ? 'ޚާއްޞަ ކެޓަގަރީތައް' : 'Featured Categories'}
-                        </div>
-                        <div className="text-2xl font-black text-slate-900 font-mono tracking-tight">
-                          {featuredCategoriesCount}
-                        </div>
-                      </div>
-                    </div>
-                    <span className="text-[11px] font-bold text-slate-500 flex items-center gap-0.5 bg-slate-100 px-2 py-0.5 rounded-full">
-                      ↑ 0
-                    </span>
-                  </div>
-                </div>
-
-                {/* 3. Search and Filtering Toolbar */}
+                {/* 2. Search Toolbar */}
                 <div className="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-sm flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[280px]">
-                    {/* Search Input */}
+                  <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[240px]">
                     <div className="relative flex-1 min-w-[200px]">
                       <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
@@ -7828,12 +7838,11 @@ export default function DashboardPage() {
                           setCategorySearch(e.target.value);
                           setCategoryPage(1);
                         }}
-                        placeholder={isDv ? 'ކެޓަގަރީ ހޯއްދަވާ...' : 'Search categories...'}
+                        placeholder="Search categories..."
                         className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white focus:border-blue-500 text-xs font-medium focus:outline-none transition"
                       />
                     </div>
 
-                    {/* Status Dropdown */}
                     <select
                       value={categoryStatusFilter}
                       onChange={(e) => {
@@ -7842,37 +7851,13 @@ export default function DashboardPage() {
                       }}
                       className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-xs font-medium text-slate-700 focus:outline-none"
                     >
-                      <option value="ALL">{isDv ? 'ހުރިހާ ޙާލަތެއް' : 'All Status'}</option>
-                      <option value="ACTIVE">{isDv ? 'ބޭނުންކުރެވިފައިވާ' : 'Active (Published)'}</option>
-                      <option value="UNUSED">{isDv ? 'ޑްރާފްޓް / ހުސް' : 'Draft (Unused)'}</option>
-                    </select>
-
-                    {/* Language Dropdown */}
-                    <select
-                      value={categoryLangFilter}
-                      onChange={(e) => {
-                        setCategoryLangFilter(e.target.value as any);
-                        setCategoryPage(1);
-                      }}
-                      className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-xs font-medium text-slate-700 focus:outline-none"
-                    >
-                      <option value="ALL">{isDv ? 'ހުރިހާ ބަހެއް' : 'All Languages'}</option>
-                      <option value="DV">{isDv ? 'ދިވެހި އެކަނި' : 'Dhivehi'}</option>
-                      <option value="EN">{isDv ? 'އިނގިރޭސި & ދިވެހި' : 'English & Dhivehi'}</option>
+                      <option value="ALL">All Status</option>
+                      <option value="ACTIVE">Used</option>
+                      <option value="UNUSED">Unused</option>
                     </select>
                   </div>
 
-                  {/* Filter and Reset Buttons */}
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setCategoryPage(1)}
-                      className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition"
-                    >
-                      <Filter className="w-3.5 h-3.5" />
-                      <span>{isDv ? 'ފިލްޓަރު' : 'Filter'}</span>
-                    </button>
-
+                  {categorySearch || categoryStatusFilter !== 'ALL' ? (
                     <button
                       type="button"
                       onClick={() => {
@@ -7881,697 +7866,171 @@ export default function DashboardPage() {
                         setCategoryLangFilter('ALL');
                         setCategoryPage(1);
                       }}
-                      className="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-semibold text-xs transition"
+                      className="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-semibold text-xs transition cursor-pointer"
                     >
-                      {isDv ? 'ރީސެޓް' : 'Reset'}
+                      Reset
                     </button>
-                  </div>
+                  ) : null}
                 </div>
 
                 {/* Bulk Actions Notification Bar */}
                 {selectedCategoryIds.length > 0 && (
                   <div className="bg-sky-50 border border-sky-200 p-3 rounded-2xl flex items-center justify-between text-xs animate-in fade-in">
                     <span className="font-bold text-sky-900">
-                      {selectedCategoryIds.length} {isDv ? 'ކެޓަގަރީ ނެގިފައި' : 'categories selected'}
+                      {selectedCategoryIds.length} categories selected
                     </span>
                     <button
                       type="button"
                       onClick={handleBulkDeleteSelected}
-                      className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm flex items-center gap-1.5"
+                      className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm flex items-center gap-1.5 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      <span>{isDv ? 'ނެގިފައިވާ ބައިތައް ފޮހެލާ' : 'Delete Selected'}</span>
+                      <span>Delete Selected</span>
                     </button>
                   </div>
                 )}
 
-                {/* 4. Main Workspace Grid (Left 9 cols Table, Right 3 cols Sidebar) */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                  {/* Left Column (9 cols): Categories Management Table */}
-                  <div className="lg:col-span-9 bg-white rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
-                    <div className="overflow-x-auto min-h-[380px] pb-28">
-                      <table className="w-full text-left border-collapse text-xs">
-                        <thead>
-                          <tr className="border-b border-slate-200/80 bg-slate-50/60 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
-                            <th className="py-3 px-3.5 w-10 text-center">
-                              <input
-                                type="checkbox"
-                                checked={isAllPagedSelected}
-                                onChange={toggleSelectAllPaged}
-                                className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                              />
-                            </th>
-                            <th className="py-3 px-3 w-16 text-center">{isDv ? 'ތަޞްވީރު' : 'Image'}</th>
-                            <th className="py-3 px-4">{isDv ? 'ކެޓަގަރީގެ ނަން' : 'Category Name'}</th>
-                            <th className="py-3 px-4">{isDv ? 'ތަފްޞީލު' : 'Description'}</th>
-                            <th className="py-3 px-3 text-center">{isDv ? 'ލިޔުން' : 'Articles'}</th>
-                            <th className="py-3 px-3 text-center">{isDv ? 'ޙާލަތު' : 'Status'}</th>
-                            <th className="py-3 px-4 text-right">{isDv ? 'ޢަމަލު' : 'Actions'}</th>
+                {/* 3. Categories Table */}
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-200/80 bg-slate-50/60 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
+                          <th className="py-3 px-4 w-10 text-center">
+                            <input
+                              type="checkbox"
+                              checked={isAllPagedSelected}
+                              onChange={toggleSelectAllPaged}
+                              className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                            />
+                          </th>
+                          <th className="py-3 px-4">Name</th>
+                          <th className="py-3 px-4">Display Name</th>
+                          <th className="py-3 px-4 text-center">Articles</th>
+                          <th className="py-3 px-4 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {pagedCategories.length === 0 ? (
+                          <tr>
+                            <td colSpan={5} className="py-16 text-center space-y-3">
+                              <div className="w-12 h-12 rounded-2xl bg-slate-50 text-slate-400 flex items-center justify-center mx-auto">
+                                <FolderTree className="w-6 h-6" />
+                              </div>
+                              <div className="text-sm font-bold text-slate-700">
+                                No categories found
+                              </div>
+                              <p className="text-xs text-slate-400 max-w-sm mx-auto">
+                                Create a new category using the Add New Category button above.
+                              </p>
+                            </td>
                           </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {pagedCategories.length === 0 ? (
-                            <tr>
-                              <td colSpan={7} className="py-16 text-center space-y-3">
-                                <div className="w-12 h-12 rounded-2xl bg-slate-50 text-slate-400 flex items-center justify-center mx-auto">
-                                  <FolderTree className="w-6 h-6" />
-                                </div>
-                                <div className="text-sm font-bold text-slate-700">
-                                  {isDv ? 'އެއްވެސް ކެޓަގަރީއެއް ނުފެނުނު' : 'No categories found'}
-                                </div>
-                                <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                                  {isDv
-                                    ? 'ހޯއްދެވި ޝަރުޠުތަކަށް އެއްވެސް ބައެއް ނުފެނުނެވެ. ނުވަތަ އައު ކެޓަގަރީއެއް އިތުރުކުރައްވާ.'
-                                    : 'Try adjusting your search or filters, or create a new category using the button above.'}
-                                </p>
-                              </td>
-                            </tr>
-                          ) : (
-                            pagedCategories.map((c, cIdx) => {
-                              const isSelected = selectedCategoryIds.includes(c.id);
-                              const postCount = c._count?.posts ?? 0;
-                              const isPublished = postCount > 0 || (c.order ?? 0) > 0;
-                              const isLastRows = cIdx >= Math.max(1, pagedCategories.length - 2);
+                        ) : (
+                          pagedCategories.map((c) => {
+                            const isSelected = selectedCategoryIds.includes(c.id);
+                            const postCount = c._count?.posts ?? 0;
 
-                              return (
-                                <tr
-                                  key={c.id}
-                                  className={`transition hover:bg-slate-50/80 ${categoryDropdownOpenId === c.id ? 'relative z-30' : ''
-                                    } ${isSelected ? 'bg-blue-50/40' : ''}`}
-                                >
-                                  {/* Checkbox */}
-                                  <td className="py-3 px-3.5 text-center">
-                                    <input
-                                      type="checkbox"
-                                      checked={isSelected}
-                                      onChange={() => toggleSelectCategory(c.id)}
-                                      className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                                    />
-                                  </td>
+                            return (
+                              <tr
+                                key={c.id}
+                                className={`transition hover:bg-slate-50/80 ${isSelected ? 'bg-blue-50/40' : ''}`}
+                              >
+                                <td className="py-3.5 px-4 text-center">
+                                  <input
+                                    type="checkbox"
+                                    checked={isSelected}
+                                    onChange={() => toggleSelectCategory(c.id)}
+                                    className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                                  />
+                                </td>
 
-                                  {/* Image / Color Accent Thumbnail */}
-                                  <td className="py-3 px-3 text-center">
-                                    <div
-                                      className="w-12 h-8 rounded-lg mx-auto flex items-center justify-center shadow-xs border border-slate-200/60 overflow-hidden relative"
-                                      style={{
-                                        background: `linear-gradient(135deg, ${c.color || '#0284c7'} 0%, #0f172a 100%)`,
-                                      }}
+                                <td className="py-3.5 px-4 font-bold text-slate-900 text-xs">
+                                  {c.nameEn || c.nameDv}
+                                </td>
+
+                                <td className="py-3.5 px-4 font-medium text-slate-700 text-xs">
+                                  {c.nameDv || c.nameEn}
+                                </td>
+
+                                <td className="py-3.5 px-4 text-center">
+                                  <span className="font-mono font-bold text-slate-800 text-xs">
+                                    {postCount}
+                                  </span>
+                                </td>
+
+                                <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                                  <div className="inline-flex items-center gap-2 justify-end">
+                                    <button
+                                      type="button"
+                                      onClick={() => openEditCategoryModal(c)}
+                                      className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs shadow-2xs transition cursor-pointer"
                                     >
-                                      <span className="text-[10px] font-black text-white/90 uppercase tracking-wider">
-                                        {c.nameEn?.slice(0, 2) || c.nameDv?.slice(0, 2) || 'CT'}
-                                      </span>
-                                    </div>
-                                  </td>
-
-                                  {/* Category Name */}
-                                  <td className="py-3 px-4">
-                                    <div className="font-bold text-slate-900 text-xs">
-                                      {c.nameEn || c.nameDv}
-                                    </div>
-                                    <div className="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">
-                                      <span className="font-thaana font-semibold text-slate-600" dir="rtl">
-                                        {c.nameDv}
-                                      </span>
-                                      <span>•</span>
-                                      <span className="font-mono text-[10px] text-slate-400">
-                                        /category/{c.slug}
-                                      </span>
-                                    </div>
-                                  </td>
-
-                                  {/* Description */}
-                                  <td className="py-3 px-4 max-w-xs">
-                                    <div className="text-[11px] text-slate-500 line-clamp-1">
-                                      {c.descEn || c.descDv || `${c.nameEn || c.nameDv} news, stories and updates...`}
-                                    </div>
-                                  </td>
-
-                                  {/* Articles count */}
-                                  <td className="py-3 px-3 text-center">
-                                    <span className="font-mono font-bold text-slate-800 text-xs">
-                                      {postCount}
-                                    </span>
-                                  </td>
-
-                                  {/* Status */}
-                                  <td className="py-3 px-3 text-center">
-                                    <span
-                                      className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${isPublished
-                                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                        : 'bg-sky-50 text-sky-700 border border-sky-200'
-                                        }`}
+                                      Edit
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteCategory(c.id, c.nameEn || c.nameDv)}
+                                      className="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold text-xs transition cursor-pointer"
                                     >
-                                      {isPublished ? 'Published' : 'Draft'}
-                                    </span>
-                                  </td>
-
-                                  {/* Actions */}
-                                  <td className="py-3 px-4 text-right whitespace-nowrap">
-                                    <div className="inline-flex items-center gap-2 justify-end relative">
-                                      <button
-                                        type="button"
-                                        onClick={() => openEditCategoryModal(c)}
-                                        className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs shadow-xs transition"
-                                      >
-                                        {isDv ? 'އިޞްލާޙު' : 'Edit'}
-                                      </button>
-
-                                      {/* Three-Dot Menu Trigger */}
-                                      <div className="relative" data-category-dropdown="true">
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            setCategoryDropdownOpenId((prev) =>
-                                              prev === c.id ? null : c.id
-                                            )
-                                          }
-                                          className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition"
-                                        >
-                                          <MoreVertical className="w-4 h-4" />
-                                        </button>
-
-                                        {/* Dropdown Menu */}
-                                        {categoryDropdownOpenId === c.id && (
-                                          <div className={`absolute z-50 w-48 bg-white rounded-2xl shadow-2xl border border-slate-200 py-1.5 text-xs text-left animate-in fade-in ${isLastRows ? 'bottom-full mb-1.5 origin-bottom-right' : 'top-full mt-1.5 origin-top-right'
-                                            } ${isDv ? 'left-0 text-right origin-bottom-left' : 'right-0 text-left'}`}>
-                                            <Link
-                                              href={`/category/${c.slug}`}
-                                              target="_blank"
-                                              onClick={() => setCategoryDropdownOpenId(null)}
-                                              className="flex items-center gap-2 px-3 py-2 text-slate-700 hover:bg-slate-50 transition"
-                                            >
-                                              <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
-                                              <span>{isDv ? 'ސައިޓުން ބައްލަވާ' : 'View Public Archive'}</span>
-                                            </Link>
-
-                                            <button
-                                              type="button"
-                                              onClick={() => {
-                                                setCategoryDropdownOpenId(null);
-                                                openEditCategoryModal(c);
-                                              }}
-                                              className="w-full flex items-center gap-2 px-3 py-2 text-slate-700 hover:bg-slate-50 transition text-left"
-                                            >
-                                              <Edit3 className="w-3.5 h-3.5 text-slate-400" />
-                                              <span>{isDv ? 'ބައި އިޞްލާޙުކުރޭ' : 'Edit Category'}</span>
-                                            </button>
-
-                                            <button
-                                              type="button"
-                                              onClick={() => {
-                                                setCategoryDropdownOpenId(null);
-                                                handleDuplicateCategory(c);
-                                              }}
-                                              className="w-full flex items-center gap-2 px-3 py-2 text-slate-700 hover:bg-slate-50 transition text-left"
-                                            >
-                                              <Copy className="w-3.5 h-3.5 text-slate-400" />
-                                              <span>{isDv ? 'ޑިއުޕްލިކޭޓް' : 'Duplicate Category'}</span>
-                                            </button>
-
-                                            <div className="border-t border-slate-100 my-1" />
-
-                                            <button
-                                              type="button"
-                                              onClick={() => {
-                                                setCategoryDropdownOpenId(null);
-                                                handleDeleteCategory(c.id, isDv ? c.nameDv : c.nameEn);
-                                              }}
-                                              className="w-full flex items-center gap-2 px-3 py-2 text-rose-600 hover:bg-rose-50 transition text-left"
-                                            >
-                                              <Trash2 className="w-3.5 h-3.5" />
-                                              <span>{isDv ? 'ފޮހެލާ' : 'Delete Category'}</span>
-                                            </button>
-                                          </div>
-                                        )}
-                                      </div>
-                                    </div>
-                                  </td>
-                                </tr>
-                              );
-                            })
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    {/* Pagination Bar */}
-                    <div className="p-3.5 border-t border-slate-200/80 bg-slate-50/40 flex flex-wrap items-center justify-between gap-3 text-xs">
-                      <div className="text-slate-500 font-medium">
-                        Showing {filteredCategories.length > 0 ? startIdx + 1 : 0} to{' '}
-                        {Math.min(endIdx, filteredCategories.length)} of {filteredCategories.length}{' '}
-                        categories
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          disabled={currentCategoryPage <= 1}
-                          onClick={() => setCategoryPage((p) => Math.max(1, p - 1))}
-                          className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 disabled:opacity-40 transition"
-                        >
-                          <ChevronLeft className="w-4 h-4" />
-                        </button>
-
-                        {Array.from({ length: totalCategoryPages }).map((_, idx) => {
-                          const pageNum = idx + 1;
-                          const isActive = pageNum === currentCategoryPage;
-                          return (
-                            <button
-                              key={pageNum}
-                              type="button"
-                              onClick={() => setCategoryPage(pageNum)}
-                              className={`w-7 h-7 rounded-lg text-xs font-bold transition ${isActive
-                                ? 'bg-blue-600 text-white shadow-xs'
-                                : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-                                }`}
-                            >
-                              {pageNum}
-                            </button>
-                          );
-                        })}
-
-                        <button
-                          type="button"
-                          disabled={currentCategoryPage >= totalCategoryPages}
-                          onClick={() => setCategoryPage((p) => Math.min(totalCategoryPages, p + 1))}
-                          className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 disabled:opacity-40 transition"
-                        >
-                          <ChevronRight className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
+                                      Delete
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
                   </div>
 
-                  {/* Right Column (3 cols): Quick Actions & Category Tree */}
-                  <div className="lg:col-span-3 space-y-6">
-                    {/* Quick Actions Card */}
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-3.5">
-                      <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
-                        {isDv ? 'އަވަސް ޢަމަލުތައް' : 'Quick Actions'}
-                      </h3>
-
-                      <div className="space-y-1.5">
-                        <button
-                          type="button"
-                          onClick={openAddCategoryModal}
-                          className="w-full flex items-center gap-3 p-2.5 rounded-xl text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition text-xs font-semibold group text-left"
-                        >
-                          <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                            <Folder className="w-4 h-4" />
-                          </div>
-                          <span>{isDv ? 'އައު ކެޓަގަރީއެއް' : 'Add New Category'}</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setActiveSection('media')}
-                          className="w-full flex items-center gap-3 p-2.5 rounded-xl text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition text-xs font-semibold group text-left"
-                        >
-                          <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                            <ImageIcon className="w-4 h-4" />
-                          </div>
-                          <span>{isDv ? 'މީޑިއާ ލައިބްރަރީ' : 'Manage Media'}</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setActiveSection('posts')}
-                          className="w-full flex items-center gap-3 p-2.5 rounded-xl text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition text-xs font-semibold group text-left"
-                        >
-                          <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                            <FileText className="w-4 h-4" />
-                          </div>
-                          <span>{isDv ? 'ހުރިހާ ލިޔުންތައް' : 'View All Articles'}</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsNewPageModal(true);
-                            setEditingPageModal({
-                              id: '',
-                              slug: '',
-                              type: 'PAGE',
-                              status: 'DRAFT',
-                              statusEn: 'DRAFT',
-                              statusDv: 'DRAFT',
-                              featured: false,
-                              breaking: false,
-                              memberOnly: false,
-                              navVisibility: true,
-                              titleEn: '',
-                              contentEn: '',
-                              titleDv: '',
-                              contentDv: '',
-                              useBuilder: false,
-                              views: 0,
-                              updatedAt: new Date().toISOString(),
-                              author: { id: user.id, name: user.name },
-                            });
-                            setActiveSection('pages');
-                          }}
-                          className="w-full flex items-center gap-3 p-2.5 rounded-xl text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition text-xs font-semibold group text-left"
-                        >
-                          <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                            <FileSpreadsheet className="w-4 h-4" />
-                          </div>
-                          <span>{isDv ? 'ޞަފްޙާއެއް އުފައްދާ' : 'Create Page'}</span>
-                        </button>
-                      </div>
+                  {/* Pagination Bar */}
+                  <div className="p-3.5 border-t border-slate-200/80 bg-slate-50/40 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="text-slate-500 font-medium">
+                      Showing {filteredCategories.length > 0 ? startIdx + 1 : 0} to{' '}
+                      {Math.min(endIdx, filteredCategories.length)} of {filteredCategories.length}{' '}
+                      categories
                     </div>
 
-                    {/* Category Tree Panel */}
-                    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-3.5">
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                          <FolderTree className="w-4 h-4 text-blue-600" />
-                          <span>{isDv ? 'ކެޓަގަރީ ގަސް (Tree)' : 'Category Tree'}</span>
-                        </h3>
-                        <span className="text-[10px] text-slate-400 font-mono">
-                          {categories.length} hubs
-                        </span>
-                      </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={currentCategoryPage <= 1}
+                        onClick={() => setCategoryPage((p) => Math.max(1, p - 1))}
+                        className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 disabled:opacity-40 transition"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
 
-                      <div className="space-y-2 text-xs">
-                        {defaultTreeGroups.map((group) => {
-                          const isCollapsed = collapsedTreeNodes.includes(group.id);
-                          const activeChildren =
-                            group.children.length > 0
-                              ? group.children
-                              : categories.slice(0, 2);
+                      {Array.from({ length: totalCategoryPages }).map((_, idx) => {
+                        const pageNum = idx + 1;
+                        const isActive = pageNum === currentCategoryPage;
+                        return (
+                          <button
+                            key={pageNum}
+                            type="button"
+                            onClick={() => setCategoryPage(pageNum)}
+                            className={`w-7 h-7 rounded-lg text-xs font-bold transition ${isActive
+                              ? 'bg-blue-600 text-white shadow-xs'
+                              : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                              }`}
+                          >
+                            {pageNum}
+                          </button>
+                        );
+                      })}
 
-                          return (
-                            <div key={group.id} className="rounded-xl border border-slate-100 p-2.5 bg-slate-50/50">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setCollapsedTreeNodes((prev) =>
-                                    prev.includes(group.id)
-                                      ? prev.filter((i) => i !== group.id)
-                                      : [...prev, group.id]
-                                  )
-                                }
-                                className="w-full flex items-center justify-between text-left font-bold text-slate-800 hover:text-blue-600"
-                              >
-                                <div className="flex items-center gap-2">
-                                  {isCollapsed ? (
-                                    <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-                                  ) : (
-                                    <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-                                  )}
-                                  <Folder className="w-4 h-4 text-blue-500 fill-blue-500/20" />
-                                  <span>{isDv ? group.nameDv : group.name}</span>
-                                </div>
-                                <span className="text-[10px] font-mono text-slate-400 bg-white px-1.5 py-0.5 rounded border border-slate-200">
-                                  {activeChildren.length}
-                                </span>
-                              </button>
-
-                              {!isCollapsed && (
-                                <div className="mt-2 pl-6 space-y-1.5 border-l border-slate-200 ml-3">
-                                  {activeChildren.map((sub) => (
-                                    <button
-                                      key={sub.id}
-                                      type="button"
-                                      onClick={() => {
-                                        setCategorySearch(sub.nameEn || sub.nameDv);
-                                        setCategoryPage(1);
-                                      }}
-                                      className="w-full flex items-center justify-between text-left text-[11px] text-slate-600 hover:text-blue-600 py-0.5 group"
-                                    >
-                                      <div className="flex items-center gap-1.5 truncate">
-                                        <span
-                                          className="w-2 h-2 rounded-full shrink-0"
-                                          style={{ backgroundColor: sub.color || '#0284c7' }}
-                                        />
-                                        <span className="truncate group-hover:underline">
-                                          {sub.nameEn || sub.nameDv}
-                                        </span>
-                                      </div>
-                                      <span className="font-mono text-[10px] text-slate-400">
-                                        {sub._count?.posts ?? 0}
-                                      </span>
-                                    </button>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
+                      <button
+                        type="button"
+                        disabled={currentCategoryPage >= totalCategoryPages}
+                        onClick={() => setCategoryPage((p) => Math.min(totalCategoryPages, p + 1))}
+                        className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 disabled:opacity-40 transition"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
                 </div>
-
-                {/* 5. Add / Edit Category Modal */}
-                {isAddCategoryModalOpen && editingCategoryRecord && (
-                  <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-                    <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full overflow-hidden animate-in zoom-in-95">
-                      {/* Modal Header */}
-                      <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                            <FolderTree className="w-5 h-5" />
-                          </div>
-                          <div>
-                            <h2 className="text-base font-extrabold text-slate-900">
-                              {editingCategoryRecord.id
-                                ? isDv
-                                  ? 'ކެޓަގަރީ އިޞްލާޙުކުރުން'
-                                  : 'Edit Category'
-                                : isDv
-                                  ? 'އައު ކެޓަގަރީއެއް އިތުރުކުރޭ'
-                                  : 'Add New Category'}
-                            </h2>
-                            <p className="text-xs text-slate-500">
-                              {isDv
-                                ? 'ޚަބަރުތައް ގިންތިކުރާ ބައިގެ މަޢުލޫމާތު ފުރިހަމަކުރައްވާ'
-                                : 'Configure category details and display settings'}
-                            </p>
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsAddCategoryModalOpen(false);
-                            setEditingCategoryRecord(null);
-                          }}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
-                        >
-                          <X className="w-5 h-5" />
-                        </button>
-                      </div>
-
-                      {/* Modal Form */}
-                      <form onSubmit={handleSaveCategoryModal} className="p-6 space-y-4 text-xs">
-                        {/* Dhivehi Name */}
-                        <div>
-                          <label className="font-bold text-slate-700 block mb-1">
-                            {isDv ? 'ކެޓަގަރީގެ ނަން (ދިވެހި) *' : 'Dhivehi Name (RTL) *'}
-                          </label>
-                          <input
-                            type="text"
-                            required
-                            dir="rtl"
-                            value={editingCategoryRecord.nameDv}
-                            onChange={(e) =>
-                              setEditingCategoryRecord((prev) =>
-                                prev ? { ...prev, nameDv: e.target.value } : null
-                              )
-                            }
-                            placeholder="މިސާލަކަށް: ޤައުމީ ޚަބަރު..."
-                            className="w-full px-3 py-2 rounded-xl border border-slate-300 font-thaana font-bold text-sm bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-500"
-                          />
-                        </div>
-
-                        {/* English Name (if enabled) */}
-                        {isContentEnglishEnabled && (
-                          <div>
-                            <label className="font-bold text-slate-700 block mb-1">
-                              {isDv ? 'ކެޓަގަރީގެ ނަން (އިނގިރޭސި) *' : 'English Name (LTR) *'}
-                            </label>
-                            <input
-                              type="text"
-                              required
-                              dir="ltr"
-                              value={editingCategoryRecord.nameEn}
-                              onChange={(e) =>
-                                setEditingCategoryRecord((prev) =>
-                                  prev ? { ...prev, nameEn: e.target.value } : null
-                                )
-                              }
-                              placeholder="e.g. National News, Sports..."
-                              className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-500"
-                            />
-                          </div>
-                        )}
-
-                        {/* URL Slug */}
-                        <div>
-                          <label className="font-bold text-slate-700 block mb-1">
-                            {isDv ? 'ޔޫ.އާރް.އެލް ސްލަގް' : 'URL Slug'}
-                          </label>
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-slate-400 font-mono text-[11px]">/category/</span>
-                            <input
-                              type="text"
-                              value={editingCategoryRecord.slug || ''}
-                              onChange={(e) =>
-                                setEditingCategoryRecord((prev) =>
-                                  prev ? { ...prev, slug: e.target.value } : null
-                                )
-                              }
-                              placeholder="auto-generated-slug"
-                              className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-xs bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-500"
-                            />
-                          </div>
-                        </div>
-
-                        {/* Descriptions */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div>
-                            <label className="font-bold text-slate-700 block mb-1">
-                              {isDv ? 'ތަފްޞީލު (ދިވެހި)' : 'Dhivehi Description'}
-                            </label>
-                            <textarea
-                              rows={2}
-                              dir="rtl"
-                              value={editingCategoryRecord.descDv || ''}
-                              onChange={(e) =>
-                                setEditingCategoryRecord((prev) =>
-                                  prev ? { ...prev, descDv: e.target.value } : null
-                                )
-                              }
-                              placeholder="މި ބައިގެ ކުރު ތަޢާރަފެއް..."
-                              className="w-full px-3 py-2 rounded-xl border border-slate-300 font-thaana text-xs bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-500"
-                            />
-                          </div>
-
-                          {isContentEnglishEnabled && (
-                            <div>
-                              <label className="font-bold text-slate-700 block mb-1">
-                                {isDv ? 'ތަފްޞީލު (އިނގިރޭސި)' : 'English Description'}
-                              </label>
-                              <textarea
-                                rows={2}
-                                dir="ltr"
-                                value={editingCategoryRecord.descEn || ''}
-                                onChange={(e) =>
-                                  setEditingCategoryRecord((prev) =>
-                                    prev ? { ...prev, descEn: e.target.value } : null
-                                  )
-                                }
-                                placeholder="Short category description..."
-                                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-500"
-                              />
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Category Color Picker */}
-                        <div>
-                          <label className="font-bold text-slate-700 block mb-1.5">
-                            {isDv ? 'ކުލަ (Badge Accent Color)' : 'Badge Accent Color'}
-                          </label>
-                          <div className="flex items-center gap-3">
-                            <input
-                              type="color"
-                              value={editingCategoryRecord.color || '#0284c7'}
-                              onChange={(e) =>
-                                setEditingCategoryRecord((prev) =>
-                                  prev ? { ...prev, color: e.target.value } : null
-                                )
-                              }
-                              className="w-10 h-10 rounded-xl border border-slate-300 cursor-pointer p-0.5 bg-white shrink-0"
-                            />
-                            <div className="flex flex-wrap gap-2">
-                              {[
-                                '#0284c7',
-                                '#059669',
-                                '#d97706',
-                                '#dc2626',
-                                '#7c3aed',
-                                '#0f172a',
-                              ].map((col) => (
-                                <button
-                                  key={col}
-                                  type="button"
-                                  onClick={() =>
-                                    setEditingCategoryRecord((prev) =>
-                                      prev ? { ...prev, color: col } : null
-                                    )
-                                  }
-                                  className={`w-7 h-7 rounded-lg transition-transform ${editingCategoryRecord.color === col
-                                    ? 'scale-110 ring-2 ring-offset-2 ring-slate-900'
-                                    : 'hover:scale-105'
-                                    }`}
-                                  style={{ backgroundColor: col }}
-                                  title={col}
-                                />
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Display Order */}
-                        <div>
-                          <label className="font-bold text-slate-700 block mb-1">
-                            {isDv ? 'ތަރުތީބު ނަންބަރު (Display Order)' : 'Display Order'}
-                          </label>
-                          <input
-                            type="number"
-                            min="0"
-                            value={editingCategoryRecord.order ?? 0}
-                            onChange={(e) =>
-                              setEditingCategoryRecord((prev) =>
-                                prev ? { ...prev, order: parseInt(e.target.value, 10) || 0 } : null
-                              )
-                            }
-                            className="w-32 px-3 py-2 rounded-xl border border-slate-300 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-500 font-mono"
-                          />
-                        </div>
-
-                        {/* Modal Footer Buttons */}
-                        <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-2.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setIsAddCategoryModalOpen(false);
-                              setEditingCategoryRecord(null);
-                            }}
-                            className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-semibold text-xs transition"
-                          >
-                            {isDv ? 'ކެންސަލް' : 'Cancel'}
-                          </button>
-
-                          <button
-                            type="submit"
-                            disabled={savingCategory}
-                            className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs shadow-sm transition disabled:opacity-50 flex items-center gap-2"
-                          >
-                            {savingCategory ? (
-                              <span>{isDv ? 'ރައްކާކުރަނީ...' : 'Saving...'}</span>
-                            ) : (
-                              <>
-                                <Save className="w-3.5 h-3.5" />
-                                <span>
-                                  {editingCategoryRecord.id
-                                    ? isDv
-                                      ? 'އިޞްލާޙު ރައްކާކުރޭ'
-                                      : 'Save Changes'
-                                    : isDv
-                                      ? 'ކެޓަގަރީ އުފައްދާ'
-                                      : 'Save Category'}
-                                </span>
-                              </>
-                            )}
-                          </button>
-                        </div>
-                      </form>
-                    </div>
-                  </div>
-                )}
               </div>
             );
           })()}
@@ -11996,7 +11455,7 @@ export default function DashboardPage() {
                 type="button"
                 onClick={() => {
                   setActiveSection('settings');
-                  setGeneralSettingsActiveTab('regional');
+                  setGeneralSettingsActiveTab('site');
                 }}
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition cursor-pointer"
               >
@@ -19830,7 +19289,13 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
 
             const handleSaveGeneral = async (e?: React.FormEvent) => {
               if (e) e.preventDefault();
-              await handleSaveSettingGroup('general', allSettings.general || {});
+              await handleSaveSettingGroup('general', {
+                ...(allSettings.general || {}),
+                defaultLanguage: websiteLangForm.defaultLanguage || 'en',
+              });
+              await handleSaveWebsiteLanguages(true, true);
+              await handleSaveAdminLanguages(true, true);
+              await loadDashboardData();
             };
 
             const handleClearCache = () => {
@@ -20148,25 +19613,6 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                             A brief description of your website
                           </p>
                         </div>
-
-                        <div>
-                          <label className="block text-xs font-bold text-slate-700 mb-1">
-                            Default Language
-                          </label>
-                          <select
-                            value={generalSettings.defaultLanguage || 'en'}
-                            onChange={(e) =>
-                              handleUpdateGeneral('defaultLanguage', e.target.value)
-                            }
-                            className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                          >
-                            <option value="en">English</option>
-                            <option value="dv">ދިވެހި (Dhivehi)</option>
-                          </select>
-                          <p className="text-[11px] text-slate-400 mt-1">
-                            Default language for your website
-                          </p>
-                        </div>
                       </div>
 
                       {/* Column 2: Site Logo & Favicon + Maintenance Mode */}
@@ -20444,6 +19890,175 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                               <span className="text-slate-500">Server</span>
                               <span className="font-bold text-slate-800">Linux</span>
                             </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Language Settings Section */}
+                    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-5">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                        <div className="flex items-center gap-2.5">
+                          <Globe className="w-5 h-5 text-blue-600" />
+                          <div>
+                            <h2 className="text-sm font-extrabold text-slate-900">
+                              {isDv ? 'ބަހުގެ ސެޓިންގްސް' : 'Language Settings'}
+                            </h2>
+                            <p className="text-[11px] text-slate-500 mt-0.5">
+                              {isDv
+                                ? 'ޕަބްލިކް ވެބްސައިޓާއި އެޑްމިން ޑޭޝްބޯޑްގެ ބަސް ވަކިން ކަނޑައަޅުއްވާ. ޕަބްލިކް ވެބްސައިޓްގެ ބަސް ބަދަލުކުރެވޭނީ ހަމައެކަނި އެޑްމިން ޑޭޝްބޯޑުންނެވެ.'
+                                : 'Choose the language independently for the Public Website and Admin Dashboard. Public Website language can only be changed here in the Admin Dashboard.'}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={savingLang}
+                          onClick={async () => {
+                            await handleSaveWebsiteLanguages(true, true);
+                            await handleSaveAdminLanguages(true, true);
+                            await loadDashboardData();
+                            notify(
+                              adminLangForm.defaultLanguage === 'dv'
+                                ? 'ބަހުގެ ސެޓިންގްސް ރައްކާކޮށް އެޕްލައިކުރެވިއްޖެ'
+                                : 'Language settings saved and applied successfully!'
+                            );
+                          }}
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-xs shadow-xs transition cursor-pointer self-start sm:self-auto"
+                        >
+                          <Save className="w-3.5 h-3.5" />
+                          <span>
+                            {savingLang
+                              ? (isDv ? 'ރައްކާކުރަނީ...' : 'Saving...')
+                              : (isDv ? 'ބަހުގެ ސެޓިންގްސް ރައްކާކުރޭ' : 'Save Language Settings')}
+                          </span>
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        {/* Public Website Language Selector */}
+                        <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <div>
+                              <div className="text-xs font-extrabold text-slate-900">
+                                {isDv ? 'ޕަބްލިކް ވެބްސައިޓް' : 'Public Website'}
+                              </div>
+                              <div className="text-[11px] text-slate-500">
+                                {isDv ? 'ކިޔުންތެރިންނަށް ފެންނަ މައިގަނޑު ބަސް' : 'Default language for public visitors'}
+                              </div>
+                            </div>
+                            <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold uppercase">
+                              {websiteLangForm.defaultLanguage === 'dv' ? 'Dhivehi (RTL)' : 'English (LTR)'}
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setWebsiteLangForm({
+                                  ...websiteLangForm,
+                                  defaultLanguage: 'en',
+                                  direction: 'ltr',
+                                  englishEnabled: true,
+                                  dhivehiEnabled: true,
+                                  showSwitcher: false,
+                                })
+                              }
+                              className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                                websiteLangForm.defaultLanguage !== 'dv'
+                                  ? 'bg-blue-50 border-blue-500 ring-1 ring-blue-500 text-blue-950'
+                                  : 'bg-white border-slate-200 hover:border-slate-300 text-slate-700'
+                              }`}
+                            >
+                              <div className="text-xs font-extrabold">English</div>
+                              <div className="text-[10px] text-slate-500 mt-0.5">LTR • Inter font</div>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setWebsiteLangForm({
+                                  ...websiteLangForm,
+                                  defaultLanguage: 'dv',
+                                  direction: 'rtl',
+                                  englishEnabled: true,
+                                  dhivehiEnabled: true,
+                                  showSwitcher: false,
+                                })
+                              }
+                              className={`p-3 rounded-xl border text-right transition cursor-pointer ${
+                                websiteLangForm.defaultLanguage === 'dv'
+                                  ? 'bg-blue-50 border-blue-500 ring-1 ring-blue-500 text-blue-950'
+                                  : 'bg-white border-slate-200 hover:border-slate-300 text-slate-700'
+                              }`}
+                            >
+                              <div className="text-xs font-extrabold font-thaana">ދިވެހި (Dhivehi)</div>
+                              <div className="text-[10px] text-slate-500 mt-0.5">RTL • Faruma font</div>
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Admin Dashboard Language Selector */}
+                        <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <div>
+                              <div className="text-xs font-extrabold text-slate-900">
+                                {isDv ? 'އެޑްމިން ޑޭޝްބޯޑް' : 'Admin Dashboard'}
+                              </div>
+                              <div className="text-[11px] text-slate-500">
+                                {isDv ? 'އެޑްމިން ޕެނަލްގެ މައިގަނޑު ބަސް' : 'Default language for the admin interface'}
+                              </div>
+                            </div>
+                            <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold uppercase">
+                              {adminLangForm.defaultLanguage === 'dv' ? 'Dhivehi (RTL)' : 'English (LTR)'}
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setAdminLangForm({
+                                  ...adminLangForm,
+                                  defaultLanguage: 'en',
+                                  direction: 'ltr',
+                                  englishEnabled: true,
+                                  dhivehiEnabled: true,
+                                  showSwitcher: true,
+                                })
+                              }
+                              className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                                adminLangForm.defaultLanguage !== 'dv'
+                                  ? 'bg-blue-50 border-blue-500 ring-1 ring-blue-500 text-blue-950'
+                                  : 'bg-white border-slate-200 hover:border-slate-300 text-slate-700'
+                              }`}
+                            >
+                              <div className="text-xs font-extrabold">English</div>
+                              <div className="text-[10px] text-slate-500 mt-0.5">LTR • Inter font</div>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setAdminLangForm({
+                                  ...adminLangForm,
+                                  defaultLanguage: 'dv',
+                                  direction: 'rtl',
+                                  englishEnabled: true,
+                                  dhivehiEnabled: true,
+                                  showSwitcher: true,
+                                })
+                              }
+                              className={`p-3 rounded-xl border text-right transition cursor-pointer ${
+                                adminLangForm.defaultLanguage === 'dv'
+                                  ? 'bg-blue-50 border-blue-500 ring-1 ring-blue-500 text-blue-950'
+                                  : 'bg-white border-slate-200 hover:border-slate-300 text-slate-700'
+                              }`}
+                            >
+                              <div className="text-xs font-extrabold font-thaana">ދިވެހި (Dhivehi)</div>
+                              <div className="text-[10px] text-slate-500 mt-0.5">RTL • Faruma font</div>
+                            </button>
                           </div>
                         </div>
                       </div>
@@ -20841,128 +20456,6 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                           <option value="12-hour">12-hour (12:45 PM)</option>
                           <option value="24-hour">24-hour (12:45)</option>
                         </select>
-                      </div>
-                    </div>
-
-                    {/* Consolidated Bilingual & Language Controls */}
-                    <div className="border-t border-slate-100 pt-5 space-y-4">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div>
-                          <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                            <Globe className="w-4 h-4 text-blue-600" />
-                            <span>{isDv ? 'ބަސްތަކުގެ ސެޓިންގްސް' : 'Language & Bilingual Controls'}</span>
-                          </h3>
-                          <p className="text-[11px] text-slate-500 mt-0.5">
-                            {isDv
-                              ? 'ދިވެހި އަދި އިނގިރޭސި ބަސް މެނޭޖްކުރުމުގެ ސެޓިންގްސް'
-                              : 'Manage independent public website and admin interface language availability.'}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await handleSaveWebsiteLanguages(true);
-                            await handleSaveAdminLanguages(true);
-                            notify(isDv ? 'ބަހުގެ ސެޓިންގްސް ރައްކާކުރެވިއްޖެ' : 'Language settings updated and published successfully');
-                          }}
-                          className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-2xs transition cursor-pointer self-start sm:self-auto"
-                        >
-                          {isDv ? 'ބަހުގެ ސެޓިންގްސް ރައްކާކުރޭ' : 'Save Language Settings'}
-                        </button>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {/* Card 1: Public Website Languages */}
-                        <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
-                          <div className="font-bold text-slate-800 text-xs flex items-center justify-between">
-                            <span>Public Website Languages</span>
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
-                              {websiteLangForm.dhivehiEnabled ? 'DV' : ''}
-                              {websiteLangForm.dhivehiEnabled && websiteLangForm.englishEnabled ? ' + ' : ''}
-                              {websiteLangForm.englishEnabled ? 'EN' : ''}
-                            </span>
-                          </div>
-
-                          {/* Dhivehi Toggle */}
-                          <div className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-white border border-slate-100">
-                            <div>
-                              <div className="text-xs font-bold text-slate-800">ދިވެހި (Dhivehi)</div>
-                              <div className="text-[10px] text-slate-500">Official Maldivian language & Faruma Thaana typography</div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setWebsiteLangForm({ ...websiteLangForm, dhivehiEnabled: !websiteLangForm.dhivehiEnabled })}
-                              className={`w-10 h-5 flex items-center rounded-full p-0.5 cursor-pointer transition-colors ${websiteLangForm.dhivehiEnabled ? 'bg-blue-600' : 'bg-slate-200'
-                                }`}
-                            >
-                              <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${websiteLangForm.dhivehiEnabled ? 'translate-x-5' : 'translate-x-0'
-                                }`} />
-                            </button>
-                          </div>
-
-                          {/* English Toggle */}
-                          <div className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-white border border-slate-100">
-                            <div>
-                              <div className="text-xs font-bold text-slate-800">English (EN)</div>
-                              <div className="text-[10px] text-slate-500">When disabled, English title and content inputs are hidden across CMS</div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setWebsiteLangForm({ ...websiteLangForm, englishEnabled: !websiteLangForm.englishEnabled })}
-                              className={`w-10 h-5 flex items-center rounded-full p-0.5 cursor-pointer transition-colors ${websiteLangForm.englishEnabled ? 'bg-blue-600' : 'bg-slate-200'
-                                }`}
-                            >
-                              <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${websiteLangForm.englishEnabled ? 'translate-x-5' : 'translate-x-0'
-                                }`} />
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Card 2: Admin Dashboard Languages */}
-                        <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
-                          <div className="font-bold text-slate-800 text-xs flex items-center justify-between">
-                            <span>Admin Dashboard Languages</span>
-                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold">
-                              {adminLangForm.englishEnabled ? 'EN' : ''}
-                              {adminLangForm.englishEnabled && adminLangForm.dhivehiEnabled ? ' + ' : ''}
-                              {adminLangForm.dhivehiEnabled ? 'DV' : ''}
-                            </span>
-                          </div>
-
-                          {/* Admin Dhivehi */}
-                          <div className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-white border border-slate-100">
-                            <div>
-                              <div className="text-xs font-bold text-slate-800">ދިވެހި އެޑްމިން (Dhivehi Admin)</div>
-                              <div className="text-[10px] text-slate-500">RTL administration with Faruma Thaana labels</div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setAdminLangForm({ ...adminLangForm, dhivehiEnabled: !adminLangForm.dhivehiEnabled })}
-                              className={`w-10 h-5 flex items-center rounded-full p-0.5 cursor-pointer transition-colors ${adminLangForm.dhivehiEnabled ? 'bg-blue-600' : 'bg-slate-200'
-                                }`}
-                            >
-                              <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${adminLangForm.dhivehiEnabled ? 'translate-x-5' : 'translate-x-0'
-                                }`} />
-                            </button>
-                          </div>
-
-                          {/* Admin English */}
-                          <div className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-white border border-slate-100">
-                            <div>
-                              <div className="text-xs font-bold text-slate-800">English Admin (EN)</div>
-                              <div className="text-[10px] text-slate-500">Standard LTR admin interface</div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setAdminLangForm({ ...adminLangForm, englishEnabled: !adminLangForm.englishEnabled })}
-                              className={`w-10 h-5 flex items-center rounded-full p-0.5 cursor-pointer transition-colors ${adminLangForm.englishEnabled ? 'bg-blue-600' : 'bg-slate-200'
-                                }`}
-                            >
-                              <div className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${adminLangForm.englishEnabled ? 'translate-x-5' : 'translate-x-0'
-                                }`} />
-                            </button>
-                          </div>
-                        </div>
                       </div>
                     </div>
                   </div>

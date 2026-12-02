@@ -438,7 +438,7 @@ function HomeContent() {
                     {isDv ? 'ކެޓަގަރީ' : 'Category'}
                   </div>
                   <h1 className={`text-xl md:text-2xl font-black text-slate-900 ${isDv ? 'font-thaana text-2xl' : ''}`}>
-                    {currentCategory ? (isDv ? currentCategory.nameDv : currentCategory.nameEn) : queryCategory}
+                    {currentCategory ? (currentCategory.nameDv || currentCategory.nameEn) : queryCategory}
                   </h1>
                 </div>
               </div>
@@ -521,7 +521,7 @@ function HomeContent() {
                   {/* Category Pill Tag Overlay (Matching Reference Image) */}
                   {primaryFeatured.category && (
                     <span className="absolute bottom-3 right-3 bg-black/80 backdrop-blur-sm text-white px-2.5 py-1 rounded text-[11px] font-bold font-thaana shadow">
-                      {isDv ? primaryFeatured.category.nameDv : primaryFeatured.category.nameEn}
+                      {primaryFeatured.category.nameDv || primaryFeatured.category.nameEn}
                     </span>
                   )}
 
@@ -594,7 +594,7 @@ function HomeContent() {
                         )}
                         {item.category && (
                           <span className="absolute bottom-1.5 right-1.5 bg-black/80 backdrop-blur-sm text-white px-1.5 py-0.5 rounded text-[9px] font-bold font-thaana">
-                            {isDv ? item.category.nameDv : item.category.nameEn}
+                            {item.category.nameDv || item.category.nameEn}
                           </span>
                         )}
                       </Link>
@@ -651,7 +651,7 @@ function HomeContent() {
                     <div className="flex items-center gap-2">
                       <span className="w-1.5 h-5 bg-red-600 rounded-full inline-block" />
                       <h3 className={`text-base font-extrabold text-slate-900 ${isDv ? 'font-thaana text-lg' : ''}`}>
-                        {isDv ? category.nameDv : category.nameEn}
+                        {category.nameDv || category.nameEn}
                       </h3>
                     </div>
                     <Link
@@ -686,7 +686,7 @@ function HomeContent() {
                             </div>
                           )}
                           <span className="absolute bottom-2 right-2 bg-black/80 backdrop-blur-sm text-white px-2 py-0.5 rounded text-[10px] font-bold font-thaana">
-                            {isDv ? category.nameDv : category.nameEn}
+                            {category.nameDv || category.nameEn}
                           </span>
                         </Link>
 

@@ -547,7 +547,7 @@ export function Navbar({ activeCategory }: { activeCategory?: string }) {
                       activeCategory === cat.slug ? 'bg-red-600 text-white' : ''
                     } ${isDv ? 'font-thaana text-sm' : ''}`}
                   >
-                    {isDv ? cat.nameDv : cat.nameEn}
+                    {cat.nameDv || cat.nameEn}
                   </Link>
                 ))}
           </div>
@@ -745,7 +745,7 @@ export function Navbar({ activeCategory }: { activeCategory?: string }) {
                       : 'text-slate-300 hover:text-white hover:bg-slate-900'
                   } ${isDv ? 'font-thaana text-sm' : ''}`}
                 >
-                  <span>{isDv ? cat.nameDv : cat.nameEn}</span>
+                  <span>{cat.nameDv || cat.nameEn}</span>
                 </Link>
               ))}
         </div>

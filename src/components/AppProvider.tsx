@@ -66,7 +66,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     DEFAULT_ADMIN_LANG_SETTINGS
   );
 
-  const [lang, setLangState] = useState<Language>('dv');
+  const [lang, setLangState] = useState<Language>('en');
   const [user, setUser] = useState<AuthUser | null>(null);
   const [initialized, setInitialized] = useState<boolean>(true);
   const [loadingAuth, setLoadingAuth] = useState<boolean>(true);
@@ -81,13 +81,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     );
   }, [pathname]);
 
-  // Determine if switching languages is enabled in the current environment
+  // Language switching is only allowed in the Admin Dashboard; Public Website language is controlled from Admin General Settings
   const canSwitchLang = useMemo(() => {
     if (isAdminContext) {
       return adminLangSettings.englishEnabled && adminLangSettings.dhivehiEnabled;
     }
-    return websiteLangSettings.dhivehiEnabled && websiteLangSettings.englishEnabled;
-  }, [isAdminContext, adminLangSettings, websiteLangSettings]);
+    return false;
+  }, [isAdminContext, adminLangSettings]);
 
   const registerTranslationUrls = useCallback((urls: TranslationContextUrls | null) => {
     setTranslationUrls(urls);
@@ -95,14 +95,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const refreshLanguageSettings = useCallback(async () => {
     try {
-      const res = await fetch('/api/settings');
+      const res = await fetch('/api/settings', { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
         if (data.allSettings?.website_languages) {
-          setWebsiteLangSettings(data.allSettings.website_languages);
+          setWebsiteLangSettings({
+            ...DEFAULT_WEBSITE_LANG_SETTINGS,
+            ...data.allSettings.website_languages,
+          });
         }
         if (data.allSettings?.admin_languages) {
-          setAdminLangSettings(data.allSettings.admin_languages);
+          setAdminLangSettings({
+            ...DEFAULT_ADMIN_LANG_SETTINGS,
+            ...data.allSettings.admin_languages,
+          });
         }
       }
     } catch (e) {
@@ -113,7 +119,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Sync active language and direction whenever context or settings change
   useEffect(() => {
     if (isAdminContext) {
-      const { englishEnabled, dhivehiEnabled, defaultLanguage } = adminLangSettings;
+      const { englishEnabled, dhivehiEnabled, defaultLanguage, updatedAt } = adminLangSettings;
       let effectiveLang: Language = defaultLanguage || 'en';
 
       if (englishEnabled && !dhivehiEnabled) {
@@ -122,7 +128,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         effectiveLang = 'dv';
       } else if (englishEnabled && dhivehiEnabled) {
         const saved = localStorage.getItem('ridhali_admin_lang') as Language | null;
-        if (saved === 'en' || saved === 'dv') {
+        const savedTs = Number(localStorage.getItem('ridhali_admin_lang_ts') || '0');
+        const settingsUpdatedAt = updatedAt ? Date.parse(updatedAt) : 0;
+
+        if ((saved === 'en' || saved === 'dv') && (!settingsUpdatedAt || savedTs >= settingsUpdatedAt)) {
           effectiveLang = saved;
         }
       }
@@ -131,20 +140,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       document.documentElement.lang = effectiveLang;
       document.documentElement.dir = dictionaries[effectiveLang].dir;
     } else {
-      const { dhivehiEnabled, englishEnabled, defaultLanguage } = websiteLangSettings;
-      let effectiveLang: Language = defaultLanguage || 'dv';
-
-      if (dhivehiEnabled && !englishEnabled) {
-        effectiveLang = 'dv';
-      } else if (!dhivehiEnabled && englishEnabled) {
-        effectiveLang = 'en';
-      } else if (dhivehiEnabled && englishEnabled) {
-        const saved = localStorage.getItem('ridhali_website_lang') as Language | null;
-        if (saved === 'en' || saved === 'dv') {
-          effectiveLang = saved;
-        }
-      }
-
+      // Public website strictly follows the language configured in Admin Dashboard -> General Settings
+      const effectiveLang: Language = websiteLangSettings.defaultLanguage === 'dv' ? 'dv' : 'en';
       setLangState(effectiveLang);
       document.documentElement.lang = effectiveLang;
       document.documentElement.dir = dictionaries[effectiveLang].dir;
@@ -153,18 +150,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const setLang = useCallback(
     (nextLang: Language) => {
-      // Validate that language is enabled in the active environment
-      if (isAdminContext) {
-        if (nextLang === 'en' && !adminLangSettings.englishEnabled) return;
-        if (nextLang === 'dv' && !adminLangSettings.dhivehiEnabled) return;
+      // Public website language cannot be changed by visitors; only Admin Dashboard supports switching
+      if (!isAdminContext) return;
 
-        localStorage.setItem('ridhali_admin_lang', nextLang);
-      } else {
-        if (nextLang === 'dv' && !websiteLangSettings.dhivehiEnabled) return;
-        if (nextLang === 'en' && !websiteLangSettings.englishEnabled) return;
+      if (nextLang === 'en' && !adminLangSettings.englishEnabled) return;
+      if (nextLang === 'dv' && !adminLangSettings.dhivehiEnabled) return;
 
-        localStorage.setItem('ridhali_website_lang', nextLang);
-      }
+      localStorage.setItem('ridhali_admin_lang', nextLang);
+      localStorage.setItem('ridhali_admin_lang_ts', String(Date.now()));
 
       setLangState(nextLang);
       if (typeof window !== 'undefined') {
@@ -180,7 +173,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [router, pathname, translationUrls, isAdminContext, adminLangSettings, websiteLangSettings]
+    [router, pathname, translationUrls, isAdminContext, adminLangSettings]
   );
 
   const toggleLang = useCallback(() => {
@@ -215,16 +208,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const t = dictionaries[lang];
 
-  // Configure environment typography custom CSS variables
+  // Configure environment typography custom CSS variables based on active language
   const activeTypography = isAdminContext ? adminLangSettings : websiteLangSettings;
   const fontStyleVars = useMemo(() => {
+    const activeFont =
+      lang === 'dv'
+        ? activeTypography.fontDhivehi || 'Faruma, sans-serif'
+        : activeTypography.fontEnglish || 'Inter, system-ui, sans-serif';
     return {
-      '--font-custom-headings': activeTypography.fontHeadings || 'inherit',
-      '--font-custom-body': activeTypography.fontBody || 'inherit',
-      '--font-custom-nav': activeTypography.fontNav || 'inherit',
-      '--font-custom-buttons': activeTypography.fontButtons || 'inherit',
+      '--font-custom-headings': activeFont,
+      '--font-custom-body': activeFont,
+      '--font-custom-nav': activeFont,
+      '--font-custom-buttons': activeFont,
     } as React.CSSProperties;
-  }, [activeTypography]);
+  }, [activeTypography, lang]);
 
   return (
     <AppContext.Provider

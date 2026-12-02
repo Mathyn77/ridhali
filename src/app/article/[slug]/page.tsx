@@ -285,7 +285,7 @@ export default function ArticleDetailPage({
             <div className="flex items-center gap-2">
               {post.category && (
                 <span className="px-3 py-1 rounded-full text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200">
-                  {isDv ? post.category.nameDv : post.category.nameEn}
+                  {post.category.nameDv || post.category.nameEn}
                 </span>
               )}
               {post.memberOnly && (
@@ -300,11 +300,10 @@ export default function ArticleDetailPage({
               {user && (
                 <button
                   onClick={handleBookmarkToggle}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition ${
-                    bookmarked
-                      ? 'bg-sky-600 text-white border-sky-600'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                  }`}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition ${bookmarked
+                    ? 'bg-sky-600 text-white border-sky-600'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
                 >
                   {bookmarked ? (
                     <>
@@ -324,9 +323,8 @@ export default function ArticleDetailPage({
 
           <div className="space-y-4">
             <h1
-              className={`text-2xl md:text-4xl lg:text-5xl font-extrabold text-slate-900 ${
-                isDv ? 'thaana-heading leading-relaxed' : 'leading-tight'
-              }`}
+              className={`text-2xl md:text-4xl lg:text-5xl font-extrabold text-slate-900 ${isDv ? 'thaana-heading leading-relaxed' : 'leading-tight'
+                }`}
             >
               {isDv ? post.titleDv : post.titleEn}
             </h1>
@@ -358,10 +356,10 @@ export default function ArticleDetailPage({
               <span>
                 {post.publishedAt
                   ? new Date(post.publishedAt).toLocaleDateString(isDv ? 'dv-MV' : 'en-US', {
-                      year: 'numeric',
-                      month: 'short',
-                      day: 'numeric',
-                    })
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric',
+                  })
                   : new Date(post.updatedAt).toLocaleDateString()}
               </span>
             </div>
@@ -381,9 +379,8 @@ export default function ArticleDetailPage({
             {((isDv ? post.ogImageDv : post.ogImageEn) || post.ogImageDv || post.ogImageEn || post.featuredMedia?.captionDv || post.featuredMedia?.captionEn) && (
               <figcaption
                 dir={isDv ? 'rtl' : 'ltr'}
-                className={`text-slate-500 text-xs px-2 pt-1 block leading-relaxed ${
-                  isDv ? 'text-right font-thaana' : 'text-left font-sans'
-                }`}
+                className={`text-slate-500 text-xs px-2 pt-1 block leading-relaxed ${isDv ? 'text-right font-thaana' : 'text-left font-sans'
+                  }`}
               >
                 <span>
                   {isDv
@@ -413,11 +410,10 @@ export default function ArticleDetailPage({
 
               return (
                 <div
-                  className={`p-4 md:p-6 rounded-2xl bg-sky-50/70 border-slate-200 text-slate-800 font-semibold ${
-                    isDv
-                      ? 'thaana-text text-xl leading-relaxed border-r-4 border-r-sky-600'
-                      : 'text-xl leading-relaxed border-l-4 border-l-sky-600'
-                  }`}
+                  className={`p-4 md:p-6 rounded-2xl bg-sky-50/70 border-slate-200 text-slate-800 font-semibold ${isDv
+                    ? 'thaana-text text-xl leading-relaxed border-r-4 border-r-sky-600'
+                    : 'text-xl leading-relaxed border-l-4 border-l-sky-600'
+                    }`}
                 >
                   <p className="whitespace-pre-line">{excerptText}</p>
                 </div>
@@ -426,9 +422,8 @@ export default function ArticleDetailPage({
 
             {/* Main Article Body */}
             <div
-              className={`prose max-w-none text-slate-800 space-y-6 ${
-                isDv ? 'thaana-text text-lg leading-loose' : 'text-lg leading-relaxed'
-              }`}
+              className={`prose max-w-none text-slate-800 space-y-6 ${isDv ? 'thaana-text text-lg leading-loose' : 'text-lg leading-relaxed'
+                }`}
             >
               {(() => {
                 const bodyText =
@@ -510,9 +505,8 @@ export default function ArticleDetailPage({
                   value={commenterName}
                   onChange={(e) => setCommenterName(e.target.value)}
                   placeholder={isDv ? 'އަހުމަދު އަލީ' : 'Your Name'}
-                  className={`w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 transition ${
-                    isDv ? 'font-thaana text-right' : ''
-                  }`}
+                  className={`w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 transition ${isDv ? 'font-thaana text-right' : ''
+                    }`}
                 />
               </div>
 
@@ -528,9 +522,8 @@ export default function ArticleDetailPage({
                   value={commentText}
                   onChange={(e) => setCommentText(e.target.value)}
                   placeholder={isDv ? 'މި ލިޔުމާ މެދު ތިޔަބޭފުޅާގެ ޚިޔާލު...' : 'Write your comment here...'}
-                  className={`w-full p-4 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 transition leading-relaxed ${
-                    isDv ? 'font-thaana text-right text-base' : ''
-                  }`}
+                  className={`w-full p-4 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 transition leading-relaxed ${isDv ? 'font-thaana text-right text-base' : ''
+                    }`}
                 />
               </div>
 
@@ -580,9 +573,8 @@ export default function ArticleDetailPage({
                   </div>
                   <p
                     dir={c.language === 'dv' ? 'rtl' : 'ltr'}
-                    className={`text-sm text-slate-800 leading-relaxed ${
-                      c.language === 'dv' ? 'font-thaana text-base' : ''
-                    }`}
+                    className={`text-sm text-slate-800 leading-relaxed ${c.language === 'dv' ? 'font-thaana text-base' : ''
+                      }`}
                   >
                     {c.content}
                   </p>
