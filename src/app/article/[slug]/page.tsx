@@ -92,6 +92,11 @@ export default function ArticleDetailPage({
   const { slug } = use(params);
   const { lang, setLang, t, user, registerTranslationUrls, websiteLangSettings, canSwitchLang } = useApp();
   const [post, setPost] = useState<DetailedPost | null>(null);
+  const [articleMeta, setArticleMeta] = useState<{
+    language?: 'en' | 'dv';
+    showReporterName?: boolean;
+    tags?: string[];
+  } | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [bookmarked, setBookmarked] = useState<boolean>(false);
   const [commenterName, setCommenterName] = useState<string>('');
@@ -105,10 +110,20 @@ export default function ArticleDetailPage({
     async function loadArticle() {
       setLoading(true);
       try {
-        const res = await fetch(`/api/posts/${slug}`);
+        const [res, metaRes] = await Promise.all([
+          fetch(`/api/posts/${slug}`),
+          fetch('/api/settings?key=article_meta'),
+        ]);
         if (res.ok) {
           const data = await res.json();
           setPost(data.post);
+          if (metaRes.ok && data.post?.id) {
+            const metaJson = await metaRes.json();
+            const map = metaJson.settings || {};
+            if (map[data.post.id]) {
+              setArticleMeta(map[data.post.id]);
+            }
+          }
         }
       } catch (e) {
         console.error('Failed to load article:', e);
@@ -336,20 +351,22 @@ export default function ArticleDetailPage({
           </div>
 
           <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-500">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold">
-                <User className="w-4 h-4 text-sky-400" />
-              </div>
-              <div>
-                <div className="font-bold text-slate-900 text-sm">
-                  {t.article.by}{' '}
-                  {isDv ? post.author?.nameDv || post.author?.name : post.author?.name}
+            {articleMeta?.showReporterName !== false && (
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold">
+                  <User className="w-4 h-4 text-sky-400" />
                 </div>
-                <div className="text-[11px] text-slate-500">
-                  {isDv ? post.author?.bioDv || post.author?.bio : post.author?.bio}
+                <div>
+                  <div className="font-bold text-slate-900 text-sm">
+                    {t.article.by}{' '}
+                    {isDv ? post.author?.nameDv || post.author?.name : post.author?.name}
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    {isDv ? post.author?.bioDv || post.author?.bio : post.author?.bio}
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
 
             <div className="flex items-center gap-2">
               <Calendar className="w-4 h-4 text-slate-400" />
@@ -412,7 +429,16 @@ export default function ArticleDetailPage({
                 excerptText !== plainContent &&
                 !plainContent.startsWith(excerptText.replace(/\.\.\.$/, '').trim());
 
-              if (!hasDistinctExcerpt) return null;
+              const excerptPlain = excerptText.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+              const isExcerptHtml = /<(p|div|h[1-6]|ul|ol|li|strong|b|em|i|a|br)\b/i.test(excerptText);
+              const sanitizedExcerpt = isExcerptHtml
+                ? excerptText
+                    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+                    .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+                    .replace(/javascript:/gi, '')
+                : '';
+
+              if (!excerptPlain || !hasDistinctExcerpt) return null;
 
               return (
                 <div
@@ -421,7 +447,14 @@ export default function ArticleDetailPage({
                     : 'text-xl leading-relaxed border-l-4 border-l-sky-600'
                     }`}
                 >
-                  <p className="whitespace-pre-line">{excerptText}</p>
+                  {isExcerptHtml ? (
+                    <div
+                      className="[&_p]:mb-2 last:[&_p]:mb-0 [&_b]:font-bold [&_strong]:font-bold [&_i]:italic [&_em]:italic [&_a]:text-sky-600 [&_a]:underline"
+                      dangerouslySetInnerHTML={{ __html: sanitizedExcerpt }}
+                    />
+                  ) : (
+                    <p className="whitespace-pre-line">{excerptText}</p>
+                  )}
                 </div>
               );
             })()}
@@ -483,6 +516,24 @@ export default function ArticleDetailPage({
                 ));
               })()}
             </div>
+
+            {/* Article Tags */}
+            {articleMeta?.tags && articleMeta.tags.length > 0 && (
+              <div className="pt-6 border-t border-slate-100 flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                  {isDv ? 'ޓެގްތައް:' : 'Tags:'}
+                </span>
+                {articleMeta.tags.map((tag, idx) => (
+                  <Link
+                    key={`${tag}-${idx}`}
+                    href={`/?q=${encodeURIComponent(tag)}`}
+                    className="px-3 py-1 rounded-full bg-slate-100 hover:bg-sky-50 text-slate-700 hover:text-sky-700 border border-slate-200 text-xs font-semibold transition"
+                  >
+                    #{tag}
+                  </Link>
+                ))}
+              </div>
+            )}
           </article>
         )}
 

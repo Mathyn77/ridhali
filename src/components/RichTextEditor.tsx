@@ -17,6 +17,7 @@ interface RichTextEditorProps {
   dir?: 'ltr' | 'rtl';
   placeholder?: string;
   isDhivehi?: boolean;
+  minHeight?: number;
 }
 
 /**
@@ -40,6 +41,7 @@ export function RichTextEditor({
   dir = 'ltr',
   placeholder = 'Enter the content here',
   isDhivehi = false,
+  minHeight = 260,
 }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement | null>(null);
   const savedRangeRef = useRef<Range | null>(null);
@@ -295,7 +297,8 @@ export function RichTextEditor({
             refreshActiveFormats();
           }}
           onFocus={() => refreshActiveFormats()}
-          className={`w-full p-4 min-h-[280px] max-h-[520px] overflow-y-auto text-sm text-slate-800 focus:outline-none [&_h1]:text-2xl [&_h1]:font-extrabold [&_h1]:my-3 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:my-2.5 [&_h3]:text-lg [&_h3]:font-bold [&_h3]:my-2 [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-2 [&_li]:my-1 [&_a]:text-blue-600 [&_a]:underline [&_b]:font-bold [&_strong]:font-bold [&_i]:italic [&_em]:italic ${
+          style={{ minHeight: `${minHeight}px` }}
+          className={`w-full p-4 max-h-[520px] overflow-y-auto text-sm text-slate-800 focus:outline-none [&_h1]:text-2xl [&_h1]:font-extrabold [&_h1]:my-3 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:my-2.5 [&_h3]:text-lg [&_h3]:font-bold [&_h3]:my-2 [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-2 [&_li]:my-1 [&_a]:text-blue-600 [&_a]:underline [&_b]:font-bold [&_strong]:font-bold [&_i]:italic [&_em]:italic ${
             isDhivehi ? 'font-thaana text-right leading-loose [&_ul]:pr-6 [&_ul]:pl-0 [&_ol]:pr-6 [&_ol]:pl-0' : 'leading-relaxed'
           }`}
         />

@@ -439,6 +439,14 @@ export default function DashboardPage() {
   const [pageFormMenuName, setPageFormMenuName] = useState<string>('');
   const [pageFormMenuOrder, setPageFormMenuOrder] = useState<number>(0);
 
+  // Simplified Article Editor Form State (Language, Reporter Show/Hide, Tags, Direct Image Upload)
+  const [articleFormLang, setArticleFormLang] = useState<'' | 'en' | 'dv'>('');
+  const [articleFormShowReporter, setArticleFormShowReporter] = useState<boolean>(true);
+  const [articleFormTags, setArticleFormTags] = useState<string[]>([]);
+  const [articleFormTagInput, setArticleFormTagInput] = useState<string>('');
+  const [articleUploadingImage, setArticleUploadingImage] = useState<boolean>(false);
+  const [articleSaving, setArticleSaving] = useState<boolean>(false);
+
   useEffect(() => {
     if (editingPageModal && editingPageModal.type === 'PAGE') {
       if (activeSection !== 'pages') {
@@ -469,6 +477,29 @@ export default function DashboardPage() {
         );
         setPageFormMenuName(savedMeta.menuName || '');
         setPageFormMenuOrder(Number(savedMeta.menuOrder) || 0);
+      }
+    } else if (editingPageModal && editingPageModal.type === 'ARTICLE') {
+      if (activeSection !== 'posts') {
+        setActiveSection('posts');
+      }
+      if (isNewPageModal) {
+        setArticleFormLang('');
+        setArticleFormShowReporter(true);
+        setArticleFormTags([]);
+        setArticleFormTagInput('');
+      } else {
+        const savedMeta = (allSettings.article_meta || {})[editingPageModal.id] || {};
+        const hasThaanaTitle = /[\u0780-\u07BF]/.test(editingPageModal.titleDv || editingPageModal.titleEn || '');
+        setArticleFormLang(
+          savedMeta.language === 'dv' || savedMeta.language === 'en'
+            ? savedMeta.language
+            : hasThaanaTitle
+              ? 'dv'
+              : 'en'
+        );
+        setArticleFormShowReporter(savedMeta.showReporterName !== false);
+        setArticleFormTags(Array.isArray(savedMeta.tags) ? savedMeta.tags : []);
+        setArticleFormTagInput('');
       }
     }
   }, [editingPageModal?.id, editingPageModal?.type, isNewPageModal]);
@@ -2085,6 +2116,167 @@ export default function DashboardPage() {
         notify(isDv ? 'ނެގިފައިވާ ޚިޔާލުތައް ފޮހެލައިފި' : `Deleted ${count} comment(s)`);
       },
     });
+  };
+
+  const handleArticleDirectImageUpload = async (file: File) => {
+    if (!editingPageModal) return;
+    setArticleUploadingImage(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('visibility', 'PUBLIC');
+      const res = await fetch('/api/media', { method: 'POST', body: fd });
+      if (res.ok) {
+        const data = await res.json();
+        const uploadedUrl = data.media?.url || data.url;
+        if (uploadedUrl) {
+          setEditingPageModal((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  coverImage: uploadedUrl,
+                  featuredMediaId: data.media?.id || prev.featuredMediaId,
+                }
+              : null
+          );
+          notify('Image uploaded successfully!');
+        }
+      } else {
+        const err = await res.json().catch(() => ({}));
+        notify(err.error || 'Failed to upload image', 'warn');
+      }
+    } catch {
+      notify('Network error uploading image', 'warn');
+    } finally {
+      setArticleUploadingImage(false);
+    }
+  };
+
+  const handleSaveArticleWithStatus = async (targetStatus: 'DRAFT' | 'PUBLISHED' | 'REVIEW') => {
+    if (!editingPageModal || editingPageModal.type !== 'ARTICLE') return;
+
+    const cleanSlug = (s: string) =>
+      s
+        .toLowerCase()
+        .replace(/[^a-z0-9\s-]/g, '')
+        .trim()
+        .replace(/\s+/g, '-')
+        .replace(/-+/g, '-')
+        .slice(0, 90);
+
+    const selectedLang: 'en' | 'dv' = articleFormLang === 'dv' ? 'dv' : 'en';
+    const activeHeading = (
+      selectedLang === 'dv' ? editingPageModal.titleDv : editingPageModal.titleEn
+    )?.trim() || editingPageModal.titleEn?.trim() || editingPageModal.titleDv?.trim() || '';
+
+    if (!activeHeading) {
+      notify('Article Heading is required', 'warn');
+      return;
+    }
+
+    const activeSummary = (
+      selectedLang === 'dv' ? editingPageModal.excerptDv : editingPageModal.excerptEn
+    ) || editingPageModal.excerptEn || editingPageModal.excerptDv || '';
+
+    const activeBody = (
+      selectedLang === 'dv' ? editingPageModal.contentDv : editingPageModal.contentEn
+    ) || editingPageModal.contentEn || editingPageModal.contentDv || '';
+
+    const stripHtml = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    const metaDescPlain = stripHtml(activeSummary || activeBody).slice(0, 180);
+
+    const autoSlug =
+      (!isNewPageModal && editingPageModal.slug?.trim()) ||
+      cleanSlug(activeHeading) ||
+      `story-${Date.now()}`;
+
+    const finalTitleEn = selectedLang === 'en' ? activeHeading : (editingPageModal.titleEn?.trim() || activeHeading);
+    const finalTitleDv = selectedLang === 'dv' ? activeHeading : (editingPageModal.titleDv?.trim() || activeHeading);
+    const finalExcerptEn = selectedLang === 'en' ? activeSummary : (editingPageModal.excerptEn?.trim() || activeSummary);
+    const finalExcerptDv = selectedLang === 'dv' ? activeSummary : (editingPageModal.excerptDv?.trim() || activeSummary);
+    const finalContentEn = selectedLang === 'en' ? activeBody : (editingPageModal.contentEn?.trim() || activeBody);
+    const finalContentDv = selectedLang === 'dv' ? activeBody : (editingPageModal.contentDv?.trim() || activeBody);
+
+    // Include any pending typed tag before saving
+    const pendingTag = articleFormTagInput.trim().replace(/^#/, '');
+    const finalTags = pendingTag && !articleFormTags.includes(pendingTag)
+      ? [...articleFormTags, pendingTag]
+      : articleFormTags;
+
+    setArticleSaving(true);
+    try {
+      const payload = {
+        ...editingPageModal,
+        type: 'ARTICLE',
+        slug: autoSlug,
+        titleEn: finalTitleEn,
+        titleDv: finalTitleDv,
+        excerptEn: finalExcerptEn,
+        excerptDv: finalExcerptDv,
+        contentEn: finalContentEn,
+        contentDv: finalContentDv,
+        metaTitleEn: finalTitleEn,
+        metaTitleDv: finalTitleDv,
+        metaDescEn: metaDescPlain,
+        metaDescDv: metaDescPlain,
+        ogImageEn: editingPageModal.ogImageEn || editingPageModal.ogImageDv || null,
+        ogImageDv: editingPageModal.ogImageDv || editingPageModal.ogImageEn || null,
+        status: targetStatus,
+        statusEn: targetStatus,
+        statusDv: targetStatus,
+        categoryId: editingPageModal.categoryId || null,
+        featured: Boolean(editingPageModal.featured),
+        breaking: Boolean(editingPageModal.breaking),
+        coverImage: editingPageModal.coverImage || null,
+      };
+
+      const method = isNewPageModal ? 'POST' : 'PATCH';
+      const url = isNewPageModal ? '/api/posts' : `/api/posts/${editingPageModal.id}`;
+
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (res.ok) {
+        const savedJson = await res.json().catch(() => ({}));
+        const savedId = savedJson.post?.id || editingPageModal.id;
+        if (savedId) {
+          const existingMeta = (allSettings.article_meta || {}) as Record<string, any>;
+          const nextMeta = {
+            ...existingMeta,
+            [savedId]: {
+              language: selectedLang,
+              showReporterName: articleFormShowReporter,
+              tags: finalTags,
+            },
+          };
+          await fetch('/api/settings', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ _settingKey: 'article_meta', ...nextMeta }),
+          }).catch(() => {});
+        }
+        setEditingPageModal(null);
+        setIsNewPageModal(false);
+        await loadDashboardData();
+        notify(
+          targetStatus === 'PUBLISHED'
+            ? 'Article published successfully!'
+            : targetStatus === 'REVIEW'
+              ? 'Article submitted for approval!'
+              : 'Article saved as draft!'
+        );
+      } else {
+        const err = await res.json().catch(() => ({}));
+        notify(err.error || 'Failed to save article', 'warn');
+      }
+    } catch {
+      notify('Network error saving article', 'warn');
+    } finally {
+      setArticleSaving(false);
+    }
   };
 
   // Page & Post Actions
@@ -4963,8 +5155,517 @@ export default function DashboardPage() {
               }
             };
 
+            // Simplified Create / Edit Article View (Matching Reference Screenshots)
+            if (editingPageModal && editingPageModal.type === 'ARTICLE') {
+              const isArtDv = articleFormLang === 'dv';
+              const activeHeadingVal = isArtDv
+                ? editingPageModal.titleDv || ''
+                : editingPageModal.titleEn || '';
+              const activeSummaryVal = isArtDv
+                ? editingPageModal.excerptDv || ''
+                : editingPageModal.excerptEn || '';
+              const activeArticleVal = isArtDv
+                ? editingPageModal.contentDv || ''
+                : editingPageModal.contentEn || '';
+
+              const setActiveHeadingVal = (val: string) => {
+                setEditingPageModal((prev) =>
+                  prev
+                    ? isArtDv
+                      ? { ...prev, titleDv: val }
+                      : { ...prev, titleEn: val }
+                    : null
+                );
+              };
+
+              const setActiveSummaryVal = (val: string) => {
+                setEditingPageModal((prev) =>
+                  prev
+                    ? isArtDv
+                      ? { ...prev, excerptDv: val }
+                      : { ...prev, excerptEn: val }
+                    : null
+                );
+              };
+
+              const setActiveArticleVal = (val: string) => {
+                setEditingPageModal((prev) =>
+                  prev
+                    ? isArtDv
+                      ? { ...prev, contentDv: val }
+                      : { ...prev, contentEn: val }
+                    : null
+                );
+              };
+
+              const addTagValue = (raw: string) => {
+                const cleaned = raw.trim().replace(/^#/, '');
+                if (!cleaned) return;
+                if (!articleFormTags.includes(cleaned)) {
+                  setArticleFormTags((prev) => [...prev, cleaned]);
+                }
+                setArticleFormTagInput('');
+              };
+
+              const allExistingTags = Array.from(
+                new Set(
+                  Object.values((allSettings.article_meta || {}) as Record<string, any>)
+                    .flatMap((m) => (Array.isArray(m?.tags) ? m.tags : []))
+                    .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
+                )
+              ).filter((t) => !articleFormTags.includes(t));
+
+              const canPublishDirectly =
+                user?.role === 'SUPER_ADMIN' ||
+                user?.role === 'ADMIN' ||
+                hasPerm('publish_post');
+
+              return (
+                <div className="space-y-6" dir="ltr">
+                  {/* Top Bar */}
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex items-center gap-2.5">
+                      <FileText className="w-5 h-5 text-slate-600" />
+                      <h1 className="text-lg font-semibold text-slate-800">
+                        {isNewPageModal ? 'Create New Article' : 'Edit Article'}
+                      </h1>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingPageModal(null);
+                        setIsNewPageModal(false);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 font-medium text-xs border border-blue-100 transition cursor-pointer"
+                    >
+                      <span>←</span>
+                      <span>Back to Articles</span>
+                    </button>
+                  </div>
+
+                  {/* 2-Column Layout Matching Sample Screenshots */}
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    {/* Left Main Column (9 cols) */}
+                    <div className="lg:col-span-9 bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+                      <div className="px-6 py-3.5 border-b border-slate-200 bg-slate-50/70">
+                        <h2 className="text-sm font-semibold text-blue-600">
+                          Article Details
+                        </h2>
+                      </div>
+
+                      <div className="p-6 space-y-6">
+                        {/* 1. Language + Single Heading */}
+                        <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+                          <div className="md:col-span-3">
+                            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                              Language
+                            </label>
+                            <select
+                              value={articleFormLang}
+                              onChange={(e) => setArticleFormLang(e.target.value as '' | 'en' | 'dv')}
+                              className="w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                            >
+                              <option value="">Select Language</option>
+                              <option value="en">English</option>
+                              <option value="dv">Dhivehi</option>
+                            </select>
+                          </div>
+
+                          <div className="md:col-span-9">
+                            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                              Heading *
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              dir={isArtDv ? 'rtl' : 'ltr'}
+                              value={activeHeadingVal}
+                              onChange={(e) => setActiveHeadingVal(e.target.value)}
+                              placeholder="Enter article heading..."
+                              className={`w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition ${
+                                isArtDv ? 'font-thaana text-right font-bold' : 'font-semibold'
+                              }`}
+                            />
+                          </div>
+                        </div>
+
+                        {/* 2. Single Featured Image + Photo Caption */}
+                        <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+                          <div className="md:col-span-6 space-y-2">
+                            <label className="block text-xs font-semibold text-slate-700">
+                              Featured Image
+                            </label>
+
+                            {editingPageModal.coverImage ? (
+                              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2.5">
+                                <div className="relative aspect-[16/10] w-full rounded-lg overflow-hidden bg-slate-900 border border-slate-200">
+                                  <img
+                                    src={editingPageModal.coverImage}
+                                    alt="Featured Preview"
+                                    className="w-full h-full object-cover"
+                                  />
+                                </div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => setPickerOpenForPage(true)}
+                                    className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition cursor-pointer"
+                                  >
+                                    Change Image
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setEditingPageModal({ ...editingPageModal, coverImage: '' })
+                                    }
+                                    className="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold text-xs transition cursor-pointer"
+                                  >
+                                    Remove
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="space-y-2">
+                                <label
+                                  onDragOver={(e) => e.preventDefault()}
+                                  onDrop={(e) => {
+                                    e.preventDefault();
+                                    const file = e.dataTransfer.files?.[0];
+                                    if (file) handleArticleDirectImageUpload(file);
+                                  }}
+                                  className="flex flex-col items-center justify-center gap-2 p-6 rounded-xl border-2 border-dashed border-slate-300 hover:border-blue-500 bg-slate-50/70 hover:bg-blue-50/30 transition cursor-pointer text-center min-h-[160px]"
+                                >
+                                  <Upload className="w-7 h-7 text-slate-400" />
+                                  <div className="text-xs font-semibold text-slate-700">
+                                    {articleUploadingImage
+                                      ? 'Uploading image...'
+                                      : 'Drag & drop or click to upload'}
+                                  </div>
+                                  <div className="text-[11px] text-slate-400">
+                                    PNG, JPG, GIF, WebP up to 10MB
+                                  </div>
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    className="hidden"
+                                    disabled={articleUploadingImage}
+                                    onChange={(e) => {
+                                      const file = e.target.files?.[0];
+                                      if (file) handleArticleDirectImageUpload(file);
+                                    }}
+                                  />
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() => setPickerOpenForPage(true)}
+                                  className="w-full py-2 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-semibold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
+                                >
+                                  <ImageIcon className="w-3.5 h-3.5 text-blue-600" />
+                                  <span>Choose from Media Library</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="md:col-span-6 space-y-2">
+                            <label className="block text-xs font-semibold text-slate-700">
+                              Photo Caption
+                            </label>
+                            <input
+                              type="text"
+                              dir={isArtDv ? 'rtl' : 'ltr'}
+                              value={editingPageModal.ogImageEn || editingPageModal.ogImageDv || ''}
+                              onChange={(e) =>
+                                setEditingPageModal({
+                                  ...editingPageModal,
+                                  ogImageEn: e.target.value,
+                                  ogImageDv: e.target.value,
+                                })
+                              }
+                              placeholder="Enter photo caption / credit..."
+                              className={`w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition ${
+                                isArtDv ? 'font-thaana text-right' : ''
+                              }`}
+                            />
+                          </div>
+                        </div>
+
+                        {/* 3. Summary */}
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Summary
+                          </label>
+                          <RichTextEditor
+                            key={`art-summary-${editingPageModal.id || 'new'}-${isArtDv ? 'dv' : 'en'}`}
+                            value={activeSummaryVal}
+                            onChange={setActiveSummaryVal}
+                            dir={isArtDv ? 'rtl' : 'ltr'}
+                            isDhivehi={isArtDv}
+                            minHeight={130}
+                            placeholder="Write a brief summary of the article..."
+                          />
+                        </div>
+
+                        {/* 4. Article Content */}
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Article
+                          </label>
+                          <RichTextEditor
+                            key={`art-body-${editingPageModal.id || 'new'}-${isArtDv ? 'dv' : 'en'}`}
+                            value={activeArticleVal}
+                            onChange={setActiveArticleVal}
+                            dir={isArtDv ? 'rtl' : 'ltr'}
+                            isDhivehi={isArtDv}
+                            minHeight={300}
+                            placeholder="Write the full article here..."
+                          />
+                        </div>
+
+                        {/* 5. Category & Tags */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2 border-t border-slate-100">
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                              Category
+                            </label>
+                            <select
+                              value={editingPageModal.categoryId || ''}
+                              onChange={(e) =>
+                                setEditingPageModal({
+                                  ...editingPageModal,
+                                  categoryId: e.target.value || null,
+                                })
+                              }
+                              className="w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                            >
+                              <option value="">Select Category</option>
+                              {categories.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {c.nameDv || c.nameEn}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div className="space-y-2">
+                            <label className="block text-xs font-semibold text-slate-700">
+                              Tags
+                            </label>
+                            <div className="flex flex-wrap items-center gap-1.5 p-2 rounded-lg border border-slate-300 bg-white focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500 min-h-[42px]">
+                              {articleFormTags.map((tag) => (
+                                <span
+                                  key={tag}
+                                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold"
+                                >
+                                  <span>{tag}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setArticleFormTags((prev) => prev.filter((t) => t !== tag))
+                                    }
+                                    className="text-blue-400 hover:text-rose-600 cursor-pointer"
+                                    aria-label={`Remove ${tag}`}
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                </span>
+                              ))}
+                              <input
+                                type="text"
+                                value={articleFormTagInput}
+                                onChange={(e) => setArticleFormTagInput(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' || e.key === ',') {
+                                    e.preventDefault();
+                                    addTagValue(articleFormTagInput);
+                                  } else if (
+                                    e.key === 'Backspace' &&
+                                    !articleFormTagInput &&
+                                    articleFormTags.length > 0
+                                  ) {
+                                    setArticleFormTags((prev) => prev.slice(0, -1));
+                                  }
+                                }}
+                                onBlur={() => {
+                                  if (articleFormTagInput.trim()) {
+                                    addTagValue(articleFormTagInput);
+                                  }
+                                }}
+                                placeholder={articleFormTags.length === 0 ? 'Select or add tags (press Enter)' : 'Add tag...'}
+                                className="flex-1 min-w-[120px] px-1.5 py-0.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none"
+                              />
+                            </div>
+                            {allExistingTags.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                <span className="text-[10px] font-semibold text-slate-400">
+                                  Suggestions:
+                                </span>
+                                {allExistingTags.slice(0, 8).map((tag) => (
+                                  <button
+                                    key={tag}
+                                    type="button"
+                                    onClick={() => addTagValue(tag)}
+                                    className="px-2 py-0.5 rounded-full bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-700 text-[11px] font-medium transition cursor-pointer"
+                                  >
+                                    + {tag}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Right Sidebar Column (3 cols, Sticky) */}
+                    <div className="lg:col-span-3 space-y-4 lg:sticky lg:top-20">
+                      {/* Options Card */}
+                      <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-5">
+                        {/* News Reporter Name (Show / Hidden) */}
+                        <div className="space-y-2.5">
+                          <div className="text-xs font-bold text-slate-800 border-b border-slate-100 pb-2">
+                            News Reporter Name
+                          </div>
+                          <div className="space-y-2 text-xs text-slate-700">
+                            <label className="flex items-center gap-2.5 cursor-pointer">
+                              <input
+                                type="radio"
+                                name="articleShowReporter"
+                                checked={articleFormShowReporter === true}
+                                onChange={() => setArticleFormShowReporter(true)}
+                                className="w-4 h-4 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                              />
+                              <span className="font-medium">Show</span>
+                            </label>
+                            <label className="flex items-center gap-2.5 cursor-pointer">
+                              <input
+                                type="radio"
+                                name="articleShowReporter"
+                                checked={articleFormShowReporter === false}
+                                onChange={() => setArticleFormShowReporter(false)}
+                                className="w-4 h-4 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                              />
+                              <span className="font-medium">Hidden</span>
+                            </label>
+                          </div>
+                        </div>
+
+                        {/* Story Highlights */}
+                        <div className="space-y-2.5 pt-2 border-t border-slate-100">
+                          <div className="text-xs font-bold text-slate-800 pb-1">
+                            Article Options
+                          </div>
+                          <label className="flex items-center gap-2.5 cursor-pointer text-xs text-slate-700">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(editingPageModal.featured)}
+                              onChange={(e) =>
+                                setEditingPageModal({
+                                  ...editingPageModal,
+                                  featured: e.target.checked,
+                                })
+                              }
+                              className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
+                            />
+                            <span className="font-medium">Featured Story</span>
+                          </label>
+                          <label className="flex items-center gap-2.5 cursor-pointer text-xs text-slate-700">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(editingPageModal.breaking)}
+                              onChange={(e) =>
+                                setEditingPageModal({
+                                  ...editingPageModal,
+                                  breaking: e.target.checked,
+                                })
+                              }
+                              className="w-4 h-4 rounded text-rose-600 focus:ring-rose-500 cursor-pointer"
+                            />
+                            <span className="font-medium">Breaking News</span>
+                          </label>
+                        </div>
+                      </div>
+
+                      {/* Action Buttons Card (Matching Sample Screenshots) */}
+                      <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-2.5">
+                        {editingPageModal.status === 'REVIEW' && (
+                          <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold mb-1">
+                            Pending Approval — waiting for publisher review
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          disabled={articleSaving}
+                          onClick={() => handleSaveArticleWithStatus('DRAFT')}
+                          className="w-full py-2.5 px-4 rounded-lg bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white font-semibold text-sm shadow-xs transition cursor-pointer"
+                        >
+                          {articleSaving
+                            ? 'Saving...'
+                            : editingPageModal.status === 'REVIEW' && canPublishDirectly
+                              ? 'Send Back to Draft'
+                              : 'Save as Draft'}
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={articleSaving}
+                          onClick={() =>
+                            handleSaveArticleWithStatus(canPublishDirectly ? 'PUBLISHED' : 'REVIEW')
+                          }
+                          className="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold text-sm shadow-xs transition cursor-pointer"
+                        >
+                          {articleSaving
+                            ? 'Saving...'
+                            : canPublishDirectly
+                              ? editingPageModal.status === 'REVIEW'
+                                ? 'Approve & Publish'
+                                : 'Publish Article'
+                              : 'Submit for Approval'}
+                        </button>
+
+                        {!canPublishDirectly && (
+                          <p className="text-[11px] text-slate-500 leading-relaxed pt-1">
+                            Only administrators or users granted publishing access can publish directly. Submitting sends this article for approval.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+
+            const canPublishArticles =
+              user?.role === 'SUPER_ADMIN' ||
+              user?.role === 'ADMIN' ||
+              hasPerm('publish_post');
+
             return (
               <div className="space-y-6">
+                {/* Pending Approval Banner for Admins / Publishers */}
+                {canPublishArticles && reviewCount > 0 && (
+                  <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="flex items-center gap-2.5 text-amber-900 font-bold">
+                      <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span>
+                        {reviewCount} {reviewCount === 1 ? 'article is' : 'articles are'} waiting for approval
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setContentStatusFilter('REVIEW');
+                        setContentPage(1);
+                      }}
+                      className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition cursor-pointer"
+                    >
+                      Review Pending ({reviewCount})
+                    </button>
+                  </div>
+                )}
+
                 {/* 1. PAGE HEADER */}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                   <div className="flex items-center gap-3.5">
@@ -5255,17 +5956,27 @@ export default function DashboardPage() {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleBulkStatusChange('PUBLISHED')}
-                        className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition shadow-xs"
-                      >
-                        {isDv ? 'ޝާއިޢުކުރޭ' : 'Publish Selected'}
-                      </button>
+                      {canPublishArticles ? (
+                        <button
+                          type="button"
+                          onClick={() => handleBulkStatusChange('PUBLISHED')}
+                          className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition shadow-xs cursor-pointer"
+                        >
+                          {isDv ? 'ޝާއިޢުކުރޭ' : 'Approve & Publish Selected'}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleBulkStatusChange('REVIEW')}
+                          className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold transition shadow-xs cursor-pointer"
+                        >
+                          {isDv ? 'ފާސްކުރުމަށް ފޮނުވާ' : 'Submit Selected for Approval'}
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => handleBulkStatusChange('DRAFT')}
-                        className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold transition shadow-xs"
+                        className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold transition shadow-xs cursor-pointer"
                       >
                         {isDv ? 'ޑްރާފްޓަށް ބަދަލުކުރޭ' : 'Set to Draft'}
                       </button>
@@ -5403,9 +6114,10 @@ export default function DashboardPage() {
                                         className={`text-[11px] text-slate-400 line-clamp-1 leading-snug ${isDv ? 'font-thaana text-right' : ''
                                           }`}
                                       >
-                                        {isDv
+                                        {(isDv
                                           ? art.excerptDv || art.subtitleDv || art.metaDescDv || 'ތަފްޞީލެއް ނެތް'
-                                          : art.excerptEn || art.subtitleEn || art.metaDescEn || 'No excerpt available'}
+                                          : art.excerptEn || art.subtitleEn || art.metaDescEn || 'No summary available'
+                                        ).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()}
                                       </div>
                                     </div>
                                   </td>
@@ -5413,14 +6125,8 @@ export default function DashboardPage() {
                                   {/* Category */}
                                   <td className="py-3.5 px-3 whitespace-nowrap">
                                     {cat ? (
-                                      <span
-                                        style={{
-                                          backgroundColor: `${cat.color}15`,
-                                          color: cat.color,
-                                        }}
-                                        className="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold"
-                                      >
-                                        {isDv ? cat.nameDv : cat.nameEn}
+                                      <span className="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">
+                                        {cat.nameDv || cat.nameEn}
                                       </span>
                                     ) : (
                                       <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500">
@@ -5470,14 +6176,31 @@ export default function DashboardPage() {
                                   <td className="py-3.5 px-3 whitespace-nowrap">
                                     <button
                                       type="button"
-                                      onClick={() =>
-                                        handleStatusChange(
-                                          art,
-                                          art.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED'
-                                        )
+                                      onClick={() => {
+                                        if (canPublishArticles) {
+                                          handleStatusChange(
+                                            art,
+                                            art.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED'
+                                          );
+                                        } else if (art.status !== 'PUBLISHED') {
+                                          handleStatusChange(
+                                            art,
+                                            art.status === 'REVIEW' ? 'DRAFT' : 'REVIEW'
+                                          );
+                                        } else {
+                                          notify('Only administrators or users with publisher access can publish or unpublish articles.', 'warn');
+                                        }
+                                      }}
+                                      title={
+                                        canPublishArticles
+                                          ? art.status === 'PUBLISHED'
+                                            ? 'Click to unpublish (set to Draft)'
+                                            : 'Click to approve & publish'
+                                          : art.status === 'REVIEW'
+                                            ? 'Waiting for publisher approval (click to move back to Draft)'
+                                            : 'Click to submit for approval'
                                       }
-                                      title="Toggle Publish / Draft"
-                                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold transition hover:opacity-85 ${art.status === 'PUBLISHED'
+                                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold transition hover:opacity-85 cursor-pointer ${art.status === 'PUBLISHED'
                                         ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                         : art.status === 'REVIEW'
                                           ? 'bg-sky-50 text-sky-700 border border-sky-200'
@@ -5505,8 +6228,8 @@ export default function DashboardPage() {
                                             : 'Published'
                                           : art.status === 'REVIEW'
                                             ? isDv
-                                              ? 'ރިވިއު (Review)'
-                                              : 'Review'
+                                              ? 'ފާސްކުރުމަށް (Pending)'
+                                              : 'Pending Approval'
                                             : art.status === 'SCHEDULED'
                                               ? isDv
                                                 ? 'ޝެޑިއުލް (Scheduled)'
@@ -5522,17 +6245,29 @@ export default function DashboardPage() {
                                     </button>
                                   </td>
 
-                                  {/* Actions: Edit + Three-dot dropdown menu */}
+                                  {/* Actions: Approve (if pending) + Edit + Three-dot dropdown menu */}
                                   <td className="py-3.5 px-3 text-right whitespace-nowrap">
                                     <div className="inline-flex items-center justify-end gap-1.5 relative" data-article-dropdown="true">
-                                      {hasPerm('edit_post') && (
+                                      {canPublishArticles && art.status === 'REVIEW' && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleStatusChange(art, 'PUBLISHED')}
+                                          className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition shadow-xs cursor-pointer"
+                                        >
+                                          Approve
+                                        </button>
+                                      )}
+
+                                      {(hasPerm('edit_any_post') ||
+                                        hasPerm('edit_post') ||
+                                        (art.author?.id === user?.id && hasPerm('edit_own_post'))) && (
                                         <button
                                           type="button"
                                           onClick={() => {
                                             setIsNewPageModal(false);
                                             setEditingPageModal(art);
                                           }}
-                                          className="px-3 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs transition shadow-xs"
+                                          className="px-3 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs transition shadow-xs cursor-pointer"
                                         >
                                           {isDv ? 'އިޞްލާޙު' : 'Edit'}
                                         </button>
@@ -24683,373 +25418,6 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
 
         </main>
       </div>
-
-      {/* Article Full Metadata & Bilingual Editor Modal (Pages use the dedicated simplified view in the Pages section) */}
-      {editingPageModal && editingPageModal.type !== 'PAGE' && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto p-6 md:p-8 space-y-5">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-4">
-              <div className="flex items-center gap-2.5">
-                <h3 className="text-lg font-extrabold text-slate-900">
-                  {isNewPageModal
-                    ? (isDv ? 'އައު ލިޔުމެއް އުފައްދާ' : `Create New ${editingPageModal.type}`)
-                    : (isDv ? `ލިޔުން އިޞްލާޙުކުރޭ: ${editingPageModal.titleDv || editingPageModal.titleEn}` : `Edit ${editingPageModal.type}: ${editingPageModal.titleEn || editingPageModal.titleDv}`)}
-                </h3>
-              </div>
-              <button
-                onClick={() => setEditingPageModal(null)}
-                className="p-1.5 rounded-lg bg-slate-100 text-slate-600"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSavePageModal} className="space-y-4 text-xs">
-              {/* Title Fields (English is completely hidden when OFF) */}
-              <div
-                className={`grid gap-4 ${websiteLangForm.englishEnabled ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
-                  }`}
-              >
-                {websiteLangForm.englishEnabled && (
-                  <div>
-                    <label className="font-bold text-slate-700 block mb-1">
-                      English Title (LTR)
-                    </label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={editingPageModal.titleEn}
-                      onChange={(e) =>
-                        setEditingPageModal({ ...editingPageModal, titleEn: e.target.value })
-                      }
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"
-                    />
-                  </div>
-                )}
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">
-                    {isDv ? 'ސުރުޚީ (ދިވެހި)' : 'Dhivehi Title (RTL)'} *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    dir="rtl"
-                    value={editingPageModal.titleDv}
-                    onChange={(e) =>
-                      setEditingPageModal({ ...editingPageModal, titleDv: e.target.value })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-thaana font-bold text-sm"
-                  />
-                </div>
-              </div>
-
-              {/* Core Taxonomy & Status Row (URL Slug auto-generated behind the scenes) */}
-              <div className="grid gap-3 grid-cols-1 md:grid-cols-2">
-                {/* Category Selection */}
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">
-                    {isDv ? 'ކެޓަގަރީ' : 'Category'} *
-                  </label>
-                  <select
-                    value={editingPageModal.categoryId || ''}
-                    onChange={(e) =>
-                      setEditingPageModal({
-                        ...editingPageModal,
-                        categoryId: e.target.value || null,
-                      })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold bg-white text-xs"
-                  >
-                    <option value="">— {isDv ? 'ކެޓަގަރީއެއް ނެތް' : 'Uncategorized'} —</option>
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nameDv || c.nameEn}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Overall Status */}
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">
-                    {isDv ? 'ޙާލަތު' : 'Overall Status'}
-                  </label>
-                  <select
-                    value={editingPageModal.status}
-                    onChange={(e) =>
-                      setEditingPageModal({ ...editingPageModal, status: e.target.value })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold text-xs bg-white"
-                  >
-                    <option value="DRAFT">DRAFT</option>
-                    <option value="REVIEW">REVIEW</option>
-                    <option value="PUBLISHED">PUBLISHED</option>
-                    <option value="ARCHIVED">ARCHIVED</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Language Publication Status & Navigation Visibility */}
-              <div
-                className={`grid gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 ${websiteLangForm.englishEnabled ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1 md:grid-cols-2'
-                  }`}
-              >
-                {websiteLangForm.englishEnabled && (
-                  <div>
-                    <label className="font-bold text-slate-700 block mb-1">
-                      English Version Status
-                    </label>
-                    <select
-                      value={editingPageModal.statusEn}
-                      onChange={(e) =>
-                        setEditingPageModal({ ...editingPageModal, statusEn: e.target.value })
-                      }
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-semibold bg-white"
-                    >
-                      <option value="DRAFT">DRAFT</option>
-                      <option value="REVIEW">REVIEW</option>
-                      <option value="PUBLISHED">PUBLISHED</option>
-                    </select>
-                  </div>
-                )}
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">
-                    Dhivehi Version Status
-                  </label>
-                  <select
-                    value={editingPageModal.statusDv}
-                    onChange={(e) =>
-                      setEditingPageModal({ ...editingPageModal, statusDv: e.target.value })
-                    }
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-semibold bg-white"
-                  >
-                    <option value="DRAFT">DRAFT</option>
-                    <option value="REVIEW">REVIEW</option>
-                    <option value="PUBLISHED">PUBLISHED</option>
-                  </select>
-                </div>
-                <div className="flex flex-col justify-center gap-1.5 pt-2">
-                  <label className="flex items-center gap-2 cursor-pointer font-bold text-slate-700">
-                    <input
-                      type="checkbox"
-                      checked={editingPageModal.navVisibility}
-                      onChange={(e) =>
-                        setEditingPageModal({
-                          ...editingPageModal,
-                          navVisibility: e.target.checked,
-                        })
-                      }
-                      className="rounded text-sky-600"
-                    />
-                    <span>Show in Navigation Menus</span>
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer font-bold text-slate-700">
-                    <input
-                      type="checkbox"
-                      checked={editingPageModal.useBuilder}
-                      onChange={(e) =>
-                        setEditingPageModal({
-                          ...editingPageModal,
-                          useBuilder: e.target.checked,
-                        })
-                      }
-                      className="rounded text-emerald-600"
-                    />
-                    <span>Enable Visual Page Builder</span>
-                  </label>
-
-                  {/* Independent Featured Story & Breaking News Controls */}
-                  {editingPageModal.type === 'ARTICLE' && (
-                    <div className="flex flex-wrap items-center gap-3 pt-1.5 border-t border-slate-200/60 mt-1">
-                      <label className="flex items-center gap-1.5 cursor-pointer font-bold text-amber-800 text-xs bg-amber-50 hover:bg-amber-100 px-2.5 py-1 rounded-lg border border-amber-200 transition">
-                        <input
-                          type="checkbox"
-                          checked={editingPageModal.featured}
-                          onChange={(e) =>
-                            setEditingPageModal({
-                              ...editingPageModal,
-                              featured: e.target.checked,
-                            })
-                          }
-                          className="rounded text-amber-600"
-                        />
-                        <span>⭐ {isDv ? 'ޚާއްޞަ ލިޔުން (Featured Story)' : 'Featured Story'}</span>
-                      </label>
-
-                      <label className="flex items-center gap-1.5 cursor-pointer font-bold text-rose-800 text-xs bg-rose-50 hover:bg-rose-100 px-2.5 py-1 rounded-lg border border-rose-200 transition">
-                        <input
-                          type="checkbox"
-                          checked={editingPageModal.breaking}
-                          onChange={(e) =>
-                            setEditingPageModal({
-                              ...editingPageModal,
-                              breaking: e.target.checked,
-                            })
-                          }
-                          className="rounded text-rose-600"
-                        />
-                        <span>🔥 {isDv ? 'ބްރޭކިންގް ޚަބަރު (Breaking News)' : 'Breaking News'}</span>
-                      </label>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Featured Image - Clean Card with Live Preview & Media Library Picker (No raw file path input) */}
-              <div className="space-y-2">
-                <label className="font-bold text-slate-700 block">
-                  {isDv ? 'ފީޗަރޑް ފޮޓޯ' : 'Featured Image'}
-                </label>
-
-                {editingPageModal.coverImage ? (
-                  <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <img
-                        src={editingPageModal.coverImage}
-                        alt="Featured Preview"
-                        className="w-24 h-16 object-cover rounded-xl border border-slate-200 shadow-sm bg-white shrink-0"
-                        onError={(e) => {
-                          (e.target as HTMLElement).style.display = 'none';
-                        }}
-                      />
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-slate-800 truncate max-w-xs md:max-w-md">
-                          {editingPageModal.coverImage.split('/').pop()?.replace(/^\d+-[a-z0-9]+-/, '') || 'Attached Image'}
-                        </div>
-                        <div className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1 mt-0.5">
-                          <span>✓ {isDv ? 'ފޮޓޯ ހޮވިފައި' : 'Image attached'}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setPickerOpenForPage(true)}
-                        className="px-3.5 py-1.5 rounded-xl border border-slate-300 hover:bg-white text-slate-700 font-bold text-xs transition flex items-center gap-1.5 shadow-sm"
-                      >
-                        <ImageIcon className="w-3.5 h-3.5 text-sky-600" />
-                        <span>{isDv ? 'ފޮޓޯ ބަދަލުކުރޭ' : 'Change Image'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setEditingPageModal({ ...editingPageModal, coverImage: '' })
-                        }
-                        className="p-1.5 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 transition"
-                        title={isDv ? 'ފޮޓޯ ވަކިކުރޭ' : 'Remove Image'}
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div>
-                    <button
-                      type="button"
-                      onClick={() => setPickerOpenForPage(true)}
-                      className="w-full py-3.5 px-4 rounded-2xl border-2 border-dashed border-slate-300 hover:border-sky-500 bg-slate-50/70 hover:bg-sky-50/30 text-slate-600 hover:text-sky-700 font-bold text-xs transition flex items-center justify-center gap-2"
-                    >
-                      <ImageIcon className="w-4 h-4 text-sky-600" />
-                      <span>{isDv ? 'މީޑިއާ ލައިބްރަރީން ފޮޓޯއެއް ޚިޔާރުކުރައްވާ' : 'Select Featured Image from Media Library'}</span>
-                    </button>
-                  </div>
-                )}
-
-                {/* Photo Name / Caption Input Box (Matching Reference Design) */}
-                {editingPageModal.coverImage && (
-                  <div className="space-y-1.5 pt-1">
-                    <label className="font-bold text-slate-700 block text-xs">
-                      {isDv ? 'ފޮޓޯގެ ނަން / ކެޕްޝަން' : 'Photo Name / Caption'}
-                    </label>
-                    <input
-                      type="text"
-                      dir={isDv ? 'rtl' : 'ltr'}
-                      value={editingPageModal.ogImageDv || ''}
-                      onChange={(e) =>
-                        setEditingPageModal({
-                          ...editingPageModal,
-                          ogImageDv: e.target.value,
-                          ogImageEn: e.target.value,
-                        })
-                      }
-                      placeholder={
-                        isDv
-                          ? 'މިސާލަކަށް: ހަފްލާގެ ތެރެއިން ހެރީ ކޭން -- ފޮޓޯ: ފީފާ'
-                          : 'e.g. Harry Kane at the awards ceremony -- Photo: FIFA'
-                      }
-                      className={`w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-sky-500 transition ${isDv ? 'font-thaana text-right' : ''
-                        }`}
-                    />
-                  </div>
-                )}
-              </div>
-
-              {/* Full Article Content / Main Story */}
-              <div
-                className={`grid gap-4 ${websiteLangForm.englishEnabled ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
-                  }`}
-              >
-                {websiteLangForm.englishEnabled && (
-                  <div className="space-y-1.5">
-                    <label className="font-bold text-slate-700 block">
-                      English Article Content (Body)
-                    </label>
-                    <textarea
-                      rows={6}
-                      value={editingPageModal.contentEn || ''}
-                      onChange={(e) =>
-                        setEditingPageModal({
-                          ...editingPageModal,
-                          contentEn: e.target.value,
-                        })
-                      }
-                      placeholder="Write full English article text here..."
-                      className="w-full p-2.5 rounded-xl border border-slate-300 font-sans text-xs"
-                    />
-                  </div>
-                )}
-
-                <div className="space-y-1.5">
-                  <label className="font-bold text-slate-700 block">
-                    {isDv ? 'ޚަބަރު / މަޒުމޫނުގެ މައި ލިޔުން' : 'Dhivehi Article Content (Body) *'}
-                  </label>
-                  <textarea
-                    rows={6}
-                    dir="rtl"
-                    value={editingPageModal.contentDv || ''}
-                    onChange={(e) =>
-                      setEditingPageModal({
-                        ...editingPageModal,
-                        contentDv: e.target.value,
-                      })
-                    }
-                    placeholder="ޚަބަރުގެ ފުރިހަމަ ތަފްޞީލް މިތަނުގައި ލިޔުއްވާ..."
-                    className="w-full p-3 rounded-xl border border-slate-300 font-thaana text-sm leading-relaxed"
-                  />
-                </div>
-              </div>
-
-
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => setEditingPageModal(null)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-6 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold shadow"
-                >
-                  Save {editingPageModal.type}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
       {/* Media Reference Deletion Safety Warning Modal */}
       {deleteWarningModal && (

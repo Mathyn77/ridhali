@@ -135,7 +135,6 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<Role, Permission[]> = {
     'edit_any_post',
     'submit_for_review',
     'review_content',
-    'publish_post',
     'manage_categories',
     'edit_english_content',
     'edit_dhivehi_content',
