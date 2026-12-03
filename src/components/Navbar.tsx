@@ -90,10 +90,10 @@ export function Navbar({ activeCategory }: { activeCategory?: string }) {
     async function loadNavigation() {
       try {
         const [resPrimary, settingsRes, genRes, resCat] = await Promise.all([
-          fetch('/api/menus?location=PRIMARY_DESKTOP&publishedOnly=true'),
-          fetch('/api/settings?key=header'),
-          fetch('/api/settings?key=general'),
-          fetch('/api/categories'),
+          fetch('/api/menus?location=PRIMARY_DESKTOP&publishedOnly=true', { cache: 'no-store' }),
+          fetch('/api/settings?key=header', { cache: 'no-store' }),
+          fetch('/api/settings?key=general', { cache: 'no-store' }),
+          fetch('/api/categories', { cache: 'no-store' }),
         ]);
 
         let loadedCategories: Array<{ id: string; slug: string; nameEn: string; nameDv: string }> = [];
@@ -303,12 +303,13 @@ export function Navbar({ activeCategory }: { activeCategory?: string }) {
     },
   ].filter((s) => s.enabled && Boolean(s.url));
 
-  // Dynamic Branding from General Settings
-  const brandLogo = generalConfig.logoUrl || '/ridhali-logo.png';
+  // Dynamic Branding from Header Management (falling back to General Settings)
+  const brandLogo = headerConfig.logoUrl || generalConfig.logoUrl || '/ridhali-logo.png';
   const brandTitle = isDv
-    ? generalConfig.siteTitleDv || 'ރިދަލި'
-    : generalConfig.siteTitleEn || 'RIDHALI';
+    ? headerConfig.siteNameDv || generalConfig.siteTitleDv || 'ރިދަލި'
+    : headerConfig.siteName || generalConfig.siteTitleEn || 'RIDHALI';
   const brandSubtitle =
+    headerConfig.tagline ||
     (isDv ? generalConfig.taglineDv : generalConfig.tagline) ||
     generalConfig.brandSubtitle ||
     'RIDHALI ONLINE MEDIA';

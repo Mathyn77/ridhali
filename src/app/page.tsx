@@ -1241,32 +1241,6 @@ function HomeContent() {
                 </div>
               )}
 
-            {/* OPTIONAL EMBEDDED REUSABLE SECTION FROM VISUAL PAGE BUILDER */}
-            {!loading &&
-              !isCategoryView &&
-              homepageConfig?.mode !== 'custom_page' &&
-              (() => {
-                const reusableSecConfig = (homepageConfig?.sections || []).find(
-                  (s: any) =>
-                    s.type === 'REUSABLE_BLOCK' && s.enabled && s.reusableSectionId
-                );
-                if (!reusableSecConfig) return null;
-                const found = reusableSectionsList.find(
-                  (r) => r.id === reusableSecConfig.reusableSectionId
-                );
-                if (!found || !found.blocksJson) return null;
-                try {
-                  const parsed = JSON.parse(found.blocksJson);
-                  return (
-                    <section className="py-2">
-                      <BlockRenderer blocks={parsed} lang={lang} />
-                    </section>
-                  );
-                } catch {
-                  return null;
-                }
-              })()}
-
             {/* VIDEO & MULTIMEDIA SECTION (Only rendered when video posts exist) */}
             {!loading &&
               !isCategoryView &&
