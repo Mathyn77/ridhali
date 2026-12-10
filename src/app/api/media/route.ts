@@ -202,9 +202,13 @@ export async function POST(req: NextRequest) {
       uploaded: createdItems,
       errors,
     });
-  } catch (err) {
+  } catch (err: any) {
     console.error('Media upload error:', err);
-    return NextResponse.json({ error: 'Failed to process file upload' }, { status: 500 });
+    const code = err?.code ? ` (${err.code})` : '';
+    return NextResponse.json(
+      { error: `Failed to process file upload${code}` },
+      { status: 500 }
+    );
   }
 }
 

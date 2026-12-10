@@ -18,7 +18,7 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=3636
-      - DATABASE_URL=${DATABASE_URL:-file:./dev.db}
+      - DATABASE_URL=${DOCKER_DATABASE_URL:-file:/app/data/ridhali.db}
       - JWT_SECRET=${JWT_SECRET}
       - NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL:-http://localhost:3636}
       - INITIAL_ADMIN_EMAIL=${INITIAL_ADMIN_EMAIL}
@@ -33,14 +33,18 @@ services:
       - STORAGE_PUBLIC_URL=${STORAGE_PUBLIC_URL}
       - STORAGE_FORCE_PATH_STYLE=${STORAGE_FORCE_PATH_STYLE:-false}
     volumes:
-      # Persistent local database volume (for SQLite deployments)
-      - ridhali_data:/app/prisma
-      # Persistent uploaded media assets volume
+      # Persistent SQLite database directory (keeps /app/prisma/schema.prisma from image intact)
+      - ridhali_data:/app/data
+      # Persistent public uploaded media assets volume
       - ridhali_uploads:/app/public/uploads
+      # Persistent private/restricted media assets volume
+      - ridhali_private:/app/storage
 
 volumes:
   ridhali_data:
     driver: local
   ridhali_uploads:
+    driver: local
+  ridhali_private:
     driver: local
 

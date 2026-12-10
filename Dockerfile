@@ -3,8 +3,8 @@
 # ==============================================================================
 FROM node:22-alpine AS base
 
-# Install OpenSSL and libc6-compat for Prisma binary engine compatibility on Alpine
-RUN apk add --no-cache libc6-compat openssl
+# Install OpenSSL, libc6-compat (Prisma on Alpine), and su-exec (safe privilege drop after volume chown)
+RUN apk add --no-cache libc6-compat openssl su-exec
 
 WORKDIR /app
 
@@ -45,22 +45,24 @@ RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
 
 # Create persistent storage directories and assign ownership to non-root user
-RUN mkdir -p /app/prisma /app/public/uploads && chown -R nextjs:nodejs /app
+RUN mkdir -p /app/data /app/prisma /app/public/uploads/public /app/storage/private && chown -R nextjs:nodejs /app
 
 # Copy build artifacts and dependencies with appropriate ownership
-COPY --from=builder /app/public ./public
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 COPY --from=builder --chown=nextjs:nodejs /app/scripts ./scripts
 COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package.json ./package.json
 
-# Declare volumes for persistent database storage and media uploads
-VOLUME ["/app/prisma", "/app/public/uploads"]
+# Normalize line endings and make Docker entrypoint executable
+RUN sed -i 's/\r$//' /app/scripts/docker-entrypoint.sh \
+  && chmod +x /app/scripts/docker-entrypoint.sh
 
-USER nextjs
+# Declare volumes for persistent SQLite database, public uploads, and private media storage
+VOLUME ["/app/data", "/app/public/uploads", "/app/storage"]
 
 EXPOSE 3636
 
-# Start server through production initialization orchestrator
-CMD ["node", "scripts/start-server.js"]
+# Fix mounted volume permissions then drop to non-root nextjs user via su-exec
+ENTRYPOINT ["/app/scripts/docker-entrypoint.sh"]
