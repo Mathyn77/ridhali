@@ -111,8 +111,41 @@ export async function getCurrentUser() {
     }
 
     // Master Super Admin Fallback:
-    // If the authenticated session has role 'SUPER_ADMIN', ensure full system access
+    // If the authenticated session has role 'SUPER_ADMIN', resolve the real DB admin record first
+    // so foreign-key writes (audit logs, media, posts) always reference an existing User ID.
     if (payload.role === 'SUPER_ADMIN') {
+      try {
+        const dbAdmin = await prisma.user.findFirst({
+          where: { role: 'SUPER_ADMIN', isActive: true },
+          orderBy: { createdAt: 'asc' },
+          select: {
+            id: true,
+            email: true,
+            name: true,
+            nameDv: true,
+            role: true,
+            granularPermissions: true,
+            bio: true,
+            bioDv: true,
+            avatarUrl: true,
+            phone: true,
+            accountStatus: true,
+            assignedLanguage: true,
+            sessionVersion: true,
+            lastLoginAt: true,
+            isActive: true,
+            mustChangePassword: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+        });
+        if (dbAdmin) {
+          return dbAdmin;
+        }
+      } catch {
+        // Database query failed (e.g. database offline or starting up)
+      }
+
       const master = getMasterAdminCredentials();
       return {
         id: payload.userId || 'super-admin-master',

@@ -53,7 +53,9 @@ function isPlaceholderValue(val?: string): boolean {
   const lower = val.trim().toLowerCase();
   return (
     lower.includes('<account-id>') ||
+    lower.includes('account_id') ||
     lower.includes('your-') ||
+    lower.includes('your_') ||
     lower.includes('replace-with') ||
     lower.includes('placeholder')
   );
