@@ -789,19 +789,19 @@ export function Navbar({ activeCategory }: { activeCategory?: string }) {
   );
 }
 
-// 4. FOOTER COMPONENT (Retrieves dynamic links from published FOOTER menu in database)
+// 4. FOOTER COMPONENT (Live settings from Footer Management + fallback to FOOTER menu)
 export function Footer() {
   const { lang } = useApp();
   const isDv = lang === 'dv';
   const [footerLinks, setFooterLinks] = useState<PublishedMenuItem[]>([]);
-  const [footerConfig, setFooterConfig] = useState<Record<string, string>>({});
+  const [footerConfig, setFooterConfig] = useState<Record<string, any>>({});
 
   useEffect(() => {
     async function loadFooterMenu() {
       try {
         const [menuRes, settingsRes] = await Promise.all([
-          fetch('/api/menus?location=FOOTER&publishedOnly=true'),
-          fetch('/api/settings?key=footer'),
+          fetch('/api/menus?location=FOOTER&publishedOnly=true', { cache: 'no-store' }),
+          fetch('/api/settings?key=footer', { cache: 'no-store' }),
         ]);
 
         if (settingsRes.ok) {
@@ -840,22 +840,100 @@ export function Footer() {
 
   const contactEmail = footerConfig.email || 'info@ridhali.mv';
   const contactPhone = footerConfig.phone || '+960 9718619';
-  const facebookUrl = footerConfig.facebook || 'https://facebook.com';
-  const telegramUrl = footerConfig.telegram || 'https://t.me';
-  const twitterUrl = footerConfig.twitter || 'https://x.com';
+  const contactAddress = isDv
+    ? footerConfig.addressDv || footerConfig.addressEn || ''
+    : footerConfig.addressEn || footerConfig.addressDv || '';
+
+  const footerLogo = footerConfig.logoUrl || '/ridhali-logo.png';
+  const footerBrandTitle = isDv
+    ? footerConfig.siteNameDv || 'ރިދަލި'
+    : footerConfig.siteName || 'RIDHALI';
+  const footerTagline = footerConfig.tagline || 'RIDHALI ONLINE MEDIA';
+
+  const activeFooterSocials = [
+    {
+      id: 'facebook',
+      label: 'Facebook',
+      url: footerConfig.facebook || 'https://facebook.com',
+      enabled: footerConfig.showFacebook !== 'false' && footerConfig.showFacebook !== false,
+    },
+    {
+      id: 'telegram',
+      label: 'Telegram',
+      url: footerConfig.telegram || 'https://t.me',
+      enabled: footerConfig.showTelegram !== 'false' && footerConfig.showTelegram !== false,
+    },
+    {
+      id: 'twitter',
+      label: 'X',
+      url: footerConfig.twitter || 'https://x.com',
+      enabled: footerConfig.showTwitter !== 'false' && footerConfig.showTwitter !== false,
+    },
+    {
+      id: 'viber',
+      label: 'Viber',
+      url: footerConfig.viber || '',
+      enabled: footerConfig.showViber === 'true' || footerConfig.showViber === true,
+    },
+    {
+      id: 'instagram',
+      label: 'Instagram',
+      url: footerConfig.instagram || '',
+      enabled: footerConfig.showInstagram === 'true' || footerConfig.showInstagram === true,
+    },
+    {
+      id: 'youtube',
+      label: 'YouTube',
+      url: footerConfig.youtube || '',
+      enabled: footerConfig.showYoutube === 'true' || footerConfig.showYoutube === true,
+    },
+  ].filter((s) => s.enabled && Boolean(s.url));
+
+  const configuredQuickLinks: PublishedMenuItem[] = (() => {
+    const raw = footerConfig.quickLinks;
+    if (Array.isArray(raw)) {
+      return raw.map((item: any, i: number) => ({
+        id: item.id || `ql-${i}`,
+        labelEn: item.labelEn || item.labelDv || 'Link',
+        labelDv: item.labelDv || item.labelEn || 'ލިންކް',
+        type: 'CUSTOM',
+        url: item.url || '/',
+      }));
+    }
+    if (typeof raw === 'string' && raw.trim()) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return parsed.map((item: any, i: number) => ({
+            id: item.id || `ql-${i}`,
+            labelEn: item.labelEn || item.labelDv || 'Link',
+            labelDv: item.labelDv || item.labelEn || 'ލިންކް',
+            type: 'CUSTOM',
+            url: item.url || '/',
+          }));
+        }
+      } catch {
+        // ignore
+      }
+    }
+    return [];
+  })();
+
+  const effectiveFooterLinks =
+    configuredQuickLinks.length > 0 ? configuredQuickLinks : footerLinks;
+
   const aboutText = isDv
     ? footerConfig.aboutDv || 'މާލެ - ދިވެހިރާއްޖެ. ރިދަލި އޮންލައިން މީޑިއާ އަކީ ރަޖިސްޓްރީ ކުރެވިގެން ހިންގާ މިނިވަން ޑިޖިޓަލް ނޫހެކެވެ.'
     : footerConfig.aboutEn || 'Male’, Republic of Maldives. Ridhali Online Media is a registered independent digital publication.';
   const copyrightText = isDv
     ? footerConfig.copyrightDv || 'ރިދަލި މީޑިއާ • ހުރިހާ ޙައްޤެއް ރައްކާތެރިކުރެވިފައި'
     : footerConfig.copyrightEn || 'Ridhali Media • All rights reserved.';
-  const showCdn = footerConfig.showCdnBadge !== 'false';
 
   return (
     <footer className="bg-[#0b1320] text-slate-300 border-t border-slate-800 mt-auto">
       <div className="max-w-7xl mx-auto px-4 py-12">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-start">
-          {/* Column 1: Links & Legal (Dynamic from Database with fallback) */}
+          {/* Column 1: Links & Legal (Live from Footer Management or FOOTER menu) */}
           <div className="space-y-3">
             <h4
               className={`text-sm font-extrabold text-white uppercase tracking-wider ${
@@ -865,8 +943,8 @@ export function Footer() {
               {isDv ? 'އިތުރު މަޢުލޫމާތު' : 'Quick Links & Legal'}
             </h4>
             <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-400">
-              {footerLinks.length > 0 ? (
-                footerLinks.map((link, idx) => {
+              {effectiveFooterLinks.length > 0 ? (
+                effectiveFooterLinks.map((link, idx) => {
                   let resolvedUrl = link.url || '/';
                   const clean = resolvedUrl.trim().toLowerCase().replace(/^\//, '');
                   if (['terms', 'terms-conditions', 'terms-and-conditions'].includes(clean)) {
@@ -922,19 +1000,23 @@ export function Footer() {
                 </>
               )}
             </div>
-            <div className="flex items-center gap-3 text-xs text-slate-400 pt-1">
-              <a href={facebookUrl} target="_blank" rel="noreferrer" className="hover:text-white transition">
-                Facebook
-              </a>
-              <span>•</span>
-              <a href={telegramUrl} target="_blank" rel="noreferrer" className="hover:text-white transition">
-                Telegram
-              </a>
-              <span>•</span>
-              <a href={twitterUrl} target="_blank" rel="noreferrer" className="hover:text-white transition">
-                X
-              </a>
-            </div>
+            {activeFooterSocials.length > 0 && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 pt-1">
+                {activeFooterSocials.map((social, idx) => (
+                  <React.Fragment key={social.id}>
+                    {idx > 0 && <span>•</span>}
+                    <a
+                      href={social.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="hover:text-white transition"
+                    >
+                      {social.label}
+                    </a>
+                  </React.Fragment>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Column 2: Contact Info */}
@@ -946,40 +1028,51 @@ export function Footer() {
             >
               {isDv ? 'ގުޅުއްވުމަށް' : 'Contact Us'}
             </h4>
-            <div className="space-y-1.5 text-xs text-slate-400 font-mono">
-              <div>
-                <a href={`mailto:${contactEmail}`} className="hover:text-white transition">
-                  {contactEmail}
-                </a>
-              </div>
-              <div>
-                <a href={`tel:${contactPhone}`} dir="ltr" className="hover:text-white transition inline-block">
-                  {contactPhone}
-                </a>
-              </div>
+            <div className="space-y-1.5 text-xs text-slate-400">
+              {contactEmail && (
+                <div className="font-mono">
+                  <a href={`mailto:${contactEmail}`} className="hover:text-white transition">
+                    {contactEmail}
+                  </a>
+                </div>
+              )}
+              {contactPhone && (
+                <div className="font-mono">
+                  <a href={`tel:${contactPhone}`} dir="ltr" className="hover:text-white transition inline-block">
+                    {contactPhone}
+                  </a>
+                </div>
+              )}
+              {contactAddress && (
+                <div className={isDv ? 'font-thaana' : ''}>{contactAddress}</div>
+              )}
             </div>
           </div>
 
-          {/* Column 3: About & Copyright */}
+          {/* Column 3: About & Branding */}
           <div className={`space-y-3 ${isDv ? 'text-right' : ''}`}>
             <div className="flex items-center gap-3 justify-start md:justify-end">
-              <div className="text-right">
-                <div className="font-thaana font-bold text-lg text-white">ރިދަލި</div>
-                <div className="text-[10px] tracking-widest text-slate-400 uppercase">
-                  RIDHALI ONLINE MEDIA
+              <div className={isDv ? 'text-right' : 'text-left'}>
+                <div className={`font-bold text-lg text-white ${isDv ? 'font-thaana' : ''}`}>
+                  {footerBrandTitle}
                 </div>
+                {footerTagline && (
+                  <div className="text-[10px] tracking-widest text-slate-400 uppercase">
+                    {footerTagline}
+                  </div>
+                )}
               </div>
               <div
                 className="w-10 h-10 rounded-full bg-white p-0.5 overflow-hidden shrink-0"
                 style={{ width: '40px', height: '40px', maxWidth: '40px', maxHeight: '40px' }}
               >
                 <img
-                  src="/ridhali-logo.png"
-                  alt="Ridhali"
+                  src={footerLogo}
+                  alt={footerBrandTitle}
                   width={40}
                   height={40}
                   style={{ width: '100%', height: '100%', maxWidth: '40px', maxHeight: '40px', objectFit: 'contain' }}
-                  className="w-full h-full object-contain"
+                  className="w-full h-full object-contain rounded-full"
                 />
               </div>
             </div>
@@ -990,7 +1083,7 @@ export function Footer() {
         </div>
 
         <div className="mt-8 pt-6 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <div>
+          <div className={isDv ? 'font-thaana' : ''}>
             © {new Date().getFullYear()} {copyrightText}
           </div>
         </div>
