@@ -48,24 +48,47 @@ interface StorageConfig {
   forcePathStyle: boolean;
 }
 
+function isPlaceholderValue(val?: string): boolean {
+  if (!val || !val.trim()) return true;
+  const lower = val.trim().toLowerCase();
+  return (
+    lower.includes('<account-id>') ||
+    lower.includes('your-') ||
+    lower.includes('replace-with') ||
+    lower.includes('placeholder')
+  );
+}
+
 function getStorageConfig(): StorageConfig {
-  const providerEnv = (process.env.STORAGE_PROVIDER || '').toLowerCase();
+  const providerEnv = (process.env.STORAGE_PROVIDER || 'local').trim().toLowerCase();
   const accessKeyId = process.env.STORAGE_ACCESS_KEY_ID;
   const secretAccessKey = process.env.STORAGE_SECRET_ACCESS_KEY;
   const bucket = process.env.STORAGE_BUCKET;
+  const endpoint = process.env.STORAGE_ENDPOINT;
 
-  const isS3Configured = Boolean(accessKeyId && secretAccessKey && bucket);
-  const provider = (providerEnv === 's3' || isS3Configured) && isS3Configured ? 's3' : 'local';
+  const isS3Configured =
+    !isPlaceholderValue(accessKeyId) &&
+    !isPlaceholderValue(secretAccessKey) &&
+    !isPlaceholderValue(bucket) &&
+    !isPlaceholderValue(endpoint);
+
+  // Strictly respect STORAGE_PROVIDER=local; only use S3 when explicitly set to 's3' with valid credentials
+  const provider = providerEnv === 's3' && isS3Configured ? 's3' : 'local';
+
+  // Cloudflare R2 and custom S3 endpoints require path-style URLs to avoid TLS wildcard handshake failures
+  const isR2Endpoint = Boolean(endpoint && endpoint.toLowerCase().includes('r2.cloudflarestorage.com'));
+  const forcePathStyle =
+    process.env.STORAGE_FORCE_PATH_STYLE === 'true' || isR2Endpoint;
 
   return {
     provider,
-    endpoint: process.env.STORAGE_ENDPOINT,
+    endpoint,
     region: process.env.STORAGE_REGION || 'auto',
     bucket,
     accessKeyId,
     secretAccessKey,
     publicUrl: process.env.STORAGE_PUBLIC_URL?.replace(/\/$/, ''),
-    forcePathStyle: process.env.STORAGE_FORCE_PATH_STYLE === 'true',
+    forcePathStyle,
   };
 }
 
@@ -333,7 +356,10 @@ export async function storePersistentMediaFile(
 
   if (config.provider === 's3') {
     // Upload directly to Cloud S3 / Cloudflare R2 bucket
-    await s3Request('PUT', storageKey, config, buffer, mimeType);
+    const s3Res = await s3Request('PUT', storageKey, config, buffer, mimeType);
+    if (s3Res.status < 200 || s3Res.status >= 300) {
+      throw new Error(`S3 upload failed with HTTP ${s3Res.status}`);
+    }
   } else {
     // Local storage fallback
     const targetSubdir = isPrivate
