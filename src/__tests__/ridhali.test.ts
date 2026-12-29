@@ -27,7 +27,8 @@ describe('Ridhali Platform — Core Architecture & Security Suite', () => {
     const superAdmin = { role: 'SUPER_ADMIN', granularPermissions: '[]' };
     expect(hasPermission(superAdmin, 'manage_users')).toBe(true);
     expect(hasPermission(superAdmin, 'publish_post')).toBe(true);
-    expect(ROLE_DEFAULT_PERMISSIONS.EDITOR).toContain('use_page_builder');
+    expect(ROLE_DEFAULT_PERMISSIONS.EDITOR).toContain('moderate_comments');
+    expect(ROLE_DEFAULT_PERMISSIONS.EDITOR).not.toContain('manage_seo');
   });
 
   it('hashes passwords with bcrypt and signs/verifies JWT session tokens', async () => {

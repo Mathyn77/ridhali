@@ -4,14 +4,18 @@ export interface WebsiteThemeColors {
   liveblogAccent: string;
   commentAccent: string;
   homepageAccent: string;
+  breakingAccent: string;
+  breakingBadgeAccent: string;
 }
 
 export const DEFAULT_WEBSITE_COLORS: WebsiteThemeColors = {
-  allAccent: '#F37A48',
-  navbarAccent: '#F37A48',
-  liveblogAccent: '#F37A48',
-  commentAccent: '#F37A48',
-  homepageAccent: '#F37A48',
+  allAccent: '#0284C7',
+  navbarAccent: '#0284C7',
+  liveblogAccent: '#0284C7',
+  commentAccent: '#0284C7',
+  homepageAccent: '#0284C7',
+  breakingAccent: '#DC2626',
+  breakingBadgeAccent: '#FACC15',
 };
 
 export interface ColorPreset {
@@ -20,18 +24,16 @@ export interface ColorPreset {
 }
 
 export const WEBSITE_COLOR_PRESETS: ColorPreset[] = [
-  { name: 'Mandarin', hex: '#F37A48' },
-  { name: 'Crimson Red', hex: '#DC2626' },
   { name: 'Ocean Blue', hex: '#0284C7' },
-  { name: 'Royal Indigo', hex: '#4F46E5' },
-  { name: 'Emerald Green', hex: '#059669' },
-  { name: 'Amber Gold', hex: '#D97706' },
-  { name: 'Rose Pink', hex: '#E11D48' },
-  { name: 'Deep Teal', hex: '#0D9488' },
-  { name: 'Slate Charcoal', hex: '#0F172A' },
+  { name: 'Charcoal', hex: '#0F172A' },
 ];
 
-export function sanitizeHexColor(val?: string | null, fallback = '#F37A48'): string {
+export const BREAKING_COLOR_PRESETS: ColorPreset[] = [
+  { name: 'Red', hex: '#DC2626' },
+  { name: 'Yellow', hex: '#FACC15' },
+];
+
+export function sanitizeHexColor(val?: string | null, fallback = '#0284C7'): string {
   const clean = (val || '').trim();
   if (/^#[0-9a-fA-F]{6}$/.test(clean) || /^#[0-9a-fA-F]{3}$/.test(clean)) {
     return clean.toUpperCase();
@@ -48,5 +50,10 @@ export function normalizeWebsiteColors(
     liveblogAccent: sanitizeHexColor(raw?.liveblogAccent, DEFAULT_WEBSITE_COLORS.liveblogAccent),
     commentAccent: sanitizeHexColor(raw?.commentAccent, DEFAULT_WEBSITE_COLORS.commentAccent),
     homepageAccent: sanitizeHexColor(raw?.homepageAccent, DEFAULT_WEBSITE_COLORS.homepageAccent),
+    breakingAccent: sanitizeHexColor(raw?.breakingAccent, DEFAULT_WEBSITE_COLORS.breakingAccent),
+    breakingBadgeAccent: sanitizeHexColor(
+      raw?.breakingBadgeAccent,
+      DEFAULT_WEBSITE_COLORS.breakingBadgeAccent
+    ),
   };
 }

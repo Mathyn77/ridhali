@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '@/components/AppProvider';
 import { MediaPickerModal, MediaAsset } from '@/components/MediaPickerModal';
+import { parseSocialToggleMap, resolveSocialLinks } from '@/lib/social-links';
 
 export interface FooterQuickLinkItem {
   id: string;
@@ -51,6 +52,9 @@ interface FooterFormState {
   phone: string;
   addressDv: string;
   addressEn: string;
+  showEmail: boolean;
+  showPhone: boolean;
+  showAddress: boolean;
   quickLinks: FooterQuickLinkItem[];
   showFacebook: boolean;
   facebook: string;
@@ -64,6 +68,7 @@ interface FooterFormState {
   instagram: string;
   showYoutube: boolean;
   youtube: string;
+  customSocialToggles: Record<string, boolean>;
 }
 
 const DEFAULT_QUICK_LINKS: FooterQuickLinkItem[] = [
@@ -96,6 +101,9 @@ const DEFAULT_FOOTER_STATE: FooterFormState = {
   phone: '+960 9718619',
   addressDv: '',
   addressEn: '',
+  showEmail: true,
+  showPhone: true,
+  showAddress: true,
   quickLinks: DEFAULT_QUICK_LINKS,
   showFacebook: true,
   facebook: 'https://facebook.com',
@@ -109,6 +117,7 @@ const DEFAULT_FOOTER_STATE: FooterFormState = {
   instagram: '',
   showYoutube: false,
   youtube: '',
+  customSocialToggles: {},
 };
 
 function parseBool(val: any, fallback: boolean): boolean {
@@ -156,8 +165,10 @@ export function FooterManagement({
   const [newLinkUrl, setNewLinkUrl] = useState('');
 
   const [form, setForm] = useState<FooterFormState>(DEFAULT_FOOTER_STATE);
+  const [liveGeneral, setLiveGeneral] = useState<Record<string, any>>(generalSettings || {});
 
   const applySettings = (ftr: Record<string, any> = {}, gen: Record<string, any> = {}) => {
+    setLiveGeneral(gen);
     setForm({
       logoUrl: ftr.logoUrl || gen.logoUrl || '/ridhali-logo.png',
       siteName: ftr.siteName || gen.siteTitleEn || 'RIDHALI',
@@ -167,23 +178,27 @@ export function FooterManagement({
       aboutEn: ftr.aboutEn || DEFAULT_FOOTER_STATE.aboutEn,
       copyrightDv: ftr.copyrightDv || DEFAULT_FOOTER_STATE.copyrightDv,
       copyrightEn: ftr.copyrightEn || DEFAULT_FOOTER_STATE.copyrightEn,
-      email: ftr.email || gen.contactEmail || DEFAULT_FOOTER_STATE.email,
-      phone: ftr.phone || gen.contactPhone || DEFAULT_FOOTER_STATE.phone,
-      addressDv: ftr.addressDv || '',
-      addressEn: ftr.addressEn || '',
+      email: gen.contactEmail || ftr.email || DEFAULT_FOOTER_STATE.email,
+      phone: gen.contactPhone || ftr.phone || DEFAULT_FOOTER_STATE.phone,
+      addressDv: gen.contactAddressDv || ftr.addressDv || '',
+      addressEn: gen.contactAddressEn || ftr.addressEn || '',
+      showEmail: parseBool(ftr.showEmail, true),
+      showPhone: parseBool(ftr.showPhone, true),
+      showAddress: parseBool(ftr.showAddress, true),
       quickLinks: parseQuickLinks(ftr.quickLinks),
       showFacebook: parseBool(ftr.showFacebook, true),
-      facebook: ftr.facebook ?? 'https://facebook.com',
+      facebook: gen.facebook ?? ftr.facebook ?? 'https://facebook.com',
       showTelegram: parseBool(ftr.showTelegram, true),
-      telegram: ftr.telegram ?? 'https://t.me',
+      telegram: gen.telegram ?? ftr.telegram ?? 'https://t.me',
       showTwitter: parseBool(ftr.showTwitter, true),
-      twitter: ftr.twitter ?? 'https://x.com',
+      twitter: gen.twitter ?? ftr.twitter ?? 'https://x.com',
       showViber: parseBool(ftr.showViber, false),
-      viber: ftr.viber ?? '',
+      viber: gen.viber ?? ftr.viber ?? '',
       showInstagram: parseBool(ftr.showInstagram, false),
-      instagram: ftr.instagram ?? '',
+      instagram: gen.instagram ?? ftr.instagram ?? '',
       showYoutube: parseBool(ftr.showYoutube, false),
-      youtube: ftr.youtube ?? '',
+      youtube: gen.youtube ?? ftr.youtube ?? '',
+      customSocialToggles: parseSocialToggleMap(ftr.customSocialToggles),
     });
   };
 
@@ -279,6 +294,9 @@ export function FooterManagement({
         phone: form.phone.trim(),
         addressDv: form.addressDv.trim(),
         addressEn: form.addressEn.trim(),
+        showEmail: String(form.showEmail),
+        showPhone: String(form.showPhone),
+        showAddress: String(form.showAddress),
         quickLinks: form.quickLinks,
         showFacebook: String(form.showFacebook),
         facebook: form.facebook.trim(),
@@ -292,6 +310,7 @@ export function FooterManagement({
         instagram: form.instagram.trim(),
         showYoutube: String(form.showYoutube),
         youtube: form.youtube.trim(),
+        customSocialToggles: JSON.stringify(form.customSocialToggles || {}),
       };
 
       const res = await fetch('/api/settings', {
@@ -319,14 +338,17 @@ export function FooterManagement({
   const previewLang: 'dv' | 'en' = websiteLangSettings.defaultLanguage === 'dv' ? 'dv' : 'en';
   const previewIsDv = previewLang === 'dv';
 
-  const activeSocials = [
-    { id: 'facebook', label: 'Facebook', url: form.facebook, enabled: form.showFacebook },
-    { id: 'telegram', label: 'Telegram', url: form.telegram, enabled: form.showTelegram },
-    { id: 'twitter', label: 'X', url: form.twitter, enabled: form.showTwitter },
-    { id: 'viber', label: 'Viber', url: form.viber, enabled: form.showViber },
-    { id: 'instagram', label: 'Instagram', url: form.instagram, enabled: form.showInstagram },
-    { id: 'youtube', label: 'YouTube', url: form.youtube, enabled: form.showYoutube },
-  ].filter((s) => s.enabled && Boolean(s.url?.trim()));
+  const allSocialLinks = resolveSocialLinks(
+    liveGeneral,
+    {
+      ...form,
+      customSocialToggles: form.customSocialToggles,
+    },
+    'footer',
+    ['facebook', 'telegram', 'twitter']
+  );
+
+  const activeSocials = allSocialLinks.filter((s) => s.enabled && Boolean(s.url?.trim()));
 
   const previewBrandTitle = previewIsDv
     ? form.siteNameDv || 'ރިދަލި'
@@ -535,13 +557,13 @@ export function FooterManagement({
                     {previewIsDv ? 'ގުޅުއްވުމަށް' : 'Contact Us'}
                   </h4>
                   <div className="space-y-1.5 text-xs text-slate-400">
-                    {form.email && <div className="font-mono">{form.email}</div>}
-                    {form.phone && (
+                    {form.showEmail && form.email && <div className="font-mono">{form.email}</div>}
+                    {form.showPhone && form.phone && (
                       <div dir="ltr" className="font-mono inline-block">
                         {form.phone}
                       </div>
                     )}
-                    {previewAddress && (
+                    {form.showAddress && previewAddress && (
                       <div className={previewIsDv ? 'font-thaana' : ''}>{previewAddress}</div>
                     )}
                   </div>
@@ -750,7 +772,7 @@ export function FooterManagement({
 
         {/* Card B: Contact Info + Quick Links & Legal */}
         <div className="space-y-6">
-          {/* Contact Information */}
+          {/* Contact Information (On/Off Toggles synced from General Settings -> Contact Information) */}
           <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
             <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
               <Mail className="w-4 h-4 text-blue-600" />
@@ -759,63 +781,59 @@ export function FooterManagement({
                   {isDv ? 'ގުޅޭނެ މަޢުލޫމާތު' : 'Contact Information'}
                 </h3>
                 <p className="text-[11px] text-slate-500">
-                  Displayed in the Contact Us column of your footer.
+                  Toggle which details from General Settings → Contact Information appear in the footer.
                 </p>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 block">Email Address</label>
-                <input
-                  type="email"
-                  value={form.email}
-                  onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))}
-                  placeholder="info@ridhali.mv"
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 block">Phone Number</label>
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={form.phone}
-                  onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value }))}
-                  placeholder="+960 9718619"
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 block">
-                  Address (Dhivehi — Optional)
-                </label>
-                <input
-                  type="text"
-                  dir="rtl"
-                  value={form.addressDv}
-                  onChange={(e) => setForm((prev) => ({ ...prev, addressDv: e.target.value }))}
-                  placeholder="މާލެ، ދިވެހިރާއްޖެ"
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white font-thaana text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 block">
-                  Address (English — Optional)
-                </label>
-                <input
-                  type="text"
-                  value={form.addressEn}
-                  onChange={(e) => setForm((prev) => ({ ...prev, addressEn: e.target.value }))}
-                  placeholder="Malé, Republic of Maldives"
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
+            <div className="space-y-2.5 text-xs">
+              {[
+                {
+                  key: 'showEmail' as const,
+                  label: 'Email Address',
+                  value: form.email || 'Not configured in General Settings',
+                },
+                {
+                  key: 'showPhone' as const,
+                  label: 'Phone Number',
+                  value: form.phone || 'Not configured in General Settings',
+                },
+                {
+                  key: 'showAddress' as const,
+                  label: 'Office Address',
+                  value: previewAddress || 'Not configured in General Settings',
+                },
+              ].map((item) => {
+                const isOn = Boolean(form[item.key]);
+                return (
+                  <div
+                    key={item.key}
+                    className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border transition ${
+                      isOn
+                        ? 'bg-white border-slate-200 shadow-2xs'
+                        : 'bg-slate-50/70 border-slate-200/60 opacity-75'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold text-slate-800">{item.label}</div>
+                      <div className="text-[11px] text-slate-500 truncate mt-0.5">{item.value}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setForm((prev) => ({ ...prev, [item.key]: !isOn }))}
+                      className={`w-10 h-5 rounded-full transition-colors relative p-0.5 cursor-pointer shrink-0 ${
+                        isOn ? 'bg-blue-600' : 'bg-slate-300'
+                      }`}
+                    >
+                      <div
+                        className={`w-4 h-4 rounded-full bg-white transition-transform shadow-2xs ${
+                          isOn ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
@@ -931,7 +949,7 @@ export function FooterManagement({
         </div>
       </div>
 
-      {/* 4. Footer Social Links (Full-Width Card matching Header Management) */}
+      {/* 4. Footer Social Links (On/Off Toggles synced from General Settings -> Social Media) */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-5">
         <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
           <Share2 className="w-4 h-4 text-blue-600" />
@@ -940,35 +958,46 @@ export function FooterManagement({
               {isDv ? 'ފުޓަރ ސޯޝަލް ލިންކްތައް' : 'Footer Social Links'}
             </h3>
             <p className="text-[11px] text-slate-500">
-              Enable or edit social media links displayed in your website footer.
+              Toggle which social links from General Settings → Social Media appear in your website footer.
             </p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
-          {socialPlatforms.map((platform) => {
-            const isEnabled = Boolean(form[platform.enabledKey]);
-            const urlVal = String(form[platform.urlKey] || '');
+          {allSocialLinks.map((social) => {
+            const isEnabled = social.enabled;
+            const handleToggle = () => {
+              if (social.isCustom) {
+                setForm((prev) => ({
+                  ...prev,
+                  customSocialToggles: {
+                    ...prev.customSocialToggles,
+                    [social.id]: !isEnabled,
+                  },
+                }));
+              } else if (social.toggleKey) {
+                const key = social.toggleKey as keyof FooterFormState;
+                setForm((prev) => ({
+                  ...prev,
+                  [key]: !isEnabled,
+                }));
+              }
+            };
             return (
               <div
-                key={platform.key}
-                className={`p-4 rounded-2xl border transition space-y-2.5 ${
+                key={social.id}
+                className={`p-4 rounded-2xl border transition space-y-1.5 ${
                   isEnabled
                     ? 'bg-white border-slate-200 shadow-2xs'
                     : 'bg-slate-50/70 border-slate-200/60 opacity-75'
                 }`}
               >
-                <div className="flex items-center justify-between">
-                  <span className="font-extrabold text-slate-800">{platform.label}</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-extrabold text-slate-800">{social.label}</span>
                   <button
                     type="button"
-                    onClick={() =>
-                      setForm((prev) => ({
-                        ...prev,
-                        [platform.enabledKey]: !Boolean(prev[platform.enabledKey]),
-                      }))
-                    }
-                    className={`w-10 h-5 rounded-full transition-colors relative p-0.5 cursor-pointer ${
+                    onClick={handleToggle}
+                    className={`w-10 h-5 rounded-full transition-colors relative p-0.5 cursor-pointer shrink-0 ${
                       isEnabled ? 'bg-blue-600' : 'bg-slate-300'
                     }`}
                   >
@@ -980,15 +1009,9 @@ export function FooterManagement({
                   </button>
                 </div>
 
-                <input
-                  type="url"
-                  value={urlVal}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, [platform.urlKey]: e.target.value }))
-                  }
-                  placeholder={platform.placeholder}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
+                <div className="text-[11px] font-mono text-slate-500 truncate">
+                  {social.url || 'Not configured in General Settings'}
+                </div>
               </div>
             );
           })}

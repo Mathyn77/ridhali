@@ -203,13 +203,13 @@ export default function LiveblogDetailPage() {
 
       {/* Top Crimson Ridhali Live Strip (Compact Dhivehi) */}
       {liveblog && (
-        <div dir="rtl" className="bg-[#b91c1c] text-white border-b border-red-900/40">
+        <div dir="rtl" className="bg-[var(--ridhali-breaking-accent,#DC2626)] text-white border-b border-black/15">
           <div className="max-w-7xl mx-auto px-4 py-1.5 flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
               <span
                 className={`px-2.5 py-0.5 rounded-md font-thaana text-xs font-bold inline-flex items-center gap-1.5 shrink-0 shadow-xs ${
                   liveblog.isLive
-                    ? 'bg-[#facc15] text-slate-950'
+                    ? 'bg-[var(--ridhali-breaking-badge,#FACC15)] text-slate-950'
                     : 'bg-slate-800 text-white'
                 }`}
               >
@@ -318,7 +318,7 @@ export default function LiveblogDetailPage() {
                     />
                   ) : (
                     <div className="w-full aspect-[16/9] bg-gradient-to-br from-[#dc2626] via-[#b91c1c] to-[#991b1b] flex flex-col items-center justify-center p-8 text-center text-white relative overflow-hidden">
-                      <div className="px-4 py-1.5 rounded-lg bg-[#facc15] text-slate-950 font-thaana font-extrabold text-sm sm:text-base inline-flex items-center gap-2 shadow">
+                      <div className="px-4 py-1.5 rounded-lg bg-[var(--ridhali-breaking-badge,#FACC15)] text-slate-950 font-thaana font-extrabold text-sm sm:text-base inline-flex items-center gap-2 shadow">
                         <span className="w-2.5 h-2.5 rounded-full bg-red-600 animate-ping" />
                         <span>ރިދަލި ލައިވް</span>
                       </div>
@@ -352,14 +352,14 @@ export default function LiveblogDetailPage() {
                         id={upd.id}
                         className={`bg-white rounded-xl border border-slate-200/90 shadow-2xs p-5 space-y-4 ${
                           isDv
-                            ? 'border-r-4 border-r-[var(--ridhali-liveblog-accent,#F37A48)]'
-                            : 'border-l-4 border-l-[var(--ridhali-liveblog-accent,#F37A48)]'
+                            ? 'border-r-4 border-r-[var(--ridhali-breaking-accent,#DC2626)]'
+                            : 'border-l-4 border-l-[var(--ridhali-breaking-accent,#DC2626)]'
                         }`}
                       >
                         {/* Timestamp & Reporter Pill Row */}
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <span className="px-3 py-0.5 rounded-full bg-[var(--ridhali-liveblog-accent,#F37A48)] text-white text-xs font-mono font-bold shadow-2xs">
+                            <span className="px-3 py-0.5 rounded-full bg-[var(--ridhali-breaking-accent,#DC2626)] text-white text-xs font-mono font-bold shadow-2xs">
                               {formatTimeHHMM(upd.timestamp)}
                             </span>
                             <span className="px-3 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold">

@@ -10,12 +10,13 @@ const createUserSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
   nameDv: z.string().optional(),
   email: z.string().email('Valid email is required'),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
+  password: z.string().min(8, 'Password must be at least 8 characters').optional(),
   role: z.enum(['SUPER_ADMIN', 'ADMIN', 'EDITOR', 'AUTHOR']),
   granularPermissions: z.array(z.string()).default([]),
   assignedLanguage: z.enum(['en', 'dv', 'both']).default('both'),
   accountStatus: z.enum(['ACTIVE', 'SUSPENDED', 'INACTIVE']).default('ACTIVE'),
   phone: z.string().optional(),
+  avatarUrl: z.string().nullable().optional(),
   bio: z.string().optional(),
   bioDv: z.string().optional(),
 });
@@ -81,9 +82,11 @@ export async function GET(req: NextRequest) {
         accountStatus: true,
         assignedLanguage: true,
         phone: true,
+        avatarUrl: true,
         bio: true,
         bioDv: true,
         isActive: true,
+        mustChangePassword: true,
         lastLoginAt: true,
         createdAt: true,
         updatedAt: true,
@@ -141,6 +144,7 @@ export async function POST(req: NextRequest) {
       assignedLanguage,
       accountStatus,
       phone,
+      avatarUrl,
       bio,
       bioDv,
     } = parsed.data;
@@ -159,7 +163,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'An account with this email already exists' }, { status: 409 });
     }
 
-    const passwordHash = await hashPassword(password);
+    // Auto-generate a one-time first-login password if none supplied; require user to change it on first login
+    const generatedTempPassword =
+      password && password.trim().length >= 8
+        ? password.trim()
+        : `Ridhali-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+
+    const passwordHash = await hashPassword(generatedTempPassword);
     const created = await prisma.user.create({
       data: {
         name,
@@ -171,9 +181,11 @@ export async function POST(req: NextRequest) {
         assignedLanguage,
         accountStatus,
         phone: phone || null,
+        avatarUrl: avatarUrl || null,
         bio: bio || null,
         bioDv: bioDv || null,
         isActive: accountStatus === 'ACTIVE',
+        mustChangePassword: true,
         sessionVersion: 1,
       },
     });
@@ -184,19 +196,22 @@ export async function POST(req: NextRequest) {
         action: 'ADMIN_CREATE_USER',
         entity: 'User',
         entityId: created.id,
-        details: `Created user "${created.name}" (${created.email}) with role ${created.role} and language ${created.assignedLanguage}`,
+        details: `Created user "${created.name}" (${created.email}) with role ${created.role} (mustChangePassword=true)`,
       },
     });
 
     return NextResponse.json({
+      temporaryPassword: generatedTempPassword,
       user: {
         id: created.id,
         name: created.name,
         nameDv: created.nameDv,
         email: created.email,
+        avatarUrl: created.avatarUrl,
         role: created.role,
         accountStatus: created.accountStatus,
         assignedLanguage: created.assignedLanguage,
+        mustChangePassword: created.mustChangePassword,
         effectivePermissions: getEffectivePermissions(created.role, created.granularPermissions),
         createdAt: created.createdAt,
       },
@@ -225,6 +240,7 @@ export async function PATCH(req: NextRequest) {
       name,
       nameDv,
       phone,
+      avatarUrl,
       bio,
       bioDv,
       password,
@@ -324,6 +340,7 @@ export async function PATCH(req: NextRequest) {
     if (name) updateData.name = name;
     if (nameDv !== undefined) updateData.nameDv = nameDv;
     if (phone !== undefined) updateData.phone = phone;
+    if (avatarUrl !== undefined) updateData.avatarUrl = avatarUrl;
     if (bio !== undefined) updateData.bio = bio;
     if (bioDv !== undefined) updateData.bioDv = bioDv;
     if (assignedLanguage) updateData.assignedLanguage = assignedLanguage;
@@ -403,6 +420,7 @@ export async function PATCH(req: NextRequest) {
         accountStatus: updated.accountStatus,
         assignedLanguage: updated.assignedLanguage,
         phone: updated.phone,
+        avatarUrl: updated.avatarUrl,
         isActive: updated.isActive,
         lastLoginAt: updated.lastLoginAt,
         effectivePermissions: getEffectivePermissions(updated.role, updated.granularPermissions),

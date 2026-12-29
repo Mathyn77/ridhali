@@ -28,6 +28,7 @@ export interface AuthUser {
   role: string;
   assignedLanguage?: 'en' | 'dv' | 'both';
   accountStatus?: string;
+  mustChangePassword?: boolean;
   createdAt?: string;
   permissions: Permission[];
 }
@@ -243,6 +244,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     root.setProperty('--ridhali-liveblog-accent', websiteColors.liveblogAccent);
     root.setProperty('--ridhali-comment-accent', websiteColors.commentAccent);
     root.setProperty('--ridhali-homepage-accent', websiteColors.homepageAccent);
+    root.setProperty('--ridhali-breaking-accent', websiteColors.breakingAccent);
+    root.setProperty('--ridhali-breaking-badge', websiteColors.breakingBadgeAccent);
   }, [websiteColors]);
 
   // Sync public website Light / Dark mode from General Settings
@@ -255,14 +258,61 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.classList.toggle('dark', effectiveSiteTheme === 'dark');
   }, [effectiveSiteTheme]);
 
+  // Load any custom uploaded fonts from /api/fonts so they render live across the website
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/fonts', { cache: 'no-store' });
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        const fonts: Array<{ name: string; url: string }> = Array.isArray(data.fonts)
+          ? data.fonts
+          : [];
+        const rules = fonts
+          .filter((f) => f?.name && f?.url && f.name.toLowerCase() !== 'faruma')
+          .map(
+            (f) =>
+              `@font-face { font-family: '${f.name.replace(/'/g, '')}'; src: url('${f.url}'); font-display: swap; }`
+          )
+          .join('\n');
+        if (!rules || cancelled) return;
+        let styleEl = document.getElementById('ridhali-custom-fonts') as HTMLStyleElement | null;
+        if (!styleEl) {
+          styleEl = document.createElement('style');
+          styleEl.id = 'ridhali-custom-fonts';
+          document.head.appendChild(styleEl);
+        }
+        styleEl.textContent = rules;
+      } catch {
+        // ignore transient font list fetch errors
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Configure environment typography custom CSS variables based on active language
   const activeTypography = isAdminContext ? adminLangSettings : websiteLangSettings;
+  const primaryDhivehiFont = useMemo(() => {
+    const raw = (websiteLangSettings.fontDhivehi || 'Faruma').split(',')[0].trim();
+    return raw.replace(/^['"]|['"]$/g, '') || 'Faruma';
+  }, [websiteLangSettings.fontDhivehi]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.style.setProperty('--font-dhivehi-custom', `'${primaryDhivehiFont}'`);
+  }, [primaryDhivehiFont]);
+
   const fontStyleVars = useMemo(() => {
     const activeFont =
       lang === 'dv'
-        ? activeTypography.fontDhivehi || 'Faruma, sans-serif'
+        ? `'${primaryDhivehiFont}', 'Faruma', sans-serif`
         : activeTypography.fontEnglish || 'Inter, system-ui, sans-serif';
     return {
+      '--font-dhivehi-custom': `'${primaryDhivehiFont}'`,
       '--font-custom-headings': activeFont,
       '--font-custom-body': activeFont,
       '--font-custom-nav': activeFont,
@@ -271,8 +321,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       '--ridhali-liveblog-accent': websiteColors.liveblogAccent,
       '--ridhali-comment-accent': websiteColors.commentAccent,
       '--ridhali-homepage-accent': websiteColors.homepageAccent,
+      '--ridhali-breaking-accent': websiteColors.breakingAccent,
+      '--ridhali-breaking-badge': websiteColors.breakingBadgeAccent,
     } as React.CSSProperties;
-  }, [activeTypography, lang, websiteColors]);
+  }, [activeTypography, lang, primaryDhivehiFont, websiteColors]);
 
   return (
     <AppContext.Provider

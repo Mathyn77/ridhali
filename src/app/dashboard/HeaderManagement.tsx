@@ -21,6 +21,7 @@ import {
 import { useApp } from '@/components/AppProvider';
 import { MediaPickerModal, MediaAsset } from '@/components/MediaPickerModal';
 import { formatTopBarDateTime } from '@/lib/prayer-times';
+import { parseSocialToggleMap, resolveSocialLinks } from '@/lib/social-links';
 
 interface HeaderCategoryOption {
   id: string;
@@ -61,6 +62,7 @@ interface HeaderFormState {
   socialInstagram: string;
   showYoutube: boolean;
   socialYoutube: string;
+  customSocialToggles: Record<string, boolean>;
 }
 
 const DEFAULT_HEADER_STATE: HeaderFormState = {
@@ -86,6 +88,7 @@ const DEFAULT_HEADER_STATE: HeaderFormState = {
   socialInstagram: '',
   showYoutube: false,
   socialYoutube: '',
+  customSocialToggles: {},
 };
 
 function parseBool(val: any, fallback: boolean): boolean {
@@ -112,9 +115,11 @@ export function HeaderManagement({
   const logoInputRef = useRef<HTMLInputElement | null>(null);
 
   const [form, setForm] = useState<HeaderFormState>(DEFAULT_HEADER_STATE);
+  const [liveGeneral, setLiveGeneral] = useState<Record<string, any>>(generalSettings || {});
 
   // Sync from DB settings (fetching fresh on mount to ensure latest values)
   const applySettings = (hdr: Record<string, any> = {}, gen: Record<string, any> = {}) => {
+    setLiveGeneral(gen);
     setForm({
       topBar: parseBool(hdr.topBar, true),
       topBarDate: parseBool(hdr.topBarDate, true),
@@ -138,9 +143,10 @@ export function HeaderManagement({
       showViber: parseBool(hdr.showViber, true),
       socialViber: hdr.socialViber ?? 'https://viber.com',
       showInstagram: parseBool(hdr.showInstagram, false),
-      socialInstagram: hdr.socialInstagram ?? '',
+      socialInstagram: gen.instagram ?? hdr.socialInstagram ?? '',
       showYoutube: parseBool(hdr.showYoutube, false),
-      socialYoutube: hdr.socialYoutube ?? '',
+      socialYoutube: gen.youtube ?? hdr.socialYoutube ?? '',
+      customSocialToggles: parseSocialToggleMap(hdr.customSocialToggles),
     });
   };
 
@@ -215,6 +221,7 @@ export function HeaderManagement({
         socialInstagram: form.socialInstagram.trim(),
         showYoutube: String(form.showYoutube),
         socialYoutube: form.socialYoutube.trim(),
+        customSocialToggles: JSON.stringify(form.customSocialToggles || {}),
       };
 
       const res = await fetch('/api/settings', {
@@ -247,14 +254,17 @@ export function HeaderManagement({
     locationKey: form.prayerLocation || 'male',
   });
 
-  const activeSocials = [
-    { id: 'facebook', label: 'Facebook', url: form.socialFacebook, enabled: form.showFacebook },
-    { id: 'telegram', label: 'Telegram', url: form.socialTelegram, enabled: form.showTelegram },
-    { id: 'twitter', label: 'X', url: form.socialTwitter, enabled: form.showTwitter },
-    { id: 'viber', label: 'Viber', url: form.socialViber, enabled: form.showViber },
-    { id: 'instagram', label: 'Instagram', url: form.socialInstagram, enabled: form.showInstagram },
-    { id: 'youtube', label: 'YouTube', url: form.socialYoutube, enabled: form.showYoutube },
-  ].filter((s) => s.enabled && Boolean(s.url?.trim()));
+  const allSocialLinks = resolveSocialLinks(
+    liveGeneral,
+    {
+      ...form,
+      customSocialToggles: form.customSocialToggles,
+    },
+    'header',
+    ['facebook', 'telegram', 'twitter', 'viber']
+  );
+
+  const activeSocials = allSocialLinks.filter((s) => s.enabled && Boolean(s.url?.trim()));
 
   const navAccent = websiteColors?.navbarAccent || '#F37A48';
   const previewBrandTitle = previewIsDv
@@ -766,7 +776,7 @@ export function HeaderManagement({
         </div>
       </div>
 
-      {/* 4. Top Bar Social Links (Full-Width Card matching Footer Social Links) */}
+      {/* 4. Top Bar Social Links (On/Off Toggles synced from General Settings -> Social Media) */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-5">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2.5">
@@ -776,36 +786,47 @@ export function HeaderManagement({
                 {isDv ? 'ޓޮޕް ބާރ ސޯޝަލް ލިންކްތައް' : 'Top Bar Social Links'}
               </h3>
               <p className="text-[11px] text-slate-500">
-                Enable or edit social media links displayed in the top bar of your website header.
+                Toggle which social links from General Settings → Social Media appear in the header top bar.
               </p>
             </div>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
-          {socialPlatforms.map((platform) => {
-            const isEnabled = Boolean(form[platform.enabledKey]);
-            const urlVal = String(form[platform.urlKey] || '');
+          {allSocialLinks.map((social) => {
+            const isEnabled = social.enabled;
+            const handleToggle = () => {
+              if (social.isCustom) {
+                setForm((prev) => ({
+                  ...prev,
+                  customSocialToggles: {
+                    ...prev.customSocialToggles,
+                    [social.id]: !isEnabled,
+                  },
+                }));
+              } else if (social.toggleKey) {
+                const key = social.toggleKey as keyof HeaderFormState;
+                setForm((prev) => ({
+                  ...prev,
+                  [key]: !isEnabled,
+                }));
+              }
+            };
             return (
               <div
-                key={platform.key}
-                className={`p-4 rounded-2xl border transition space-y-2.5 ${
+                key={social.id}
+                className={`p-4 rounded-2xl border transition space-y-1.5 ${
                   isEnabled
                     ? 'bg-white border-slate-200 shadow-2xs'
                     : 'bg-slate-50/70 border-slate-200/60 opacity-75'
                 }`}
               >
-                <div className="flex items-center justify-between">
-                  <span className="font-extrabold text-slate-800">{platform.label}</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-extrabold text-slate-800">{social.label}</span>
                   <button
                     type="button"
-                    onClick={() =>
-                      setForm((prev) => ({
-                        ...prev,
-                        [platform.enabledKey]: !Boolean(prev[platform.enabledKey]),
-                      }))
-                    }
-                    className={`w-10 h-5 rounded-full transition-colors relative p-0.5 cursor-pointer ${
+                    onClick={handleToggle}
+                    className={`w-10 h-5 rounded-full transition-colors relative p-0.5 cursor-pointer shrink-0 ${
                       isEnabled ? 'bg-blue-600' : 'bg-slate-300'
                     }`}
                   >
@@ -817,15 +838,9 @@ export function HeaderManagement({
                   </button>
                 </div>
 
-                <input
-                  type="url"
-                  value={urlVal}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, [platform.urlKey]: e.target.value }))
-                  }
-                  placeholder={platform.placeholder}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
+                <div className="text-[11px] font-mono text-slate-500 truncate">
+                  {social.url || 'Not configured in General Settings'}
+                </div>
               </div>
             );
           })}

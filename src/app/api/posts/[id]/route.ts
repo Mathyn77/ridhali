@@ -5,7 +5,7 @@ import { hasPermission } from '@/lib/permissions';
 import { ensureDefaultLegalPages } from '@/lib/ensure-default-pages';
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
@@ -42,7 +42,7 @@ export async function GET(
     },
     include: {
       author: {
-        select: { id: true, name: true, nameDv: true, role: true, bio: true, bioDv: true },
+        select: { id: true, name: true, nameDv: true, role: true, bio: true, bioDv: true, avatarUrl: true },
       },
       translator: {
         select: { id: true, name: true, nameDv: true, role: true },
@@ -84,9 +84,26 @@ export async function GET(
     return NextResponse.json({ error: 'Content not found or not published' }, { status: 404 });
   }
 
+  // Increment real view counter when a published article/page is opened
+  const skipTrack = req.nextUrl.searchParams.get('noTrack') === '1';
+  let currentViews = post.views || 0;
+  if (post.status === 'PUBLISHED' && !skipTrack) {
+    try {
+      const updated = await prisma.post.update({
+        where: { id: post.id },
+        data: { views: { increment: 1 } },
+        select: { views: true },
+      });
+      currentViews = updated.views;
+    } catch {
+      // Non-fatal if concurrent update
+    }
+  }
+
   // Fallback: If content is empty but excerpt or meta description is provided, populate content
   const resolvedPost = {
     ...post,
+    views: currentViews,
     contentDv: post.contentDv?.trim() || post.excerptDv?.trim() || post.metaDescDv?.trim() || post.contentEn || '',
     contentEn: post.contentEn?.trim() || post.excerptEn?.trim() || post.metaDescEn?.trim() || post.contentDv || '',
     comments: (post.comments || []).map((c) => {

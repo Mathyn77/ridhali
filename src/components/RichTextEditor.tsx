@@ -6,9 +6,25 @@ import {
   RotateCw,
   Bold,
   Italic,
+  Strikethrough,
   List,
   ListOrdered,
+  Quote,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
   Link2,
+  Scissors,
+  Minus,
+  ClipboardType,
+  RemoveFormatting,
+  Outdent,
+  Indent,
+  HelpCircle,
+  ImagePlus,
+  Share2,
+  Upload,
+  X,
 } from 'lucide-react';
 
 interface RichTextEditorProps {
@@ -20,19 +36,123 @@ interface RichTextEditorProps {
   minHeight?: number;
 }
 
+const TEXT_COLORS = [
+  '#0f172a',
+  '#334155',
+  '#64748b',
+  '#dc2626',
+  '#ea580c',
+  '#F37A48',
+  '#ca8a04',
+  '#16a34a',
+  '#0284c7',
+  '#2563eb',
+  '#7c3aed',
+  '#db2777',
+];
+
+const SPECIAL_CHARS = [
+  '©', '®', '™', '€', '£', '¥', '$', '¢',
+  '—', '–', '…', '«', '»', '“', '”', '‘',
+  '’', '°', '±', '×', '÷', '≠', '≤', '≥',
+  '✓', '✗', '★', '•', '§', '¶', 'ﷲ', 'ﷺ',
+];
+
+const SHORTCUTS = [
+  { keys: 'Ctrl + B', desc: 'Bold' },
+  { keys: 'Ctrl + I', desc: 'Italic' },
+  { keys: 'Ctrl + Z', desc: 'Undo' },
+  { keys: 'Ctrl + Y', desc: 'Redo' },
+  { keys: 'Ctrl + K', desc: 'Insert / Edit Link' },
+  { keys: 'Tab / Shift+Tab', desc: 'Indent / Outdent inside lists' },
+  { keys: 'Ctrl + Shift + V', desc: 'Paste as Plain Text' },
+];
+
 /**
  * Converts plain text (legacy paragraphs separated by blank lines) into HTML paragraphs
  * so existing plain-text pages work seamlessly in the WYSIWYG editor.
  */
 function toEditorHtml(raw: string): string {
   if (!raw || !raw.trim()) return '';
-  if (/<(p|div|h[1-6]|ul|ol|li|strong|b|em|i|a|br)\b/i.test(raw)) {
+  if (/<(p|div|h[1-6]|ul|ol|li|strong|b|em|i|a|br|blockquote|hr|img|figure|iframe|span|s|del)\b/i.test(raw)) {
     return raw;
   }
   return raw
     .split(/\n{2,}/)
     .map((block) => `<p>${block.replace(/\n/g, '<br>')}</p>`)
     .join('');
+}
+
+function escapeAttr(val: string): string {
+  return val.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function buildSocialEmbedHtml(rawUrl: string): { html: string; platform: string } | null {
+  const url = rawUrl.trim();
+  if (!/^https?:\/\//i.test(url)) return null;
+  const safeUrl = escapeAttr(url);
+
+  // 1. Facebook (posts, videos, reels, fb.watch)
+  if (/(?:facebook\.com|fb\.watch|fb\.com)/i.test(url)) {
+    const isVideo = /\/(videos|reel|watch)\b|fb\.watch/i.test(url);
+    const plugin = isVideo ? 'video.php' : 'post.php';
+    const src = `https://www.facebook.com/plugins/${plugin}?href=${encodeURIComponent(url)}&show_text=true&width=500`;
+    return {
+      platform: 'Facebook',
+      html: `<div class="ridhali-social-embed" data-platform="facebook" contenteditable="false"><iframe src="${escapeAttr(src)}" width="500" height="${isVideo ? 320 : 480}" style="border:none;overflow:hidden;width:100%;max-width:500px;margin:0 auto;display:block;border-radius:12px;" scrolling="no" frameborder="0" allowfullscreen="true" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="ridhali-social-fallback">View post on Facebook</a></div><p><br></p>`,
+    };
+  }
+
+  // 2. X / Twitter
+  if (/(?:twitter\.com|x\.com)/i.test(url)) {
+    const match = url.match(/status\/(\d+)/i);
+    if (match?.[1]) {
+      const tweetId = match[1];
+      const src = `https://platform.twitter.com/embed/Tweet.html?id=${tweetId}&dnt=true`;
+      return {
+        platform: 'X (Twitter)',
+        html: `<div class="ridhali-social-embed" data-platform="twitter" contenteditable="false"><iframe src="${escapeAttr(src)}" width="550" height="420" style="border:none;width:100%;max-width:550px;margin:0 auto;display:block;border-radius:12px;" frameborder="0" scrolling="yes"></iframe><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="ridhali-social-fallback">View post on X (Twitter)</a></div><p><br></p>`,
+      };
+    }
+    return {
+      platform: 'X (Twitter)',
+      html: `<div class="ridhali-social-embed" data-platform="twitter" contenteditable="false"><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="ridhali-social-fallback">View on X (Twitter): ${safeUrl}</a></div><p><br></p>`,
+    };
+  }
+
+  // 3. Instagram (posts, reels, TV)
+  if (/instagram\.com/i.test(url)) {
+    const match = url.match(/instagram\.com\/(p|reel|tv)\/([^/?#]+)/i);
+    if (match?.[1] && match?.[2]) {
+      const src = `https://www.instagram.com/${match[1]}/${match[2]}/embed/`;
+      return {
+        platform: 'Instagram',
+        html: `<div class="ridhali-social-embed" data-platform="instagram" contenteditable="false"><iframe src="${escapeAttr(src)}" width="400" height="520" style="border:none;width:100%;max-width:420px;margin:0 auto;display:block;border-radius:12px;" frameborder="0" scrolling="no" allowtransparency="true"></iframe><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="ridhali-social-fallback">View post on Instagram</a></div><p><br></p>`,
+      };
+    }
+    return {
+      platform: 'Instagram',
+      html: `<div class="ridhali-social-embed" data-platform="instagram" contenteditable="false"><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="ridhali-social-fallback">View on Instagram: ${safeUrl}</a></div><p><br></p>`,
+    };
+  }
+
+  // 4. TikTok
+  if (/tiktok\.com/i.test(url)) {
+    const match = url.match(/\/video\/(\d+)/i);
+    if (match?.[1]) {
+      const src = `https://www.tiktok.com/embed/v2/${match[1]}`;
+      return {
+        platform: 'TikTok',
+        html: `<div class="ridhali-social-embed" data-platform="tiktok" contenteditable="false"><iframe src="${escapeAttr(src)}" width="340" height="580" style="border:none;width:100%;max-width:340px;margin:0 auto;display:block;border-radius:12px;" frameborder="0" allowfullscreen="true" allow="encrypted-media;"></iframe><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="ridhali-social-fallback">View video on TikTok</a></div><p><br></p>`,
+      };
+    }
+    return {
+      platform: 'TikTok',
+      html: `<div class="ridhali-social-embed" data-platform="tiktok" contenteditable="false"><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="ridhali-social-fallback">View on TikTok: ${safeUrl}</a></div><p><br></p>`,
+    };
+  }
+
+  return null;
 }
 
 export function RichTextEditor({
@@ -44,16 +164,68 @@ export function RichTextEditor({
   minHeight = 260,
 }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement | null>(null);
+  const colorMenuRef = useRef<HTMLDivElement | null>(null);
+  const charMenuRef = useRef<HTMLDivElement | null>(null);
   const savedRangeRef = useRef<Range | null>(null);
   const isInternalChangeRef = useRef(false);
 
   const [activeFormats, setActiveFormats] = useState({
     bold: false,
     italic: false,
+    strike: false,
     ul: false,
     ol: false,
+    alignLeft: false,
+    alignCenter: false,
+    alignRight: false,
     block: 'p',
   });
+
+  const [pasteAsText, setPasteAsText] = useState(false);
+  const [showColorMenu, setShowColorMenu] = useState(false);
+  const [activeColor, setActiveColor] = useState('#0f172a');
+  const [showCharMenu, setShowCharMenu] = useState(false);
+  const [showShortcutsModal, setShowShortcutsModal] = useState(false);
+
+  // Insert Image Modal state
+  const [showImageModal, setShowImageModal] = useState(false);
+  const [imageUrlInput, setImageUrlInput] = useState('');
+  const [imageCaptionInput, setImageCaptionInput] = useState('');
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [imageError, setImageError] = useState('');
+
+  // Social Embed Modal state
+  const [showSocialModal, setShowSocialModal] = useState(false);
+  const [socialUrlInput, setSocialUrlInput] = useState('');
+  const [socialError, setSocialError] = useState('');
+
+  // Close popovers and modals when clicking outside or pressing Escape
+  useEffect(() => {
+    const handleMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (showColorMenu && colorMenuRef.current && !colorMenuRef.current.contains(target)) {
+        setShowColorMenu(false);
+      }
+      if (showCharMenu && charMenuRef.current && !charMenuRef.current.contains(target)) {
+        setShowCharMenu(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowColorMenu(false);
+        setShowCharMenu(false);
+        setShowImageModal(false);
+        setShowSocialModal(false);
+        setShowShortcutsModal(false);
+      }
+    };
+    document.addEventListener('mousedown', handleMouseDown);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [showColorMenu, showCharMenu]);
 
   // Sync external value changes (e.g. switching pages or language) into contentEditable
   useEffect(() => {
@@ -97,9 +269,13 @@ export function RichTextEditor({
       setActiveFormats({
         bold: document.queryCommandState('bold'),
         italic: document.queryCommandState('italic'),
+        strike: document.queryCommandState('strikeThrough'),
         ul: document.queryCommandState('insertUnorderedList'),
         ol: document.queryCommandState('insertOrderedList'),
-        block: ['h1', 'h2', 'h3', 'p'].includes(blockVal) ? blockVal : 'p',
+        alignLeft: document.queryCommandState('justifyLeft'),
+        alignCenter: document.queryCommandState('justifyCenter'),
+        alignRight: document.queryCommandState('justifyRight'),
+        block: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p'].includes(blockVal) ? blockVal : 'p',
       });
     } catch {
       // Ignore if editor is not focused
@@ -133,6 +309,28 @@ export function RichTextEditor({
     emitChange();
   };
 
+  const handleBlockquote = () => {
+    restoreSelection();
+    const sel = window.getSelection();
+    const selectedText = sel && !sel.isCollapsed ? sel.toString().trim() : '';
+    const currentBlock = (document.queryCommandValue('formatBlock') || '').toLowerCase().replace(/[<>]/g, '');
+
+    if (currentBlock === 'blockquote') {
+      document.execCommand('formatBlock', false, '<p>');
+    } else if (selectedText) {
+      document.execCommand(
+        'insertHTML',
+        false,
+        `<blockquote class="ridhali-quote"><p>${escapeAttr(selectedText)}</p></blockquote><p><br></p>`
+      );
+    } else {
+      document.execCommand('formatBlock', false, '<blockquote>');
+    }
+    saveSelection();
+    refreshActiveFormats();
+    emitChange();
+  };
+
   const handleInsertLink = () => {
     saveSelection();
     const url = window.prompt('Enter URL:', 'https://');
@@ -145,7 +343,7 @@ export function RichTextEditor({
       document.execCommand(
         'insertHTML',
         false,
-        `<a href="${cleanUrl.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer">${cleanUrl}</a>`
+        `<a href="${escapeAttr(cleanUrl)}" target="_blank" rel="noopener noreferrer">${escapeAttr(cleanUrl)}</a>`
       );
     } else {
       document.execCommand('createLink', false, cleanUrl);
@@ -155,115 +353,359 @@ export function RichTextEditor({
     emitChange();
   };
 
-  const isEmpty = !value || value.replace(/<[^>]*>/g, '').trim() === '';
+  const handleInsertReadMore = () => {
+    restoreSelection();
+    document.execCommand(
+      'insertHTML',
+      false,
+      `<hr class="ridhali-read-more" data-read-more="true" /><p><br></p>`
+    );
+    saveSelection();
+    emitChange();
+  };
+
+  const handleClearFormatting = () => {
+    restoreSelection();
+    document.execCommand('removeFormat', false);
+    document.execCommand('formatBlock', false, '<p>');
+    saveSelection();
+    refreshActiveFormats();
+    emitChange();
+  };
+
+  const handleApplyColor = (hex: string) => {
+    setActiveColor(hex);
+    setShowColorMenu(false);
+    execCmd('foreColor', hex);
+  };
+
+  const handleInsertSpecialChar = (char: string) => {
+    setShowCharMenu(false);
+    restoreSelection();
+    document.execCommand('insertText', false, char);
+    saveSelection();
+    emitChange();
+  };
+
+  const handleUploadInlineImage = async (file: File) => {
+    setUploadingImage(true);
+    setImageError('');
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('folder', 'articles');
+      const res = await fetch('/api/media', { method: 'POST', body: formData });
+      const data = await res.json();
+      if (res.ok && data.media?.url) {
+        setImageUrlInput(data.media.url);
+      } else {
+        setImageError(data.error || 'Failed to upload image');
+      }
+    } catch {
+      setImageError('Network error while uploading image');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const handleConfirmInsertImage = () => {
+    const src = imageUrlInput.trim();
+    if (!src) {
+      setImageError('Please upload an image or paste an image URL.');
+      return;
+    }
+    const caption = imageCaptionInput.trim();
+    const figHtml = caption
+      ? `<figure class="ridhali-figure"><img src="${escapeAttr(src)}" alt="${escapeAttr(caption)}" /><figcaption>${escapeAttr(caption)}</figcaption></figure><p><br></p>`
+      : `<figure class="ridhali-figure"><img src="${escapeAttr(src)}" alt="Article image" /></figure><p><br></p>`;
+
+    setShowImageModal(false);
+    setImageUrlInput('');
+    setImageCaptionInput('');
+    setImageError('');
+    restoreSelection();
+    document.execCommand('insertHTML', false, figHtml);
+    saveSelection();
+    emitChange();
+  };
+
+  const handleConfirmSocialEmbed = () => {
+    const result = buildSocialEmbedHtml(socialUrlInput);
+    if (!result) {
+      setSocialError('Please enter a valid Facebook, X/Twitter, Instagram, or TikTok link.');
+      return;
+    }
+    setShowSocialModal(false);
+    setSocialUrlInput('');
+    setSocialError('');
+    restoreSelection();
+    document.execCommand('insertHTML', false, result.html);
+    saveSelection();
+    emitChange();
+  };
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    if (!pasteAsText) return;
+    e.preventDefault();
+    const plain = e.clipboardData.getData('text/plain');
+    document.execCommand('insertText', false, plain);
+    saveSelection();
+    emitChange();
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      handleInsertLink();
+    }
+  };
+
+  const isEmpty = !value || value.replace(/<[^>]*>/g, '').trim() === '' && !/<(img|iframe|hr)\b/i.test(value);
+
+  const btnClass = (active = false) =>
+    `p-1.5 rounded transition cursor-pointer ${
+      active
+        ? 'bg-blue-100 text-blue-700 ring-1 ring-blue-300'
+        : 'hover:bg-slate-200/70 text-slate-600'
+    }`;
 
   return (
-    <div className="rounded-lg border border-slate-300 overflow-hidden bg-white focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500 transition">
-      {/* Formatting Toolbar */}
-      <div className="flex flex-wrap items-center gap-1 px-3 py-2 border-b border-slate-200 bg-slate-50/80 text-slate-600 select-none">
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => execCmd('undo')}
-          title="Undo"
-          className="p-1.5 rounded hover:bg-slate-200/70 transition cursor-pointer"
-        >
-          <RotateCcw className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => execCmd('redo')}
-          title="Redo"
-          className="p-1.5 rounded hover:bg-slate-200/70 transition cursor-pointer"
-        >
-          <RotateCw className="w-4 h-4" />
-        </button>
-
-        <span className="h-4 w-px bg-slate-300 mx-1" />
-
+    <div className="rounded-lg border border-slate-300 bg-white focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500 transition relative">
+      {/* Toolbar Row 1: Structure, Lists, Quote, Align, Link, Read More, Image, Social */}
+      <div className="flex flex-wrap items-center gap-1 px-2.5 py-1.5 border-b border-slate-200 bg-slate-50/90 text-slate-600 select-none rounded-t-lg">
         <select
           value={activeFormats.block}
           onMouseDown={() => saveSelection()}
           onChange={(e) => handleHeadingChange(e.target.value)}
           className="px-2 py-1 rounded border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none cursor-pointer"
-          aria-label="Text format"
+          aria-label="Paragraph format"
+          title="Paragraph / Heading"
         >
           <option value="p">Paragraph</option>
           <option value="h1">Heading 1</option>
           <option value="h2">Heading 2</option>
           <option value="h3">Heading 3</option>
+          <option value="h4">Heading 4</option>
+          <option value="h5">Heading 5</option>
+          <option value="h6">Heading 6</option>
         </select>
 
-        <span className="h-4 w-px bg-slate-300 mx-1" />
+        <span className="h-4 w-px bg-slate-300 mx-0.5" />
 
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => execCmd('bold')}
-          title="Bold (Ctrl+B)"
-          className={`p-1.5 rounded transition cursor-pointer ${
-            activeFormats.bold
-              ? 'bg-blue-100 text-blue-700 ring-1 ring-blue-300'
-              : 'hover:bg-slate-200/70'
-          }`}
-        >
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('bold')} title="Bold (Ctrl+B)" className={btnClass(activeFormats.bold)}>
           <Bold className="w-4 h-4" />
         </button>
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => execCmd('italic')}
-          title="Italic (Ctrl+I)"
-          className={`p-1.5 rounded transition cursor-pointer ${
-            activeFormats.italic
-              ? 'bg-blue-100 text-blue-700 ring-1 ring-blue-300'
-              : 'hover:bg-slate-200/70'
-          }`}
-        >
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('italic')} title="Italic (Ctrl+I)" className={btnClass(activeFormats.italic)}>
           <Italic className="w-4 h-4" />
         </button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('strikeThrough')} title="Strikethrough" className={btnClass(activeFormats.strike)}>
+          <Strikethrough className="w-4 h-4" />
+        </button>
 
-        <span className="h-4 w-px bg-slate-300 mx-1" />
+        <span className="h-4 w-px bg-slate-300 mx-0.5" />
 
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => execCmd('insertUnorderedList')}
-          title="Bullet List"
-          className={`p-1.5 rounded transition cursor-pointer ${
-            activeFormats.ul
-              ? 'bg-blue-100 text-blue-700 ring-1 ring-blue-300'
-              : 'hover:bg-slate-200/70'
-          }`}
-        >
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('insertUnorderedList')} title="Bulleted List" className={btnClass(activeFormats.ul)}>
           <List className="w-4 h-4" />
         </button>
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => execCmd('insertOrderedList')}
-          title="Numbered List"
-          className={`p-1.5 rounded transition cursor-pointer ${
-            activeFormats.ol
-              ? 'bg-blue-100 text-blue-700 ring-1 ring-blue-300'
-              : 'hover:bg-slate-200/70'
-          }`}
-        >
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('insertOrderedList')} title="Numbered List" className={btnClass(activeFormats.ol)}>
           <ListOrdered className="w-4 h-4" />
         </button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={handleBlockquote} title="Blockquote (Highlighted Quote Card)" className={btnClass(false)}>
+          <Quote className="w-4 h-4" />
+        </button>
 
-        <span className="h-4 w-px bg-slate-300 mx-1" />
+        <span className="h-4 w-px bg-slate-300 mx-0.5" />
+
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('justifyLeft')} title="Align Left" className={btnClass(activeFormats.alignLeft)}>
+          <AlignLeft className="w-4 h-4" />
+        </button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('justifyCenter')} title="Align Center" className={btnClass(activeFormats.alignCenter)}>
+          <AlignCenter className="w-4 h-4" />
+        </button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('justifyRight')} title="Align Right" className={btnClass(activeFormats.alignRight)}>
+          <AlignRight className="w-4 h-4" />
+        </button>
+
+        <span className="h-4 w-px bg-slate-300 mx-0.5" />
+
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={handleInsertLink} title="Insert / Edit Link (Ctrl+K)" className={btnClass(false)}>
+          <Link2 className="w-4 h-4" />
+        </button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={handleInsertReadMore} title="Insert Read More Tag" className={btnClass(false)}>
+          <Scissors className="w-4 h-4" />
+        </button>
+
+        <span className="h-4 w-px bg-slate-300 mx-0.5" />
+
+        <button
+          type="button"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            saveSelection();
+          }}
+          onClick={() => {
+            setImageError('');
+            setShowImageModal(true);
+          }}
+          title="Insert Image"
+          className="px-2 py-1 rounded hover:bg-slate-200/70 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 transition cursor-pointer"
+        >
+          <ImagePlus className="w-3.5 h-3.5 text-sky-600" />
+          <span>Image</span>
+        </button>
+        <button
+          type="button"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            saveSelection();
+          }}
+          onClick={() => {
+            setSocialError('');
+            setShowSocialModal(true);
+          }}
+          title="Embed Facebook, X/Twitter, Instagram, or TikTok Post"
+          className="px-2 py-1 rounded hover:bg-slate-200/70 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 transition cursor-pointer"
+        >
+          <Share2 className="w-3.5 h-3.5 text-orange-500" />
+          <span>Social Embed</span>
+        </button>
+      </div>
+
+      {/* Toolbar Row 2: HR, Text Color, Paste as Text, Clear Formatting, Special Char, Indent, Undo/Redo, Shortcuts */}
+      <div className="flex flex-wrap items-center gap-1 px-2.5 py-1.5 border-b border-slate-200 bg-slate-50/50 text-slate-600 select-none relative">
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('insertHorizontalRule')} title="Horizontal Line" className={btnClass(false)}>
+          <Minus className="w-4 h-4" />
+        </button>
+
+        {/* Text Color Picker */}
+        <div className="relative" ref={colorMenuRef}>
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              saveSelection();
+            }}
+            onClick={() => {
+              setShowColorMenu((v) => !v);
+              setShowCharMenu(false);
+            }}
+            title="Text Color"
+            className="px-1.5 py-1 rounded hover:bg-slate-200/70 transition cursor-pointer flex flex-col items-center justify-center leading-none"
+          >
+            <span className="text-xs font-extrabold text-slate-700">A</span>
+            <span className="w-3.5 h-1 rounded-xs mt-0.5" style={{ backgroundColor: activeColor }} />
+          </button>
+          {showColorMenu && (
+            <div className="absolute left-0 top-full mt-1 z-30 p-2.5 rounded-xl bg-white border border-slate-200 shadow-xl w-44">
+              <div className="grid grid-cols-6 gap-1.5 mb-2">
+                {TEXT_COLORS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleApplyColor(c)}
+                    className="w-5 h-5 rounded-md border border-slate-200 hover:scale-110 transition cursor-pointer"
+                    style={{ backgroundColor: c }}
+                    title={c}
+                  />
+                ))}
+              </div>
+              <label className="flex items-center justify-between text-[11px] text-slate-600 font-medium pt-1.5 border-t border-slate-100">
+                <span>Custom</span>
+                <input
+                  type="color"
+                  value={activeColor}
+                  onChange={(e) => handleApplyColor(e.target.value)}
+                  className="w-6 h-5 p-0 border-0 bg-transparent cursor-pointer"
+                />
+              </label>
+            </div>
+          )}
+        </div>
 
         <button
           type="button"
           onMouseDown={(e) => e.preventDefault()}
-          onClick={handleInsertLink}
-          title="Insert Link"
-          className="p-1.5 rounded hover:bg-slate-200/70 transition cursor-pointer"
+          onClick={() => setPasteAsText((v) => !v)}
+          title={pasteAsText ? 'Paste as Text: ON (click to disable)' : 'Paste as Text (strips formatting when pasting)'}
+          className={btnClass(pasteAsText)}
         >
-          <Link2 className="w-4 h-4" />
+          <ClipboardType className="w-4 h-4" />
         </button>
+
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={handleClearFormatting} title="Clear Formatting" className={btnClass(false)}>
+          <RemoveFormatting className="w-4 h-4" />
+        </button>
+
+        {/* Special Character Picker */}
+        <div className="relative" ref={charMenuRef}>
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              saveSelection();
+            }}
+            onClick={() => {
+              setShowCharMenu((v) => !v);
+              setShowColorMenu(false);
+            }}
+            title="Special Character"
+            className="px-2 py-1 rounded hover:bg-slate-200/70 text-slate-700 text-xs font-bold transition cursor-pointer"
+          >
+            Ω
+          </button>
+          {showCharMenu && (
+            <div className="absolute left-0 top-full mt-1 z-30 p-2 rounded-xl bg-white border border-slate-200 shadow-xl w-56 grid grid-cols-8 gap-1">
+              {SPECIAL_CHARS.map((ch) => (
+                <button
+                  key={ch}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleInsertSpecialChar(ch)}
+                  className="w-6 h-6 rounded hover:bg-slate-100 text-sm font-medium text-slate-800 flex items-center justify-center cursor-pointer"
+                >
+                  {ch}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <span className="h-4 w-px bg-slate-300 mx-0.5" />
+
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('outdent')} title="Decrease Indent" className={btnClass(false)}>
+          <Outdent className="w-4 h-4" />
+        </button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('indent')} title="Increase Indent" className={btnClass(false)}>
+          <Indent className="w-4 h-4" />
+        </button>
+
+        <span className="h-4 w-px bg-slate-300 mx-0.5" />
+
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('undo')} title="Undo (Ctrl+Z)" className={btnClass(false)}>
+          <RotateCcw className="w-4 h-4" />
+        </button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => execCmd('redo')} title="Redo (Ctrl+Y)" className={btnClass(false)}>
+          <RotateCw className="w-4 h-4" />
+        </button>
+
+        <span className="h-4 w-px bg-slate-300 mx-0.5" />
+
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => setShowShortcutsModal(true)}
+          title="Keyboard Shortcuts"
+          className={btnClass(false)}
+        >
+          <HelpCircle className="w-4 h-4" />
+        </button>
+
+        {pasteAsText && (
+          <span className="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">
+            Plain Text Paste ON
+          </span>
+        )}
       </div>
 
       {/* Editable Rich Text Canvas */}
@@ -283,6 +725,8 @@ export function RichTextEditor({
           contentEditable
           suppressContentEditableWarning
           dir={dir}
+          onPaste={handlePaste}
+          onKeyDown={handleKeyDown}
           onInput={() => {
             saveSelection();
             refreshActiveFormats();
@@ -296,13 +740,201 @@ export function RichTextEditor({
             saveSelection();
             refreshActiveFormats();
           }}
-          onFocus={() => refreshActiveFormats()}
+          onFocus={() => {
+            setShowColorMenu(false);
+            setShowCharMenu(false);
+            refreshActiveFormats();
+          }}
           style={{ minHeight: `${minHeight}px` }}
-          className={`w-full p-4 max-h-[520px] overflow-y-auto text-sm text-slate-800 focus:outline-none [&_h1]:text-2xl [&_h1]:font-extrabold [&_h1]:my-3 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:my-2.5 [&_h3]:text-lg [&_h3]:font-bold [&_h3]:my-2 [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-2 [&_li]:my-1 [&_a]:text-blue-600 [&_a]:underline [&_b]:font-bold [&_strong]:font-bold [&_i]:italic [&_em]:italic ${
-            isDhivehi ? 'font-thaana text-right leading-loose [&_ul]:pr-6 [&_ul]:pl-0 [&_ol]:pr-6 [&_ol]:pl-0' : 'leading-relaxed'
+          className={`ridhali-editor-canvas p-4 text-sm text-slate-800 focus:outline-none overflow-y-auto leading-relaxed [&_h1]:text-2xl [&_h1]:font-extrabold [&_h1]:my-2 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:my-2 [&_h3]:text-lg [&_h3]:font-bold [&_h3]:my-1.5 [&_h4]:text-base [&_h4]:font-bold [&_h4]:my-1 [&_h5]:text-sm [&_h5]:font-bold [&_h6]:text-xs [&_h6]:font-bold [&_p]:mb-2 [&_ul]:list-disc [&_ol]:list-decimal [&_li]:my-0.5 [&_a]:text-blue-600 [&_a]:underline [&_hr]:my-4 [&_hr]:border-slate-300 [&_img]:max-w-full [&_img]:rounded-xl [&_img]:my-2 ${
+            isDhivehi
+              ? 'font-thaana text-right [&_ul]:pr-5 [&_ol]:pr-5'
+              : 'text-left [&_ul]:pl-5 [&_ol]:pl-5'
           }`}
         />
       </div>
+
+      {/* Insert Image Modal */}
+      {showImageModal && (
+        <div
+          onClick={() => setShowImageModal(false)}
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-5 space-y-4 text-xs"
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div className="flex items-center gap-2 font-extrabold text-sm text-slate-900">
+                <ImagePlus className="w-4 h-4 text-sky-600" />
+                <span>Insert Image</span>
+              </div>
+              <button type="button" onClick={() => setShowImageModal(false)} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {imageError && (
+              <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-medium">
+                {imageError}
+              </div>
+            )}
+
+            <div className="space-y-3">
+              <label className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 border-dashed border-slate-300 hover:border-sky-400 bg-slate-50 cursor-pointer transition font-semibold text-slate-700">
+                <Upload className="w-4 h-4 text-sky-600" />
+                <span>{uploadingImage ? 'Uploading image...' : 'Upload Image from Computer'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={uploadingImage}
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleUploadInlineImage(f);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Or Image URL</label>
+                <input
+                  type="url"
+                  value={imageUrlInput}
+                  onChange={(e) => setImageUrlInput(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Caption (optional)</label>
+                <input
+                  type="text"
+                  dir={dir}
+                  value={imageCaptionInput}
+                  onChange={(e) => setImageCaptionInput(e.target.value)}
+                  placeholder="Photo caption or credit"
+                  className={`w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 ${isDhivehi ? 'font-thaana' : ''}`}
+                />
+              </div>
+
+              {imageUrlInput && (
+                <div className="rounded-xl overflow-hidden border border-slate-200 max-h-40 bg-slate-50 flex items-center justify-center">
+                  <img src={imageUrlInput} alt="Preview" className="max-h-40 object-contain" />
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button type="button" onClick={() => setShowImageModal(false)} className="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50">
+                Cancel
+              </button>
+              <button type="button" onClick={handleConfirmInsertImage} disabled={uploadingImage} className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold">
+                Insert Image
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Embed Social Media Modal */}
+      {showSocialModal && (
+        <div
+          onClick={() => setShowSocialModal(false)}
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-5 space-y-4 text-xs"
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div className="flex items-center gap-2 font-extrabold text-sm text-slate-900">
+                <Share2 className="w-4 h-4 text-orange-500" />
+                <span>Embed Social Media Post</span>
+              </div>
+              <button type="button" onClick={() => setShowSocialModal(false)} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {['Facebook', 'X / Twitter', 'Instagram', 'TikTok'].map((name) => (
+                <span key={name} className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-bold text-[11px]">
+                  {name}
+                </span>
+              ))}
+            </div>
+
+            {socialError && (
+              <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-medium">
+                {socialError}
+              </div>
+            )}
+
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Post / Video Link *</label>
+              <input
+                type="url"
+                value={socialUrlInput}
+                onChange={(e) => setSocialUrlInput(e.target.value)}
+                placeholder="Paste Facebook, X/Twitter, Instagram, or TikTok URL"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button type="button" onClick={() => setShowSocialModal(false)} className="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50">
+                Cancel
+              </button>
+              <button type="button" onClick={handleConfirmSocialEmbed} className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold">
+                Embed Post
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Keyboard Shortcuts Modal */}
+      {showShortcutsModal && (
+        <div
+          onClick={() => setShowShortcutsModal(false)}
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full p-5 space-y-3 text-xs"
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div className="flex items-center gap-2 font-extrabold text-sm text-slate-900">
+                <HelpCircle className="w-4 h-4 text-blue-600" />
+                <span>Keyboard Shortcuts</span>
+              </div>
+              <button type="button" onClick={() => setShowShortcutsModal(false)} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="divide-y divide-slate-100">
+              {SHORTCUTS.map((item) => (
+                <div key={item.keys} className="py-2 flex items-center justify-between gap-2">
+                  <span className="text-slate-600 font-medium">{item.desc}</span>
+                  <kbd className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[11px] font-bold text-slate-800">
+                    {item.keys}
+                  </kbd>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex justify-end pt-1">
+              <button type="button" onClick={() => setShowShortcutsModal(false)} className="px-4 py-1.5 rounded-xl bg-slate-900 text-white font-bold">
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

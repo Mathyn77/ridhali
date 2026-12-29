@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useApp } from './AppProvider';
 import { formatTopBarDateTime } from '@/lib/prayer-times';
+import { resolveSocialLinks } from '@/lib/social-links';
 import {
   Globe,
   Menu,
@@ -263,45 +264,13 @@ export function Navbar({ activeCategory }: { activeCategory?: string }) {
     hijriAdjustment: parseInt(headerConfig.hijriAdjustment || '0', 10),
   });
 
-  // Dynamic Social Links configured in Header Management (with individual platform toggles)
-  const activeSocials = [
-    {
-      id: 'facebook',
-      label: 'Facebook',
-      url: headerConfig.socialFacebook || 'https://facebook.com',
-      enabled: headerConfig.showFacebook !== 'false',
-    },
-    {
-      id: 'telegram',
-      label: 'Telegram',
-      url: headerConfig.socialTelegram || 'https://t.me',
-      enabled: headerConfig.showTelegram !== 'false',
-    },
-    {
-      id: 'twitter',
-      label: 'X',
-      url: headerConfig.socialTwitter || 'https://x.com',
-      enabled: headerConfig.showTwitter !== 'false',
-    },
-    {
-      id: 'viber',
-      label: 'Viber',
-      url: headerConfig.socialViber || 'https://viber.com',
-      enabled: headerConfig.showViber !== 'false',
-    },
-    {
-      id: 'instagram',
-      label: 'Instagram',
-      url: headerConfig.socialInstagram || '',
-      enabled: headerConfig.showInstagram === 'true',
-    },
-    {
-      id: 'youtube',
-      label: 'YouTube',
-      url: headerConfig.socialYoutube || '',
-      enabled: headerConfig.showYoutube === 'true',
-    },
-  ].filter((s) => s.enabled && Boolean(s.url));
+  // Dynamic Social Links from General Settings + Header Management on/off toggles
+  const activeSocials = resolveSocialLinks(
+    generalConfig,
+    headerConfig,
+    'header',
+    ['facebook', 'telegram', 'twitter', 'viber']
+  ).filter((s) => s.enabled && Boolean(s.url));
 
   // Dynamic Branding from Header Management (falling back to General Settings)
   const brandLogo = headerConfig.logoUrl || generalConfig.logoUrl || '/ridhali-logo.png';
@@ -795,19 +764,27 @@ export function Footer() {
   const isDv = lang === 'dv';
   const [footerLinks, setFooterLinks] = useState<PublishedMenuItem[]>([]);
   const [footerConfig, setFooterConfig] = useState<Record<string, any>>({});
+  const [generalConfig, setGeneralConfig] = useState<Record<string, any>>({});
 
   useEffect(() => {
     async function loadFooterMenu() {
       try {
-        const [menuRes, settingsRes] = await Promise.all([
+        const [menuRes, settingsRes, generalRes] = await Promise.all([
           fetch('/api/menus?location=FOOTER&publishedOnly=true', { cache: 'no-store' }),
           fetch('/api/settings?key=footer', { cache: 'no-store' }),
+          fetch('/api/settings?key=general', { cache: 'no-store' }),
         ]);
 
         if (settingsRes.ok) {
           const sData = await settingsRes.json();
           if (sData.settings) {
             setFooterConfig(sData.settings);
+          }
+        }
+        if (generalRes.ok) {
+          const gData = await generalRes.json();
+          if (gData.settings) {
+            setGeneralConfig(gData.settings);
           }
         }
 
@@ -838,11 +815,29 @@ export function Footer() {
     loadFooterMenu();
   }, []);
 
-  const contactEmail = footerConfig.email || 'info@ridhali.mv';
-  const contactPhone = footerConfig.phone || '+960 9718619';
-  const contactAddress = isDv
-    ? footerConfig.addressDv || footerConfig.addressEn || ''
-    : footerConfig.addressEn || footerConfig.addressDv || '';
+  const showEmail = footerConfig.showEmail !== 'false' && footerConfig.showEmail !== false;
+  const showPhone = footerConfig.showPhone !== 'false' && footerConfig.showPhone !== false;
+  const showAddress = footerConfig.showAddress !== 'false' && footerConfig.showAddress !== false;
+
+  const contactEmail = showEmail
+    ? generalConfig.contactEmail || footerConfig.email || 'info@ridhali.mv'
+    : '';
+  const contactPhone = showPhone
+    ? generalConfig.contactPhone || footerConfig.phone || '+960 9718619'
+    : '';
+  const contactAddress = showAddress
+    ? isDv
+      ? generalConfig.contactAddressDv ||
+        generalConfig.contactAddressEn ||
+        footerConfig.addressDv ||
+        footerConfig.addressEn ||
+        ''
+      : generalConfig.contactAddressEn ||
+        generalConfig.contactAddressDv ||
+        footerConfig.addressEn ||
+        footerConfig.addressDv ||
+        ''
+    : '';
 
   const footerLogo = footerConfig.logoUrl || '/ridhali-logo.png';
   const footerBrandTitle = isDv
@@ -850,44 +845,12 @@ export function Footer() {
     : footerConfig.siteName || 'RIDHALI';
   const footerTagline = footerConfig.tagline || 'RIDHALI ONLINE MEDIA';
 
-  const activeFooterSocials = [
-    {
-      id: 'facebook',
-      label: 'Facebook',
-      url: footerConfig.facebook || 'https://facebook.com',
-      enabled: footerConfig.showFacebook !== 'false' && footerConfig.showFacebook !== false,
-    },
-    {
-      id: 'telegram',
-      label: 'Telegram',
-      url: footerConfig.telegram || 'https://t.me',
-      enabled: footerConfig.showTelegram !== 'false' && footerConfig.showTelegram !== false,
-    },
-    {
-      id: 'twitter',
-      label: 'X',
-      url: footerConfig.twitter || 'https://x.com',
-      enabled: footerConfig.showTwitter !== 'false' && footerConfig.showTwitter !== false,
-    },
-    {
-      id: 'viber',
-      label: 'Viber',
-      url: footerConfig.viber || '',
-      enabled: footerConfig.showViber === 'true' || footerConfig.showViber === true,
-    },
-    {
-      id: 'instagram',
-      label: 'Instagram',
-      url: footerConfig.instagram || '',
-      enabled: footerConfig.showInstagram === 'true' || footerConfig.showInstagram === true,
-    },
-    {
-      id: 'youtube',
-      label: 'YouTube',
-      url: footerConfig.youtube || '',
-      enabled: footerConfig.showYoutube === 'true' || footerConfig.showYoutube === true,
-    },
-  ].filter((s) => s.enabled && Boolean(s.url));
+  const activeFooterSocials = resolveSocialLinks(
+    generalConfig,
+    footerConfig,
+    'footer',
+    ['facebook', 'telegram', 'twitter']
+  ).filter((s) => s.enabled && Boolean(s.url));
 
   const configuredQuickLinks: PublishedMenuItem[] = (() => {
     const raw = footerConfig.quickLinks;

@@ -58,6 +58,7 @@ import {
   Search,
   Edit3,
   Trash2,
+  PlusCircle,
   Copy,
   Archive,
   CheckCircle2,
@@ -164,10 +165,8 @@ type AdminSection =
   | 'languages'
   | 'users'
   | 'roles'
-  | 'security'
   | 'analytics'
   | 'backup'
-  | 'maintenance'
   | 'appearance'
   | 'seo'
   | 'logs'
@@ -177,7 +176,6 @@ type AdminSection =
   | 'ads'
   | 'homepage'
   | 'templates'
-  | 'responsive'
   | 'builder';
 
 interface CMSPostRecord {
@@ -326,6 +324,7 @@ export default function DashboardPage() {
     lang,
     toggleLang,
     user,
+    refreshAuth,
     logout,
     canSwitchLang,
     websiteLangSettings,
@@ -711,12 +710,27 @@ export default function DashboardPage() {
   const [newUserRole, setNewUserRole] = useState<Role>('EDITOR');
   const [newUserLang, setNewUserLang] = useState<'en' | 'dv' | 'both'>('both');
   const [newUserPerms, setNewUserPerms] = useState<Permission[]>(ROLE_DEFAULT_PERMISSIONS.EDITOR);
+  const [newUserAvatarUrl, setNewUserAvatarUrl] = useState('');
+  const [uploadingUserAvatar, setUploadingUserAvatar] = useState(false);
+  const [createdUserCredentials, setCreatedUserCredentials] = useState<{
+    name: string;
+    email: string;
+    temporaryPassword: string;
+  } | null>(null);
+  const [copiedTempPass, setCopiedTempPass] = useState(false);
+
+  // First-Login Forced Password Change State
+  const [firstLoginNewPassword, setFirstLoginNewPassword] = useState('');
+  const [firstLoginConfirmPassword, setFirstLoginConfirmPassword] = useState('');
+  const [firstLoginSaving, setFirstLoginSaving] = useState(false);
+  const [firstLoginError, setFirstLoginError] = useState('');
 
   // User Edit Modal State
   const [editingUser, setEditingUser] = useState<AdminUserRecord | null>(null);
   const [editUserName, setEditUserName] = useState('');
   const [editUserNameDv, setEditUserNameDv] = useState('');
   const [editUserPhone, setEditUserPhone] = useState('');
+  const [editUserAvatarUrl, setEditUserAvatarUrl] = useState('');
   const [editUserRole, setEditUserRole] = useState<Role>('EDITOR');
   const [editUserStatus, setEditUserStatus] = useState<'ACTIVE' | 'SUSPENDED' | 'INACTIVE'>('ACTIVE');
   const [editUserLang, setEditUserLang] = useState<'en' | 'dv' | 'both'>('both');
@@ -875,7 +889,9 @@ export default function DashboardPage() {
   const [footerCol4Title, setFooterCol4Title] = useState<string>('Contact Us');
 
   // 2.8. General Settings State
-  const [generalSettingsActiveTab, setGeneralSettingsActiveTab] = useState<'site' | 'contact' | 'social' | 'regional' | 'advanced'>('site');
+  const [generalSettingsActiveTab, setGeneralSettingsActiveTab] = useState<'site' | 'colors' | 'fonts' | 'contact' | 'social' | 'regional'>('site');
+  const [newCustomSocialLabel, setNewCustomSocialLabel] = useState('');
+  const [newCustomSocialUrl, setNewCustomSocialUrl] = useState('');
   const [generalPickerOpen, setGeneralPickerOpen] = useState<boolean>(false);
   const [generalPickerTarget, setGeneralPickerTarget] = useState<'logo' | 'favicon'>('logo');
   const [generalCacheCleared, setGeneralCacheCleared] = useState<boolean>(false);
@@ -904,6 +920,32 @@ export default function DashboardPage() {
   const [isRestoreConfirmModalOpen, setIsRestoreConfirmModalOpen] = useState<boolean>(false);
   const [selectedBackupForRestore, setSelectedBackupForRestore] = useState<any | null>(null);
   const [isBackupRunning, setIsBackupRunning] = useState<boolean>(false);
+  const [backupsList, setBackupsList] = useState<any[]>([]);
+  const [backupOverview, setBackupOverview] = useState<{
+    totalBackups?: number;
+    latestBackup?: string;
+    backupSize?: string;
+    liveDbSize?: string;
+  } | null>(null);
+
+  const loadBackups = React.useCallback(async () => {
+    try {
+      const res = await fetch('/api/backup', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        setBackupsList(Array.isArray(data.backups) ? data.backups : []);
+        setBackupOverview(data.overview || null);
+      }
+    } catch {
+      // ignore transient error
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeSection === 'backup') {
+      loadBackups();
+    }
+  }, [activeSection, loadBackups]);
 
   // 2.12. System Information & Maintenance State
   const [maintenanceActiveTab, setMaintenanceActiveTab] = useState<'overview' | 'tools' | 'logs' | 'health'>('overview');
@@ -921,12 +963,12 @@ export default function DashboardPage() {
   const [appearanceEnableBreadcrumbs, setAppearanceEnableBreadcrumbs] = useState<boolean>(true);
   const [appearanceShowBackToTop, setAppearanceShowBackToTop] = useState<boolean>(true);
   const [appearanceAnimation, setAppearanceAnimation] = useState<'Default' | 'Reduced Motion' | 'None'>('Default');
-  const [appearancePrimaryColor, setAppearancePrimaryColor] = useState<string>('#2563EB');
+  const [appearancePrimaryColor, setAppearancePrimaryColor] = useState<string>('#0284C7');
   const [appearanceSecondaryColor, setAppearanceSecondaryColor] = useState<string>('#0F172A');
   const [appearanceBgColor, setAppearanceBgColor] = useState<string>('#F8FAFC');
   const [appearanceSurfaceColor, setAppearanceSurfaceColor] = useState<string>('#FFFFFF');
   const [appearanceTextColor, setAppearanceTextColor] = useState<string>('#0F172A');
-  const [appearanceLinkColor, setAppearanceLinkColor] = useState<string>('#2563EB');
+  const [appearanceLinkColor, setAppearanceLinkColor] = useState<string>('#0284C7');
   const [appearanceDhivehiFont, setAppearanceDhivehiFont] = useState<string>('Faruma');
   const [isCustomDhivehiFont, setIsCustomDhivehiFont] = useState<boolean>(false);
   const [installedFonts, setInstalledFonts] = useState<Array<{ name: string; filename: string; url: string }>>([]);
@@ -1205,14 +1247,6 @@ export default function DashboardPage() {
   const [defaultLayoutSidebar, setDefaultLayoutSidebar] = useState<'right' | 'left' | 'none'>('right');
   const [pageTemplateAssignments, setPageTemplateAssignments] = useState<Record<string, string>>({});
 
-  // 5. Responsive Settings State
-  const [responsiveMaxWidth, setResponsiveMaxWidth] = useState<string>('1280px');
-  const [responsiveMobileFontScale, setResponsiveMobileFontScale] = useState<string>('1.0');
-  const [responsiveDrawerPosition, setResponsiveDrawerPosition] = useState<string>('auto');
-  const [responsiveTabletBreakpoint, setResponsiveTabletBreakpoint] = useState<string>('768px');
-  const [responsiveHideHeroOnSmall, setResponsiveHideHeroOnSmall] = useState<boolean>(false);
-  const [responsiveTouchOptimizedSpacing, setResponsiveTouchOptimizedSpacing] = useState<boolean>(true);
-  const [responsiveRtlGuaranteedFaruma, setResponsiveRtlGuaranteedFaruma] = useState<boolean>(true);
 
   // Expandable Sidebar Groups State
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
@@ -1591,16 +1625,6 @@ export default function DashboardPage() {
       if (t.defaultSidebar) setDefaultLayoutSidebar(t.defaultSidebar);
       if (t.assignments) setPageTemplateAssignments(t.assignments);
     }
-    if (allSettings.responsive) {
-      const r = allSettings.responsive as Record<string, any>;
-      if (r.maxWidth) setResponsiveMaxWidth(r.maxWidth);
-      if (r.mobileFontScale) setResponsiveMobileFontScale(r.mobileFontScale);
-      if (r.drawerPosition) setResponsiveDrawerPosition(r.drawerPosition);
-      if (r.tabletBreakpoint) setResponsiveTabletBreakpoint(r.tabletBreakpoint);
-      if (r.hideHeroOnSmall !== undefined) setResponsiveHideHeroOnSmall(r.hideHeroOnSmall);
-      if (r.touchOptimizedSpacing !== undefined) setResponsiveTouchOptimizedSpacing(r.touchOptimizedSpacing);
-      if (r.rtlGuaranteedFaruma !== undefined) setResponsiveRtlGuaranteedFaruma(r.rtlGuaranteedFaruma);
-    }
     if (allSettings.website_languages) {
       setWebsiteLangForm({
         ...DEFAULT_WEBSITE_LANG_SETTINGS,
@@ -1727,13 +1751,6 @@ export default function DashboardPage() {
       titleDv: 'ވެބްސައިޓް ޑިޒައިން',
       items: [
         {
-          id: 'appearance',
-          labelEn: 'Appearance & Colors',
-          labelDv: 'ވެބްސައިޓްގެ ސިފަ',
-          icon: Palette,
-          visible: hasPerm('manage_appearance') || hasPerm('manage_settings'),
-        },
-        {
           id: 'header',
           labelEn: 'Header Management',
           labelDv: 'ހެޑަރ ބެލެހެއްޓުން',
@@ -1745,13 +1762,6 @@ export default function DashboardPage() {
           labelEn: 'Footer Management',
           labelDv: 'ފުޓަރ ބެލެހެއްޓުން',
           icon: Columns,
-          visible: hasPerm('manage_appearance') || hasPerm('manage_settings'),
-        },
-        {
-          id: 'responsive',
-          labelEn: 'Responsive Settings',
-          labelDv: 'ރެސްޕޮންސިވް ސެޓިންގްސް',
-          icon: Smartphone,
           visible: hasPerm('manage_appearance') || hasPerm('manage_settings'),
         },
       ],
@@ -1783,24 +1793,10 @@ export default function DashboardPage() {
           visible: hasPerm('manage_settings'),
         },
         {
-          id: 'security',
-          labelEn: 'Security Settings',
-          labelDv: 'ރައްކާތެރިކަމުގެ ސެޓިންގްސް',
-          icon: ShieldCheck,
-          visible: hasPerm('manage_settings') || hasPerm('manage_users') || hasPerm('manage_roles'),
-        },
-        {
           id: 'backup',
           labelEn: 'Backup & Restore',
           labelDv: 'ބެކަޕް އަދި ރީސްޓޯރ',
           icon: HardDrive,
-          visible: hasPerm('manage_settings') || hasPerm('manage_users'),
-        },
-        {
-          id: 'maintenance',
-          labelEn: 'System Info & Maintenance',
-          labelDv: 'ސިސްޓަމް މަޢުލޫމާތާއި މަރާމާތު',
-          icon: Settings,
           visible: hasPerm('manage_settings') || hasPerm('manage_users'),
         },
         {
@@ -3154,6 +3150,68 @@ export default function DashboardPage() {
   };
 
   // User Management Handlers
+  const handleUploadUserAvatar = async (file: File, target: 'new' | 'edit') => {
+    if (!file) return;
+    setUploadingUserAvatar(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('folder', 'avatars');
+      const res = await fetch('/api/media', { method: 'POST', body: formData });
+      const data = await res.json();
+      if (res.ok && data.media?.url) {
+        if (target === 'new') {
+          setNewUserAvatarUrl(data.media.url);
+        } else {
+          setEditUserAvatarUrl(data.media.url);
+        }
+        notify('Passport photo uploaded');
+      } else {
+        notify(data.error || 'Failed to upload photo', 'warn');
+      }
+    } catch {
+      notify('Failed to upload passport photo', 'warn');
+    } finally {
+      setUploadingUserAvatar(false);
+    }
+  };
+
+  const handleFirstLoginPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFirstLoginError('');
+    if (firstLoginNewPassword.length < 8) {
+      setFirstLoginError('Password must be at least 8 characters long.');
+      return;
+    }
+    if (firstLoginNewPassword !== firstLoginConfirmPassword) {
+      setFirstLoginError('Passwords do not match.');
+      return;
+    }
+    setFirstLoginSaving(true);
+    try {
+      const res = await fetch('/api/auth/first-login-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          newPassword: firstLoginNewPassword,
+          confirmPassword: firstLoginConfirmPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setFirstLoginError(data.error || 'Failed to update password.');
+        return;
+      }
+      setFirstLoginNewPassword('');
+      setFirstLoginConfirmPassword('');
+      await refreshAuth();
+    } catch {
+      setFirstLoginError('Network error while updating password.');
+    } finally {
+      setFirstLoginSaving(false);
+    }
+  };
+
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -3166,6 +3224,7 @@ export default function DashboardPage() {
           email: newUserEmail,
           password: newUserPassword,
           phone: newUserPhone,
+          avatarUrl: newUserAvatarUrl || null,
           role: newUserRole,
           assignedLanguage: newUserLang,
           granularPermissions: newUserPerms,
@@ -3173,13 +3232,23 @@ export default function DashboardPage() {
       });
       const data = await res.json();
       if (res.ok) {
+        const hadManualPassword = newUserPassword.trim().length >= 8;
         setNewUserName('');
         setNewUserNameDv('');
         setNewUserEmail('');
         setNewUserPassword('');
         setNewUserPhone('');
+        setNewUserAvatarUrl('');
         setIsAddUserModalOpen(false);
         await loadUsers();
+        if (!hadManualPassword && data.temporaryPassword) {
+          setCopiedTempPass(false);
+          setCreatedUserCredentials({
+            name: data.user.name,
+            email: data.user.email,
+            temporaryPassword: data.temporaryPassword,
+          });
+        }
         notify(`Created user account for ${data.user.email}`);
       } else {
         notify(data.error || 'Failed to create user', 'warn');
@@ -3263,6 +3332,7 @@ export default function DashboardPage() {
     setEditUserName(u.name || '');
     setEditUserNameDv(u.nameDv || '');
     setEditUserPhone(u.phone || '');
+    setEditUserAvatarUrl(u.avatarUrl || '');
     setEditUserRole(u.role);
     setEditUserStatus(u.accountStatus || (u.isActive ? 'ACTIVE' : 'SUSPENDED'));
     setEditUserLang(u.assignedLanguage || 'both');
@@ -3286,6 +3356,7 @@ export default function DashboardPage() {
           name: editUserName,
           nameDv: editUserNameDv,
           phone: editUserPhone,
+          avatarUrl: editUserAvatarUrl || null,
           role: editUserRole,
           accountStatus: editUserStatus,
           assignedLanguage: editUserLang,
@@ -3451,9 +3522,11 @@ export default function DashboardPage() {
   };
 
   const handleSaveWebsiteLanguages = async (publish: boolean, silent = false) => {
-    const selectedLang: 'en' | 'dv' = websiteLangForm.defaultLanguage === 'dv' ? 'dv' : 'en';
+    const selectedLang: 'en' | 'dv' = websiteLangForm.defaultLanguage === 'en' ? 'en' : 'dv';
     const isSelectedDv = selectedLang === 'dv';
-    const activeFont = isSelectedDv ? 'Faruma, sans-serif' : 'Inter, system-ui, sans-serif';
+    const chosenDhivehiFont =
+      (websiteLangForm.fontDhivehi || 'Faruma').split(',')[0].trim().replace(/^['"]|['"]$/g, '') || 'Faruma';
+    const activeFont = isSelectedDv ? `${chosenDhivehiFont}, Faruma, sans-serif` : 'Inter, system-ui, sans-serif';
 
     setSavingLang(true);
     try {
@@ -3465,7 +3538,7 @@ export default function DashboardPage() {
         defaultLanguage: selectedLang,
         direction: isSelectedDv ? 'rtl' : 'ltr',
         showSwitcher: false,
-        fontDhivehi: websiteLangForm.fontDhivehi || 'Faruma, sans-serif',
+        fontDhivehi: chosenDhivehiFont,
         fontEnglish: websiteLangForm.fontEnglish || 'Inter, system-ui, sans-serif',
         fontHeadings: activeFont,
         fontBody: activeFont,
@@ -3593,6 +3666,76 @@ export default function DashboardPage() {
               Return to Public Website
             </Link>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (user.mustChangePassword) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-8 space-y-5 shadow-2xl">
+          <div className="text-center space-y-2">
+            <img
+              src="/ridhali-logo.png"
+              alt="Ridhali Official Logo"
+              className="w-16 h-16 rounded-full bg-white p-1 mx-auto object-contain"
+            />
+            <h1 className="text-xl font-extrabold">Set Your New Password</h1>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Welcome, <span className="text-white font-semibold">{user.name}</span>. Please create your own personal password before accessing the Ridhali Dashboard.
+            </p>
+          </div>
+
+          {firstLoginError && (
+            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-medium">
+              {firstLoginError}
+            </div>
+          )}
+
+          <form onSubmit={handleFirstLoginPasswordSubmit} className="space-y-4 text-xs">
+            <div>
+              <label className="font-bold text-slate-300 block mb-1.5">New Password *</label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={firstLoginNewPassword}
+                onChange={(e) => setFirstLoginNewPassword(e.target.value)}
+                placeholder="Minimum 8 characters"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+              />
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-300 block mb-1.5">Confirm New Password *</label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={firstLoginConfirmPassword}
+                onChange={(e) => setFirstLoginConfirmPassword(e.target.value)}
+                placeholder="Re-enter your new password"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={firstLoginSaving}
+              className="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-60 text-slate-950 font-extrabold text-xs uppercase tracking-wider transition"
+            >
+              {firstLoginSaving ? 'Updating Password...' : 'Save Password & Continue'}
+            </button>
+          </form>
+
+          <button
+            type="button"
+            onClick={() => logout()}
+            className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition"
+          >
+            Sign Out
+          </button>
         </div>
       </div>
     );
@@ -4207,272 +4350,6 @@ export default function DashboardPage() {
                     </div>
                     <div className="text-[11px] text-slate-400">
                       {isDv ? 'ނޫސްވެރިންނާއި އެޑިޓަރުން' : 'Active CMS staff accounts'}
-                    </div>
-                  </div>
-                </div>
-
-                {/* ROW 3: WEBSITE TRAFFIC ANALYTICS */}
-                <div className="bg-white rounded-3xl border border-slate-200/80 p-6 md:p-8 shadow-sm space-y-6">
-                  {/* Top Bar with Filters */}
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-100">
-                    <div>
-                      <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                        <BarChart3 className="w-5 h-5 text-sky-600" />
-                        <span>{isDv ? 'ވެބްސައިޓްގެ ޓްރެފިކް އަދި އެނަލިޓިކްސް' : 'Website Traffic & Readership Analytics'}</span>
-                      </h2>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        {isDv
-                          ? 'ޙަޤީޤީ ޑޭޓާބޭސް ވިއުސް އަދި ކިޔުންތެރިން ޞަފްޙާތަކަށް ޒިޔާރަތްކުރި ގޮތުގެ ތަފާސްހިސާބު.'
-                          : 'Recorded database page impressions, readership distributions, and audience sources.'}
-                      </p>
-                    </div>
-
-                    {/* Date Filters */}
-                    <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 text-xs font-bold">
-                      <button
-                        type="button"
-                        onClick={() => setAnalyticsRange('today')}
-                        className={`px-3 py-1.5 rounded-lg transition ${analyticsRange === 'today'
-                          ? 'bg-slate-900 text-white shadow-sm'
-                          : 'text-slate-600 hover:text-slate-900'
-                          }`}
-                      >
-                        {isDv ? 'މިއަދު' : 'Today'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setAnalyticsRange('7d')}
-                        className={`px-3 py-1.5 rounded-lg transition ${analyticsRange === '7d'
-                          ? 'bg-slate-900 text-white shadow-sm'
-                          : 'text-slate-600 hover:text-slate-900'
-                          }`}
-                      >
-                        {isDv ? 'ފާއިތުވި 7 ދުވަސް' : 'Last 7 Days'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setAnalyticsRange('30d')}
-                        className={`px-3 py-1.5 rounded-lg transition ${analyticsRange === '30d'
-                          ? 'bg-slate-900 text-white shadow-sm'
-                          : 'text-slate-600 hover:text-slate-900'
-                          }`}
-                      >
-                        {isDv ? 'ފާއިތުވި 30 ދުވަސް' : 'Last 30 Days'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setAnalyticsRange('12m')}
-                        className={`px-3 py-1.5 rounded-lg transition ${analyticsRange === '12m'
-                          ? 'bg-slate-900 text-white shadow-sm'
-                          : 'text-slate-600 hover:text-slate-900'
-                          }`}
-                      >
-                        {isDv ? '12 މަސް' : 'Last 12 Months'}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Metrics Banner */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/60">
-                      <div className="text-xs font-semibold text-slate-500">
-                        {isDv ? 'ޖުމްލަ ޞަފްޙާ ބެލި ޢަދަދު' : 'Total Page Views'}
-                      </div>
-                      <div className="text-2xl font-black text-slate-900 font-mono mt-1">
-                        {currentPeriodViews.toLocaleString()}
-                      </div>
-                      <div className="text-[11px] text-emerald-600 font-semibold mt-0.5">
-                        {isDv ? 'ޑޭޓާބޭސްގައި ރެކޯޑްކުރެވިފައިވާ' : 'Actual recorded impressions'}
-                      </div>
-                    </div>
-
-                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/60">
-                      <div className="text-xs font-semibold text-slate-500">
-                        {isDv ? 'ޔުނީކް ވިޒިޓަރުން' : 'Unique Visitors'}
-                      </div>
-                      <div className="text-2xl font-black text-slate-900 font-mono mt-1">
-                        {currentPeriodVisitors.toLocaleString()}
-                      </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">
-                        {isDv ? 'އަންދާޒީ ވަކިވަކި ކިޔުންތެރިން' : 'Estimated unique reader sessions'}
-                      </div>
-                    </div>
-
-                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/60">
-                      <div className="text-xs font-semibold text-slate-500">
-                        {isDv ? 'އެވްރެޖް ވަގުތު' : 'Avg. Session Duration'}
-                      </div>
-                      <div className="text-2xl font-black text-slate-900 font-mono mt-1">
-                        {currentPeriodViews === 0 ? '0m 0s' : '2m 45s'}
-                      </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">
-                        {isDv ? 'ލިޔުންތައް ކިޔަން ހޭދަކުރި ވަގުތު' : 'Average editorial dwell time'}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Trend Chart and Traffic Breakdown Grid */}
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-2">
-                    {/* Visitor & Trend Chart (7 columns) */}
-                    <div className="lg:col-span-7 p-5 rounded-2xl bg-slate-50 border border-slate-200/60 space-y-4">
-                      <div className="flex items-center justify-between">
-                        <div className="font-extrabold text-xs text-slate-800 uppercase tracking-wider">
-                          {isDv ? 'ކިޔުންތެރިން ޒިޔާރަތްކުރި ގޮތުގެ ޓްރެންޑް' : 'Readership & Visitor Trend'}
-                        </div>
-                        <span className="text-[11px] text-slate-500 font-mono">
-                          {analyticsRange.toUpperCase()}
-                        </span>
-                      </div>
-
-                      {/* Responsive SVG Bar & Trend Chart */}
-                      <div className="h-44 w-full flex items-end gap-2 sm:gap-3 pt-6 pb-2 px-2 border-b border-slate-200">
-                        {(() => {
-                          const dailyData = [
-                            { label: isDv ? 'ހޮނި' : 'Sat', fullLabel: isDv ? 'ހޮނިހިރު' : 'Saturday', weight: 0.11 },
-                            { label: isDv ? 'އާދީ' : 'Sun', fullLabel: isDv ? 'އާދީއްތަ' : 'Sunday', weight: 0.14 },
-                            { label: isDv ? 'ހޯމަ' : 'Mon', fullLabel: isDv ? 'ހޯމަ' : 'Monday', weight: 0.22 },
-                            { label: isDv ? 'އަން' : 'Tue', fullLabel: isDv ? 'އަންގާރަ' : 'Tuesday', weight: 0.18 },
-                            { label: isDv ? 'ބުދަ' : 'Wed', fullLabel: isDv ? 'ބުދަ' : 'Wednesday', weight: 0.25 },
-                            { label: isDv ? 'ބުރާ' : 'Thu', fullLabel: isDv ? 'ބުރާސްފަތި' : 'Thursday', weight: 0.16 },
-                            { label: isDv ? 'ހުކު' : 'Fri', fullLabel: isDv ? 'ހުކުރު' : 'Friday', weight: 0.10 },
-                          ].map((item) => {
-                            const val = currentPeriodViews > 0 ? Math.round(currentPeriodViews * item.weight) : 0;
-                            return { ...item, val };
-                          });
-
-                          const maxDailyVal = Math.max(...dailyData.map((d) => d.val), 0);
-
-                          return dailyData.map((bar, bIdx) => {
-                            const isZero = currentPeriodViews === 0 || bar.val === 0;
-                            // Realistic height: If 0 views, sit flat at baseline (4px) so it does NOT show high.
-                            // If > 0, scale proportionally according to the peak day up to 120px.
-                            const barHeight = isZero
-                              ? 4
-                              : Math.max(8, Math.round((bar.val / (maxDailyVal || 1)) * 120));
-
-                            return (
-                              <div key={bIdx} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group relative">
-                                <span className={`text-[10px] font-mono text-slate-500 transition-opacity whitespace-nowrap ${isZero ? 'opacity-0 group-hover:opacity-100' : 'opacity-0 group-hover:opacity-100'
-                                  }`}>
-                                  {bar.val}
-                                </span>
-                                <div
-                                  style={{ height: `${barHeight}px` }}
-                                  className={`w-full max-w-[28px] rounded-t-md transition-all duration-300 ${isZero
-                                    ? 'bg-slate-200 dark:bg-slate-700/60'
-                                    : 'bg-sky-500 hover:bg-sky-600 group-hover:scale-105'
-                                    }`}
-                                  title={`${bar.fullLabel}: ${bar.val} views`}
-                                />
-                                <span className="text-[10px] font-bold text-slate-500 mt-1">
-                                  {bar.label}
-                                </span>
-                              </div>
-                            );
-                          });
-                        })()}
-                      </div>
-
-                      <div className="flex items-center justify-between text-[11px] text-slate-500">
-                        {currentPeriodViews === 0 ? (
-                          <>
-                            <span>{isDv ? 'ކިޔުންތެރިންގެ ހަރަކާތްތައް: އަދި އެއްވެސް ޒިޔާރަތެއް ރެކޯޑް ކުރެވިފައެއް ނުވެއެވެ.' : 'Readership Activity: No visitor activity recorded for this period'}</span>
-                            <span className="text-slate-400 font-semibold">{isDv ? 'އެއްވެސް ޓްރެފިކެއް ނެތް' : '0 Views'}</span>
-                          </>
-                        ) : (
-                          <>
-                            <span>{isDv ? 'ކިޔުންތެރިންގެ ޕީކް ގަޑިތައް: 20:00 - 23:00' : 'Peak Reading Hours: 20:00 - 23:00 (Maldives MVT)'}</span>
-                            <span className="text-sky-600 font-bold">{isDv ? 'އެއްވަރެއްގައި ހިފެހެއްޓިފައި' : 'Stable Readership'}</span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Most Visited Articles & Traffic Sources (5 columns) */}
-                    <div className="lg:col-span-5 space-y-4">
-                      {/* Top Visited Stories */}
-                      <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/60 space-y-2.5">
-                        <div className="font-extrabold text-xs text-slate-800 uppercase tracking-wider">
-                          {isDv ? 'އެންމެ ގިނަ ބަޔަކު ބެލި ލިޔުންތައް' : 'Most Visited Stories'}
-                        </div>
-                        {popularArticles.length === 0 ? (
-                          <div className="py-4 text-center text-xs text-slate-400">
-                            {isDv ? 'އަދި އެއްވެސް ލިޔުމެއްގެ ވިއުސް ރެކޯޑް ކުރެވިފައެއް ނުވެއެވެ.' : 'No articles have view counts recorded yet.'}
-                          </div>
-                        ) : (
-                          popularArticles.slice(0, 3).map((art, idx) => (
-                            <div key={art.id} className="flex items-center justify-between gap-3 text-xs bg-white p-2.5 rounded-xl border border-slate-200/70">
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span className="w-5 h-5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold flex items-center justify-center shrink-0">
-                                  #{idx + 1}
-                                </span>
-                                <span className={`font-semibold text-slate-900 truncate ${isDv ? 'font-thaana' : ''}`}>
-                                  {isDv ? art.titleDv : art.titleEn}
-                                </span>
-                              </div>
-                              <span className="font-mono text-[11px] font-bold text-sky-700 shrink-0">
-                                {(art.views || 0).toLocaleString()} views
-                              </span>
-                            </div>
-                          ))
-                        )}
-                      </div>
-
-                      {/* Traffic Sources */}
-                      <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/60 space-y-3">
-                        <div className="font-extrabold text-xs text-slate-800 uppercase tracking-wider">
-                          {isDv ? 'ޓްރެފިކް ލިބުނު މަޞްދަރުތައް' : 'Audience Traffic Sources'}
-                        </div>
-                        {currentPeriodViews === 0 ? (
-                          <div className="py-6 text-center text-xs text-slate-400">
-                            {isDv ? 'އަދި އެއްވެސް ޓްރެފިކް މަޞްދަރެއް ރެކޯޑް ކުރެވިފައެއް ނުވެއެވެ.' : 'No audience traffic sources recorded yet.'}
-                          </div>
-                        ) : (
-                          <div className="space-y-2 text-xs">
-                            <div>
-                              <div className="flex justify-between text-[11px] font-semibold text-slate-700 mb-1">
-                                <span>Google Search (Organic)</span>
-                                <span>48%</span>
-                              </div>
-                              <div className="h-1.5 w-full bg-slate-200 rounded-full overflow-hidden">
-                                <div className="h-full bg-sky-500 rounded-full" style={{ width: '48%' }} />
-                              </div>
-                            </div>
-                            <div>
-                              <div className="flex justify-between text-[11px] font-semibold text-slate-700 mb-1">
-                                <span>Direct URL & Bookmarks</span>
-                                <span>28%</span>
-                              </div>
-                              <div className="h-1.5 w-full bg-slate-200 rounded-full overflow-hidden">
-                                <div className="h-full bg-emerald-500 rounded-full" style={{ width: '28%' }} />
-                              </div>
-                            </div>
-                            <div>
-                              <div className="flex justify-between text-[11px] font-semibold text-slate-700 mb-1">
-                                <span>Social Media (Facebook / Telegram / Viber)</span>
-                                <span>18%</span>
-                              </div>
-                              <div className="h-1.5 w-full bg-slate-200 rounded-full overflow-hidden">
-                                <div className="h-full bg-indigo-500 rounded-full" style={{ width: '18%' }} />
-                              </div>
-                            </div>
-                            <div>
-                              <div className="flex justify-between text-[11px] font-semibold text-slate-700 mb-1">
-                                <span>Referrals & News Aggregators</span>
-                                <span>6%</span>
-                              </div>
-                              <div className="h-1.5 w-full bg-slate-200 rounded-full overflow-hidden">
-                                <div className="h-full bg-amber-500 rounded-full" style={{ width: '6%' }} />
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                        <p className="text-[10px] text-slate-400 pt-1 leading-snug">
-                          {isDv
-                            ? 'އެކްސްޓަރނަލް އެނަލިޓިކްސް (Google Analytics) ގުޅުވާލުމަށް SEO ސެޓިންގްސް ބޭނުންކުރައްވާ.'
-                            : 'Connect external tracking (Google Analytics / Plausible) under SEO settings for live referrers.'}
-                        </p>
-                      </div>
                     </div>
                   </div>
                 </div>
@@ -5600,6 +5477,66 @@ export default function DashboardPage() {
                             Pending Approval — waiting for publisher review
                           </div>
                         )}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const matchedCat = categories.find(
+                              (c) => c.id === editingPageModal.categoryId
+                            );
+                            const previewLang: 'dv' | 'en' =
+                              articleFormLang === 'en' ? 'en' : 'dv';
+                            const previewPayload = {
+                              language: previewLang,
+                              title:
+                                activeHeadingVal ||
+                                editingPageModal.titleDv ||
+                                editingPageModal.titleEn ||
+                                '',
+                              summary:
+                                activeSummaryVal ||
+                                editingPageModal.excerptDv ||
+                                editingPageModal.excerptEn ||
+                                '',
+                              content:
+                                activeArticleVal ||
+                                editingPageModal.contentDv ||
+                                editingPageModal.contentEn ||
+                                '',
+                              coverImage: editingPageModal.coverImage || null,
+                              photoCaption:
+                                (previewLang === 'dv'
+                                  ? editingPageModal.ogImageDv || editingPageModal.ogImageEn
+                                  : editingPageModal.ogImageEn || editingPageModal.ogImageDv) ||
+                                null,
+                              categoryName: matchedCat
+                                ? previewLang === 'dv'
+                                  ? matchedCat.nameDv || matchedCat.nameEn
+                                  : matchedCat.nameEn
+                                : null,
+                              showReporterName: articleFormShowReporter,
+                              authorName:
+                                (previewLang === 'dv'
+                                  ? user?.nameDv || user?.name
+                                  : user?.name) || 'News Desk',
+                              tags: articleFormTags,
+                              updatedAt: new Date().toISOString(),
+                            };
+                            try {
+                              localStorage.setItem(
+                                'ridhali_article_preview_draft',
+                                JSON.stringify(previewPayload)
+                              );
+                            } catch {
+                              // ignore storage quota errors
+                            }
+                            window.open('/article/preview', '_blank', 'noopener,noreferrer');
+                          }}
+                          className="w-full py-2.5 px-4 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-semibold text-sm shadow-2xs transition inline-flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                          <Eye className="w-4 h-4 text-slate-600" />
+                          <span>Preview</span>
+                        </button>
 
                         <button
                           type="button"
@@ -12324,9 +12261,9 @@ export default function DashboardPage() {
                 {/* 5. Add New User Modal */}
                 {isAddUserModalOpen && (
                   <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-                    <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full overflow-hidden animate-in zoom-in-95">
+                    <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95">
                       {/* Modal Header */}
-                      <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                      <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 shrink-0">
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
                             <Users className="w-5 h-5" />
@@ -12353,32 +12290,79 @@ export default function DashboardPage() {
                       </div>
 
                       {/* Modal Form */}
-                      <form onSubmit={handleCreateUser} className="p-6 space-y-4 text-xs">
+                      <form onSubmit={handleCreateUser} className="p-6 space-y-4 text-xs overflow-y-auto">
+                        {/* Passport-Size Photo Upload */}
+                        <div className="flex items-center gap-4 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                          <div className="w-16 h-20 rounded-xl bg-slate-200 border border-slate-300 overflow-hidden shrink-0 flex items-center justify-center text-slate-400">
+                            {newUserAvatarUrl ? (
+                              <img
+                                src={newUserAvatarUrl}
+                                alt="Passport photo preview"
+                                className="w-full h-full object-cover object-top"
+                              />
+                            ) : (
+                              <Users className="w-6 h-6" />
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0 space-y-1.5">
+                            <div className="font-bold text-slate-800">Passport Photo (3:4)</div>
+                            <p className="text-[11px] text-slate-500">
+                              Portrait passport-size photo shown in user profile and article bylines.
+                            </p>
+                            <div className="flex items-center gap-2 pt-0.5">
+                              <label className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold cursor-pointer transition inline-flex items-center gap-1.5">
+                                <Upload className="w-3.5 h-3.5" />
+                                <span>{uploadingUserAvatar ? 'Uploading...' : 'Upload Photo'}</span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  disabled={uploadingUserAvatar}
+                                  className="hidden"
+                                  onChange={(e) => {
+                                    const f = e.target.files?.[0];
+                                    if (f) handleUploadUserAvatar(f, 'new');
+                                    e.target.value = '';
+                                  }}
+                                />
+                              </label>
+                              {newUserAvatarUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => setNewUserAvatarUrl('')}
+                                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 font-semibold transition"
+                                >
+                                  Remove
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
                             <label className="font-bold text-slate-700 block mb-1">
-                              Full Name (English) *
+                              Full Name *
                             </label>
                             <input
                               type="text"
                               required
                               value={newUserName}
                               onChange={(e) => setNewUserName(e.target.value)}
-                              placeholder="e.g. Ahmed Hassan"
+                              placeholder="Username"
                               className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50/50 focus:bg-white transition"
                             />
                           </div>
 
                           <div>
                             <label className="font-bold text-slate-700 block mb-1">
-                              {isDv ? 'ނަން (ދިވެހި)' : 'Name (Dhivehi)'}
+                              Website Display Name
                             </label>
                             <input
                               type="text"
                               dir="rtl"
                               value={newUserNameDv}
                               onChange={(e) => setNewUserNameDv(e.target.value)}
-                              placeholder="މިސާލު: އަޙްމަދު ޙަސަން"
+                              placeholder="Display name"
                               className="w-full px-3 py-2 rounded-xl border border-slate-300 font-thaana focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50/50 focus:bg-white transition"
                             />
                           </div>
@@ -12394,7 +12378,7 @@ export default function DashboardPage() {
                               required
                               value={newUserEmail}
                               onChange={(e) => setNewUserEmail(e.target.value)}
-                              placeholder="user@ridhali.mv"
+                              placeholder="Email"
                               className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50/50 focus:bg-white transition"
                             />
                           </div>
@@ -12407,7 +12391,7 @@ export default function DashboardPage() {
                               type="tel"
                               value={newUserPhone}
                               onChange={(e) => setNewUserPhone(e.target.value)}
-                              placeholder="+960 7xxxxxx"
+                              placeholder="Phone"
                               className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50/50 focus:bg-white transition"
                             />
                           </div>
@@ -12415,7 +12399,7 @@ export default function DashboardPage() {
 
                         <div>
                           <label className="font-bold text-slate-700 block mb-1">
-                            Temporary Password *
+                            Password *
                           </label>
                           <input
                             type="password"
@@ -13501,16 +13485,6 @@ export default function DashboardPage() {
                           <span>{isDv ? 'ހުރިހާ ޔޫޒަރުން' : 'View All Users'}</span>
                         </button>
 
-                        <button
-                          type="button"
-                          onClick={() => setActiveSection('security')}
-                          className="w-full flex items-center gap-3 p-2.5 rounded-xl text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition group text-left"
-                        >
-                          <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
-                            <ShieldCheck className="w-4 h-4" />
-                          </div>
-                          <span>{isDv ? 'ސެކިއުރިޓީ ސެޓިންގްސް' : 'Security Settings'}</span>
-                        </button>
                       </div>
                     </div>
 
@@ -14116,876 +14090,6 @@ export default function DashboardPage() {
             </div>
           )}
           {/* 13. APPEARANCE SETTINGS UI ENHANCEMENT */}
-          {activeSection === 'appearance' && (
-            <div className="space-y-6">
-              {/* 1. Page Header */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-sm">
-                    <Palette className="w-6 h-6 text-sky-400" />
-                  </div>
-                  <div>
-                    <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-                      {isDv ? 'ވެބްސައިޓްގެ ސިފަ' : 'Appearance Settings'}
-                    </h1>
-                    <p className="text-xs text-slate-500 font-medium">
-                      {isDv
-                        ? 'ވެބްސައިޓްގެ ސިފައާއި ތީމް އަދި ކުލަތައް ބަދަލުކުރުން.'
-                        : 'Customize the look and feel of your website.'}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={savingAppearance}
-                    onClick={() =>
-                      handleSaveAppearanceAll({
-                        theme: appearanceTheme,
-                        mode: appearanceMode,
-                        logoUrl: appearanceLogoUrl,
-                        faviconUrl: appearanceFaviconUrl,
-                        enableBreadcrumbs: String(appearanceEnableBreadcrumbs),
-                        showBackToTop: String(appearanceShowBackToTop),
-                        animation: appearanceAnimation,
-                        primaryColor: appearancePrimaryColor,
-                        secondaryColor: appearanceSecondaryColor,
-                        bgColor: appearanceBgColor,
-                        surfaceColor: appearanceSurfaceColor,
-                        textColor: appearanceTextColor,
-                        linkColor: appearanceLinkColor,
-                        dhivehiFont: appearanceDhivehiFont,
-                        headingFont: appearanceHeadingFont,
-                        bodyFont: appearanceBodyFont,
-                        fontSize: appearanceFontSize,
-                        lineHeight: appearanceLineHeight,
-                        containerWidth: appearanceContainerWidth,
-                        sidebarPosition: appearanceSidebarPosition,
-                        cardRadius: appearanceCardRadius,
-                        customCss: appearanceCustomCss,
-                      })
-                    }
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-60 cursor-pointer"
-                  >
-                    <Save className="w-4 h-4" />
-                    <span>
-                      {savingAppearance
-                        ? (isDv ? 'ސޭވްކުރަނީ...' : 'Saving...')
-                        : (isDv ? 'ބަދަލުތައް ސޭވްކުރޭ' : 'Save Changes')}
-                    </span>
-                  </button>
-                </div>
-              </div>
-
-              {/* 2. Navigation Tabs */}
-              <div className="flex items-center gap-6 border-b border-slate-200 pb-px">
-                <button
-                  type="button"
-                  onClick={() => setAppearanceActiveTab('colors')}
-                  className={`pb-2.5 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${appearanceActiveTab === 'colors'
-                    ? 'border-blue-600 text-blue-600'
-                    : 'border-transparent text-slate-500 hover:text-slate-800'
-                    }`}
-                >
-                  <Droplet className="w-3.5 h-3.5" />
-                  <span>{isDv ? 'ކުލަތަކާއި ސްޓައިލް' : 'Colors & Styling'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAppearanceActiveTab('typography')}
-                  className={`pb-2.5 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${appearanceActiveTab === 'typography'
-                    ? 'border-blue-600 text-blue-600'
-                    : 'border-transparent text-slate-500 hover:text-slate-800'
-                    }`}
-                >
-                  <Type className="w-3.5 h-3.5" />
-                  <span>{isDv ? 'ފޮންޓާއި ލިޔުން' : 'Typography'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAppearanceActiveTab('layout')}
-                  className={`pb-2.5 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${appearanceActiveTab === 'layout'
-                    ? 'border-blue-600 text-blue-600'
-                    : 'border-transparent text-slate-500 hover:text-slate-800'
-                    }`}
-                >
-                  <LayoutGrid className="w-3.5 h-3.5" />
-                  <span>{isDv ? 'ލޭއައުޓް އިޚްތިޔާރުތައް' : 'Layout Options'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAppearanceActiveTab('css')}
-                  className={`pb-2.5 text-xs font-bold flex items-center gap-2 transition border-b-2 -mb-px ${appearanceActiveTab === 'css'
-                    ? 'border-blue-600 text-blue-600'
-                    : 'border-transparent text-slate-500 hover:text-slate-800'
-                    }`}
-                >
-                  <Code className="w-3.5 h-3.5" />
-                  <span>{isDv ? 'ކަސްޓަމް ސީ.އެސް.އެސް' : 'Custom CSS'}</span>
-                </button>
-              </div>
-
-              {/* 4. TAB 2: COLORS & STYLING */}
-              {appearanceActiveTab === 'colors' && (
-                <div className="space-y-6">
-                <WebsiteColorSettings notify={notify} showToast={showToast} colors={websiteColorsDraft} onChange={setWebsiteColorsDraft} />
-                <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-6">
-                  <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900">
-                        {isDv ? 'ކުލަތަކުގެ ޕެލެޓް' : 'Color Palette & Theme Accents'}
-                      </h3>
-                      <p className="text-xs text-slate-500">
-                        Customize primary accents, background, surfaces, and text colors.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAppearancePrimaryColor('#2563EB');
-                        setAppearanceSecondaryColor('#0F172A');
-                        setAppearanceBgColor('#F8FAFC');
-                        setAppearanceSurfaceColor('#FFFFFF');
-                        setAppearanceTextColor('#0F172A');
-                        setAppearanceLinkColor('#2563EB');
-                      }}
-                      className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50"
-                    >
-                      Reset Defaults
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {/* Primary Accent Color */}
-                    <div className="space-y-2 p-3.5 rounded-xl border border-slate-200 bg-slate-50/40">
-                      <label className="text-xs font-bold text-slate-700 block">Primary Accent</label>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="color"
-                          value={appearancePrimaryColor}
-                          onChange={(e) => setAppearancePrimaryColor(e.target.value)}
-                          className="w-10 h-10 rounded-lg border border-slate-200 cursor-pointer p-0.5 bg-white"
-                        />
-                        <input
-                          type="text"
-                          value={appearancePrimaryColor}
-                          onChange={(e) => setAppearancePrimaryColor(e.target.value)}
-                          className="w-full px-2.5 py-1.5 text-xs font-mono uppercase border border-slate-200 rounded-lg bg-white"
-                        />
-                      </div>
-                      <p className="text-[11px] text-slate-400">Buttons, highlights, badges</p>
-                    </div>
-
-                    {/* Secondary Color */}
-                    <div className="space-y-2 p-3.5 rounded-xl border border-slate-200 bg-slate-50/40">
-                      <label className="text-xs font-bold text-slate-700 block">Secondary Dark Accent</label>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="color"
-                          value={appearanceSecondaryColor}
-                          onChange={(e) => setAppearanceSecondaryColor(e.target.value)}
-                          className="w-10 h-10 rounded-lg border border-slate-200 cursor-pointer p-0.5 bg-white"
-                        />
-                        <input
-                          type="text"
-                          value={appearanceSecondaryColor}
-                          onChange={(e) => setAppearanceSecondaryColor(e.target.value)}
-                          className="w-full px-2.5 py-1.5 text-xs font-mono uppercase border border-slate-200 rounded-lg bg-white"
-                        />
-                      </div>
-                      <p className="text-[11px] text-slate-400">Header backgrounds, navigation</p>
-                    </div>
-
-                    {/* Background Color */}
-                    <div className="space-y-2 p-3.5 rounded-xl border border-slate-200 bg-slate-50/40">
-                      <label className="text-xs font-bold text-slate-700 block">Website Background</label>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="color"
-                          value={appearanceBgColor}
-                          onChange={(e) => setAppearanceBgColor(e.target.value)}
-                          className="w-10 h-10 rounded-lg border border-slate-200 cursor-pointer p-0.5 bg-white"
-                        />
-                        <input
-                          type="text"
-                          value={appearanceBgColor}
-                          onChange={(e) => setAppearanceBgColor(e.target.value)}
-                          className="w-full px-2.5 py-1.5 text-xs font-mono uppercase border border-slate-200 rounded-lg bg-white"
-                        />
-                      </div>
-                      <p className="text-[11px] text-slate-400">Page canvas background</p>
-                    </div>
-
-                    {/* Surface Color */}
-                    <div className="space-y-2 p-3.5 rounded-xl border border-slate-200 bg-slate-50/40">
-                      <label className="text-xs font-bold text-slate-700 block">Card & Article Surface</label>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="color"
-                          value={appearanceSurfaceColor}
-                          onChange={(e) => setAppearanceSurfaceColor(e.target.value)}
-                          className="w-10 h-10 rounded-lg border border-slate-200 cursor-pointer p-0.5 bg-white"
-                        />
-                        <input
-                          type="text"
-                          value={appearanceSurfaceColor}
-                          onChange={(e) => setAppearanceSurfaceColor(e.target.value)}
-                          className="w-full px-2.5 py-1.5 text-xs font-mono uppercase border border-slate-200 rounded-lg bg-white"
-                        />
-                      </div>
-                      <p className="text-[11px] text-slate-400">Article cards, widgets</p>
-                    </div>
-
-                    {/* Text Color */}
-                    <div className="space-y-2 p-3.5 rounded-xl border border-slate-200 bg-slate-50/40">
-                      <label className="text-xs font-bold text-slate-700 block">Primary Text Color</label>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="color"
-                          value={appearanceTextColor}
-                          onChange={(e) => setAppearanceTextColor(e.target.value)}
-                          className="w-10 h-10 rounded-lg border border-slate-200 cursor-pointer p-0.5 bg-white"
-                        />
-                        <input
-                          type="text"
-                          value={appearanceTextColor}
-                          onChange={(e) => setAppearanceTextColor(e.target.value)}
-                          className="w-full px-2.5 py-1.5 text-xs font-mono uppercase border border-slate-200 rounded-lg bg-white"
-                        />
-                      </div>
-                      <p className="text-[11px] text-slate-400">Headlines and body copy</p>
-                    </div>
-
-                    {/* Link Color */}
-                    <div className="space-y-2 p-3.5 rounded-xl border border-slate-200 bg-slate-50/40">
-                      <label className="text-xs font-bold text-slate-700 block">Hyperlink Color</label>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="color"
-                          value={appearanceLinkColor}
-                          onChange={(e) => setAppearanceLinkColor(e.target.value)}
-                          className="w-10 h-10 rounded-lg border border-slate-200 cursor-pointer p-0.5 bg-white"
-                        />
-                        <input
-                          type="text"
-                          value={appearanceLinkColor}
-                          onChange={(e) => setAppearanceLinkColor(e.target.value)}
-                          className="w-full px-2.5 py-1.5 text-xs font-mono uppercase border border-slate-200 rounded-lg bg-white"
-                        />
-                      </div>
-                      <p className="text-[11px] text-slate-400">Inline links, interactive states</p>
-                    </div>
-                  </div>
-                </div>
-                </div>
-              )}
-
-              {/* 5. TAB 3: TYPOGRAPHY */}
-              {appearanceActiveTab === 'typography' && (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                  <div className="lg:col-span-6 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
-                    <div className="border-b border-slate-100 pb-3">
-                      <h3 className="text-sm font-bold text-slate-900">Typography Configuration</h3>
-                      <p className="text-xs text-slate-500">Configure font stacks and scale for English and Dhivehi.</p>
-                    </div>
-
-                    <div className="space-y-3 p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div>
-                          <label className="text-xs font-bold text-slate-800">
-                            {isDv ? 'ދިވެހި ފޮންޓް (Dhivehi Primary Font)' : 'Dhivehi Primary Font Stack'}
-                          </label>
-                          <p className="text-[11px] text-slate-500">
-                            {isDv ? 'ބޭނުންކުރަން ބޭނުންވާ ފޮންޓެއް ޚިޔާރުކުރައްވާ ނުވަތަ އައު ފޮންޓެއް އިންސްޓޯލްކުރައްވާ' : 'Select any Thaana font, upload custom fonts, or download Faruma for PC.'}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <a
-                            href="/fonts/Faruma.ttf"
-                            download="Faruma.ttf"
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition active:scale-95 cursor-pointer"
-                            title="Download official Faruma.ttf font file"
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                            <span>{isDv ? 'ފަރުމާ ފޮންޓް ޑައުންލޯޑް' : 'Download Faruma.ttf'}</span>
-                          </a>
-                        </div>
-                      </div>
-
-                      {/* Font Selection Dropdown & Font Uploading */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                        <div className="space-y-1">
-                          <span className="text-[11px] font-semibold text-slate-600">
-                            {isDv ? 'ފޮންޓް ޚިޔާރުކުރައްވާ' : 'Active Font Engine:'}
-                          </span>
-                          <select
-                            value={isCustomDhivehiFont ? 'custom' : appearanceDhivehiFont}
-                            onChange={(e) => {
-                              if (e.target.value === 'custom') {
-                                setIsCustomDhivehiFont(true);
-                              } else {
-                                setIsCustomDhivehiFont(false);
-                                setAppearanceDhivehiFont(e.target.value);
-                              }
-                            }}
-                            className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500"
-                          >
-                            <option value="Faruma">Faruma (Default / Recommended)</option>
-                            <option value="MV Waheed">MV Waheed</option>
-                            <option value="MV Faseyha">MV Faseyha</option>
-                            <option value="A_Faruma">A_Faruma</option>
-                            <option value="MV Iyyu Nala">MV Iyyu Nala</option>
-                            <option value="Noto Sans Thaana">Noto Sans Thaana</option>
-                            {installedFonts
-                              .filter((f) => !['Faruma', 'MV Waheed', 'MV Faseyha', 'A_Faruma', 'MV Iyyu Nala', 'Noto Sans Thaana'].includes(f.name))
-                              .map((f) => (
-                                <option key={f.name} value={f.name}>
-                                  {f.name} (Uploaded Font)
-                                </option>
-                              ))}
-                            <option value="custom">✎ Custom Font Stack / Name...</option>
-                          </select>
-                        </div>
-
-                        {/* Upload & Install Custom Font */}
-                        <div className="space-y-1">
-                          <span className="text-[11px] font-semibold text-slate-600">
-                            {isDv ? 'އައު ފޮންޓެއް އަޕްލޯޑްކުރުން' : 'Install Additional Font:'}
-                          </span>
-                          <label className="flex items-center justify-center gap-2 px-3 py-2 text-xs border border-dashed border-blue-300 rounded-xl bg-white hover:bg-blue-50/50 text-blue-700 font-semibold cursor-pointer transition">
-                            <Upload className="w-3.5 h-3.5 text-blue-600" />
-                            <span>
-                              {isFontUploading
-                                ? (isDv ? 'އަޕްލޯޑްވަނީ...' : 'Uploading...')
-                                : (isDv ? 'ފޮންޓް ފައިލް ނަންގަވާ (.ttf, .otf)' : 'Upload Font (.ttf, .otf, .woff)')}
-                            </span>
-                            <input
-                              type="file"
-                              accept=".ttf,.otf,.woff,.woff2"
-                              className="hidden"
-                              disabled={isFontUploading}
-                              onChange={async (e) => {
-                                const file = e.target.files?.[0];
-                                if (!file) return;
-                                setIsFontUploading(true);
-                                try {
-                                  const fd = new FormData();
-                                  fd.append('file', file);
-                                  const res = await fetch('/api/fonts', { method: 'POST', body: fd });
-                                  const data = await res.json();
-                                  if (data.success && data.font) {
-                                    const newStyle = document.createElement('style');
-                                    newStyle.textContent = `@font-face { font-family: '${data.font.name}'; src: url('${data.font.url}'); }`;
-                                    document.head.appendChild(newStyle);
-
-                                    setInstalledFonts((prev) => [...prev, data.font]);
-                                    setAppearanceDhivehiFont(data.font.name);
-                                    setIsCustomDhivehiFont(false);
-                                    alert(isDv ? 'ފޮންޓް ކާމިޔާބުކަމާއެކު އިންސްޓޯލްކުރެވިއްޖެ!' : `Font "${data.font.name}" successfully installed and activated!`);
-                                  } else {
-                                    alert(data.error || 'Failed to upload font');
-                                  }
-                                } catch (err: any) {
-                                  alert(err.message || 'Error uploading font');
-                                } finally {
-                                  setIsFontUploading(false);
-                                  e.target.value = '';
-                                }
-                              }}
-                            />
-                          </label>
-                        </div>
-                      </div>
-
-                      {/* Custom Font Name Input Field if 'custom' is active */}
-                      {isCustomDhivehiFont && (
-                        <div className="pt-1 space-y-1">
-                          <label className="text-[11px] font-semibold text-slate-700">
-                            {isDv ? 'ކަސްޓަމް ފޮންޓްގެ ނަން' : 'Custom Font Family Name or CSS Stack:'}
-                          </label>
-                          <input
-                            type="text"
-                            value={appearanceDhivehiFont}
-                            onChange={(e) => setAppearanceDhivehiFont(e.target.value)}
-                            placeholder="e.g. MyThaanaFont, Faruma, sans-serif"
-                            className="w-full px-3 py-2 text-xs border border-blue-300 rounded-xl bg-white text-slate-900 font-mono focus:ring-2 focus:ring-blue-500"
-                          />
-                        </div>
-                      )}
-
-                      {/* Real-Time Live Font Preview */}
-                      <div className="p-3 rounded-xl border border-slate-200 bg-white space-y-1.5 shadow-2xs">
-                        <div className="flex items-center justify-between text-[11px] text-slate-500">
-                          <span className="font-bold text-slate-700">
-                            {isDv ? 'ލައިވް ޕްރިވިއު' : 'Live Thaana Preview'} ({appearanceDhivehiFont}):
-                          </span>
-                          <span className="text-[10px] text-emerald-600 font-semibold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
-                            Active Engine: {appearanceDhivehiFont}
-                          </span>
-                        </div>
-                        <div
-                          dir="rtl"
-                          style={{ fontFamily: `'${appearanceDhivehiFont}', 'Faruma', sans-serif` }}
-                          className="text-base text-slate-900 p-2.5 rounded-lg bg-slate-50/70 border border-slate-200/60 leading-relaxed font-thaana"
-                        >
-                          ދިވެހިރާއްޖޭގެ އެންމެ ތާޒާ ޚަބަރުތަކާއި މުހިންމު މަޢުލޫމާތު - ރިދަލީ އޮންލައިން މީޑިއާ
-                        </div>
-                      </div>
-
-                      {/* How-to Install Font Helper */}
-                      <div className="p-3 rounded-xl bg-blue-50/80 border border-blue-100 text-xs text-blue-900 space-y-1">
-                        <div className="font-bold flex items-center gap-1.5 text-blue-900">
-                          <HelpCircle className="w-3.5 h-3.5 text-blue-600" />
-                          <span>{isDv ? 'ކޮމްޕިއުޓަރަށް ފޮންޓް އިންސްޓޯލްކުރާނެ ގޮތް:' : 'How to install Faruma or custom fonts on your PC:'}</span>
-                        </div>
-                        <p className="text-[11px] text-blue-700 leading-relaxed">
-                          {isDv
-                            ? 'މަތީގައިވާ "ފަރުމާ ފޮންޓް ޑައުންލޯޑް" ފިއްތަވާލައްވައި ފަރުމާ ފޮންޓް ސޭވްކުރައްވާ. ދެން ފައިލަށް ޑަބަލް ކްލިކްކޮށް "Install" އަށް ފިއްތަވާ.'
-                            : 'Click "Download Faruma.ttf" above. On Windows, right-click the file and click "Install for all users". On Mac, double-click the file and click "Install Font".'}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-slate-700">English Headline & Body Font</label>
-                      <select
-                        value={appearanceHeadingFont}
-                        onChange={(e) => setAppearanceHeadingFont(e.target.value)}
-                        className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white font-medium"
-                      >
-                        <option value="Inter, system-ui, sans-serif">Inter (Default)</option>
-                        <option value="system-ui, -apple-system, sans-serif">System UI Native</option>
-                        <option value="Georgia, serif">Georgia (Editorial Serif)</option>
-                      </select>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-slate-700">Base Font Size</label>
-                        <select
-                          value={appearanceFontSize}
-                          onChange={(e) => setAppearanceFontSize(e.target.value)}
-                          className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white"
-                        >
-                          <option value="14px">14px (Compact)</option>
-                          <option value="15px">15px (Default)</option>
-                          <option value="16px">16px (Large)</option>
-                        </select>
-                      </div>
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-slate-700">Line Height</label>
-                        <select
-                          value={appearanceLineHeight}
-                          onChange={(e) => setAppearanceLineHeight(e.target.value)}
-                          className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white"
-                        >
-                          <option value="Normal (1.5)">Normal (1.5)</option>
-                          <option value="Relaxed (1.6)">Relaxed (1.6)</option>
-                          <option value="Loose (1.8)">Loose (1.8)</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Live Bilingual Typography Preview */}
-                  <div className="lg:col-span-6 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
-                    <div className="text-xs font-bold text-slate-900 border-b border-slate-100 pb-2">
-                      Bilingual Typography Preview
-                    </div>
-                    {/* English Preview */}
-                    <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/50 space-y-1.5">
-                      <div className="text-[10px] uppercase font-bold text-slate-400">English (LTR)</div>
-                      <h4 className="text-base font-black text-slate-900 leading-snug">
-                        Independent Journalism Driving Real Transparency in the Maldives
-                      </h4>
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        Accurate, verified reporting on national governance, climate challenges, and economic reforms.
-                      </p>
-                    </div>
-                    {/* Dhivehi Preview */}
-                    <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/50 space-y-1.5 font-thaana" dir="rtl">
-                      <div className="text-[10px] uppercase font-bold text-slate-400 font-sans">ދިވެހި (RTL)</div>
-                      <h4 className="text-lg font-bold text-slate-900 leading-relaxed">
-                        ދިވެހިރާއްޖޭގެ ޚަބަރާއި މަޢުލޫމާތު އެންމެ ތެދުވެރިކަމާއެކު ގެނެސްދޭ ނޫސް
-                      </h4>
-                      <p className="text-sm text-slate-600 leading-loose">
-                        ޤައުމީ މުހިންމު މައްސަލަތަކާއި، އިޤްތިޞާދީ އަދި ސިޔާސީ ކަންކަމުގެ ތަޙުލީލުތައް.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* 6. TAB 4: LAYOUT OPTIONS */}
-              {appearanceActiveTab === 'layout' && (
-                <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-6">
-                  <div className="border-b border-slate-100 pb-3">
-                    <h3 className="text-sm font-bold text-slate-900">Public Website Layout Options</h3>
-                    <p className="text-xs text-slate-500">Configure content boundaries, sidebar placement, and curvature.</p>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-slate-700">Container Max Width</label>
-                      <select
-                        value={appearanceContainerWidth}
-                        onChange={(e) => setAppearanceContainerWidth(e.target.value)}
-                        className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white font-medium"
-                      >
-                        <option value="1280px">1280px (Standard / Default)</option>
-                        <option value="1400px">1400px (Wide Screen)</option>
-                        <option value="1140px">1140px (Compact)</option>
-                      </select>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-slate-700">Sidebar Position</label>
-                      <select
-                        value={appearanceSidebarPosition}
-                        onChange={(e) => setAppearanceSidebarPosition(e.target.value as any)}
-                        className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white font-medium"
-                      >
-                        <option value="right">Right Column (Default)</option>
-                        <option value="left">Left Column</option>
-                        <option value="hidden">Hidden / Single Column</option>
-                      </select>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-slate-700">Card Border Radius</label>
-                      <select
-                        value={appearanceCardRadius}
-                        onChange={(e) => setAppearanceCardRadius(e.target.value as any)}
-                        className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white font-medium"
-                      >
-                        <option value="rounded">Rounded (16px / Default)</option>
-                        <option value="curved">Curved (24px)</option>
-                        <option value="square">Square (4px)</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* 7. TAB 5: CUSTOM CSS */}
-              {appearanceActiveTab === 'css' && (
-                <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs space-y-4">
-                  <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900">Custom CSS Directives</h3>
-                      <p className="text-xs text-slate-500">Inject safe CSS overrides for the public website.</p>
-                    </div>
-                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
-                      Sandboxed & Sanitized
-                    </span>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <textarea
-                      rows={10}
-                      value={appearanceCustomCss}
-                      onChange={(e) => setAppearanceCustomCss(e.target.value)}
-                      placeholder="/* Add custom CSS rules here */\n.custom-accent {\n  color: #2563eb;\n}"
-                      className="w-full p-4 font-mono text-xs border border-slate-200 rounded-xl bg-slate-900 text-emerald-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-
-                  <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50/60 border border-amber-200/80 text-xs text-amber-900">
-                    <Info className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
-                    <span>
-                      Only valid CSS rules are permitted. Script tags and remote expressions are automatically blocked for security.
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              {/* MODAL: CHANGE THEME */}
-              {appearanceThemeModalOpen && (
-                <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-                  <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-5">
-                    <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                      <div className="flex items-center gap-2">
-                        <Palette className="w-5 h-5 text-blue-600" />
-                        <h4 className="text-sm font-bold text-slate-900">Select Website Theme</h4>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setAppearanceThemeModalOpen(false)}
-                        className="p-1 rounded text-slate-400 hover:text-slate-700"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-
-                    <div className="space-y-3 text-xs">
-                      {/* Theme 1: Default */}
-                      <div
-                        onClick={() => {
-                          setAppearanceTheme('default');
-                          setAppearanceThemeModalOpen(false);
-                          showToast('Switched to Ridhali Default Theme', 'success');
-                        }}
-                        className={`p-3.5 rounded-xl border cursor-pointer transition flex items-center justify-between ${appearanceTheme === 'default'
-                          ? 'border-blue-600 bg-blue-50/30 ring-1 ring-blue-600'
-                          : 'border-slate-200 hover:bg-slate-50'
-                          }`}
-                      >
-                        <div>
-                          <div className="font-bold text-slate-900 text-xs">Ridhali Default Theme</div>
-                          <p className="text-[11px] text-slate-500">Standard clean and responsive portal layout.</p>
-                        </div>
-                        {appearanceTheme === 'default' && (
-                          <span className="text-blue-600 font-bold text-xs">✓ Active</span>
-                        )}
-                      </div>
-
-                      {/* Theme 2: Editorial */}
-                      <div
-                        onClick={() => {
-                          setAppearanceTheme('editorial');
-                          setAppearanceThemeModalOpen(false);
-                          showToast('Switched to Editorial Modern Theme', 'success');
-                        }}
-                        className={`p-3.5 rounded-xl border cursor-pointer transition flex items-center justify-between ${appearanceTheme === 'editorial'
-                          ? 'border-blue-600 bg-blue-50/30 ring-1 ring-blue-600'
-                          : 'border-slate-200 hover:bg-slate-50'
-                          }`}
-                      >
-                        <div>
-                          <div className="font-bold text-slate-900 text-xs">Editorial Modern</div>
-                          <p className="text-[11px] text-slate-500">Enhanced typography focus with lead investigation hero.</p>
-                        </div>
-                        {appearanceTheme === 'editorial' && (
-                          <span className="text-blue-600 font-bold text-xs">✓ Active</span>
-                        )}
-                      </div>
-
-                      {/* Theme 3: Magazine */}
-                      <div
-                        onClick={() => {
-                          setAppearanceTheme('magazine');
-                          setAppearanceThemeModalOpen(false);
-                          showToast('Switched to Magazine Broadsheet Theme', 'success');
-                        }}
-                        className={`p-3.5 rounded-xl border cursor-pointer transition flex items-center justify-between ${appearanceTheme === 'magazine'
-                          ? 'border-blue-600 bg-blue-50/30 ring-1 ring-blue-600'
-                          : 'border-slate-200 hover:bg-slate-50'
-                          }`}
-                      >
-                        <div>
-                          <div className="font-bold text-slate-900 text-xs">Magazine Broadsheet</div>
-                          <p className="text-[11px] text-slate-500">Dense multi-column layout for fast-moving breaking news.</p>
-                        </div>
-                        {appearanceTheme === 'magazine' && (
-                          <span className="text-blue-600 font-bold text-xs">✓ Active</span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="pt-2 border-t border-slate-100 flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => setAppearanceThemeModalOpen(false)}
-                        className="px-4 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg"
-                      >
-                        Close
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Media Picker Modal */}
-              <MediaPickerModal
-                isOpen={appearancePickerOpen}
-                onClose={() => setAppearancePickerOpen(false)}
-                onSelect={(asset: MediaAsset) => {
-                  if (appearancePickerTarget === 'logo') {
-                    setAppearanceLogoUrl(asset.url);
-                  } else {
-                    setAppearanceFaviconUrl(asset.url);
-                  }
-                  setAppearancePickerOpen(false);
-                }}
-              />
-            </div>
-          )}
-
-          {/* 14. RESPONSIVE SETTINGS */}
-          {activeSection === 'responsive' && (
-            <div className="space-y-6">
-              <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-md shadow-slate-900/10 shrink-0">
-                      <Smartphone className="w-6 h-6 text-sky-400" />
-                    </div>
-                    <div>
-                      <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-                        {isDv ? 'ރެސްޕޮންސިވް ސެޓިންގްސް' : 'Responsive Settings'}
-                      </h1>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        {isDv
-                          ? 'މޯބައިލް، ޓެބްލެޓް އަދި ޑެސްކްޓޮޕް ސްކްރީންތަކަށް ފައްތައި، ދިވެހި އާރު.ޓީ.އެލް ފޮންޓް ކަށަވަރުކުރުން'
-                          : 'Configure presentation across desktop, tablet, and mobile devices while preserving RTL behavior and Faruma font.'}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    handleSaveSettingGroup('responsive', {
-                      maxWidth: responsiveMaxWidth,
-                      mobileFontScale: responsiveMobileFontScale,
-                      drawerPosition: responsiveDrawerPosition,
-                      tabletBreakpoint: responsiveTabletBreakpoint,
-                      hideHeroOnSmall: responsiveHideHeroOnSmall ? 'true' : 'false',
-                      touchOptimizedSpacing: responsiveTouchOptimizedSpacing ? 'true' : 'false',
-                      rtlGuaranteedFaruma: responsiveRtlGuaranteedFaruma ? 'true' : 'false',
-                    });
-                  }}
-                  className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs"
-                >
-                  {/* Left Column: Viewport & Breakpoints */}
-                  <div className="lg:col-span-6 space-y-4">
-                    <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-800">
-                      {isDv ? 'ވިއުޕޯޓް އަދި ސްކްރީން ސައިޒް' : 'Viewport & Container Breakpoints'}
-                    </h3>
-
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">
-                        Max Container Width
-                      </label>
-                      <select
-                        value={responsiveMaxWidth}
-                        onChange={(e) => setResponsiveMaxWidth(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold bg-white"
-                      >
-                        <option value="1280px">1280px (Standard Editorial - Recommended)</option>
-                        <option value="1440px">1440px (Wide Desktop)</option>
-                        <option value="1536px">1536px (Ultra Wide Display)</option>
-                        <option value="100%">100% (Full Fluid Width)</option>
-                      </select>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="font-bold text-slate-700 block mb-1">
-                          Tablet Breakpoint
-                        </label>
-                        <select
-                          value={responsiveTabletBreakpoint}
-                          onChange={(e) => setResponsiveTabletBreakpoint(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold bg-white"
-                        >
-                          <option value="768px">768px (Standard Tablet)</option>
-                          <option value="834px">834px (iPad Pro / Medium)</option>
-                          <option value="1024px">1024px (Small Laptop)</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="font-bold text-slate-700 block mb-1">
-                          Mobile Font Scaling
-                        </label>
-                        <select
-                          value={responsiveMobileFontScale}
-                          onChange={(e) => setResponsiveMobileFontScale(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold bg-white"
-                        >
-                          <option value="0.9">0.9x (Compact Reading)</option>
-                          <option value="0.95">0.95x (Slightly Reduced)</option>
-                          <option value="1.0">1.0x (Standard Default)</option>
-                          <option value="1.05">1.05x (Comfortable Large)</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">
-                        Mobile Drawer Slide Position
-                      </label>
-                      <select
-                        value={responsiveDrawerPosition}
-                        onChange={(e) => setResponsiveDrawerPosition(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold bg-white"
-                      >
-                        <option value="auto">Auto (Right for Dhivehi RTL, Left for English LTR)</option>
-                        <option value="right">Force Slide from Right</option>
-                        <option value="left">Force Slide from Left</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Right Column: Dhivehi RTL & Touch Behavior */}
-                  <div className="lg:col-span-6 space-y-4">
-                    <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-800">
-                      {isDv ? 'ދިވެހި އާރު.ޓީ.އެލް އަދި ޓަޗް ފީޗަރސް' : 'Dhivehi RTL & Mobile Experience'}
-                    </h3>
-
-                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                      <label className="flex items-start gap-2.5 cursor-pointer font-bold text-slate-800">
-                        <input
-                          type="checkbox"
-                          checked={responsiveRtlGuaranteedFaruma}
-                          onChange={(e) => setResponsiveRtlGuaranteedFaruma(e.target.checked)}
-                          className="rounded text-sky-600 mt-0.5"
-                        />
-                        <div>
-                          <div>Enforce Faruma Typography on Mobile</div>
-                          <div className="text-[11px] font-normal text-slate-500">
-                            Ensures Faruma and Waheed font rendering fallbacks are prioritized on all Android and iOS touch devices.
-                          </div>
-                        </div>
-                      </label>
-
-                      <label className="flex items-start gap-2.5 cursor-pointer font-bold text-slate-800">
-                        <input
-                          type="checkbox"
-                          checked={responsiveTouchOptimizedSpacing}
-                          onChange={(e) => setResponsiveTouchOptimizedSpacing(e.target.checked)}
-                          className="rounded text-sky-600 mt-0.5"
-                        />
-                        <div>
-                          <div>Touch-Optimized Hit Targets (44px min)</div>
-                          <div className="text-[11px] font-normal text-slate-500">
-                            Expands buttons, menu items, and drawer links to meet Apple/Google accessibility tap guidelines.
-                          </div>
-                        </div>
-                      </label>
-
-                      <label className="flex items-start gap-2.5 cursor-pointer font-bold text-slate-800">
-                        <input
-                          type="checkbox"
-                          checked={responsiveHideHeroOnSmall}
-                          onChange={(e) => setResponsiveHideHeroOnSmall(e.target.checked)}
-                          className="rounded text-sky-600 mt-0.5"
-                        />
-                        <div>
-                          <div>Disable Heavy Hero Video/Animations on Low-End Mobile</div>
-                          <div className="text-[11px] font-normal text-slate-500">
-                            Improves First Contentful Paint (FCP) on mobile cellular networks by serving lightweight static posters.
-                          </div>
-                        </div>
-                      </label>
-                    </div>
-
-                    <div className="pt-3 flex justify-end">
-                      <button
-                        type="submit"
-                        className="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold shadow-sm transition"
-                      >
-                        Save Responsive Configuration
-                      </button>
-                    </div>
-                  </div>
-                </form>
-              </div>
-            </div>
-          )}
-
           {/* 12. SEO SETTINGS UI ENHANCEMENT */}
           {activeSection === 'seo' && (() => {
             // Compute real criteria for SEO Health / Completeness Score
@@ -15998,37 +15102,25 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
               },
             ];
 
-            // Combine database logs with default sample logs
-            const allAuditLogsCombined: AuditLogItem[] = [
-              ...auditLogs.map((l) => ({
-                id: l.id,
-                action: l.action,
-                entity: l.entity || 'General',
-                details: l.details || l.action,
-                ipAddress: (l as any).ipAddress || '192.168.1.100',
-                createdAt: l.createdAt,
-                userId: (l as any).userId,
-                user: l.user,
-              })),
-              ...defaultLogsList.filter((d) => !auditLogs.some((l) => l.id === d.id)),
-            ];
+            // Real database audit logs only
+            const allAuditLogsCombined: AuditLogItem[] = auditLogs.map((l) => ({
+              id: l.id,
+              action: l.action,
+              entity: l.entity || 'General',
+              details: l.details || l.action,
+              ipAddress: (l as any).ipAddress || '—',
+              createdAt: l.createdAt,
+              userId: (l as any).userId,
+              user: l.user,
+            }));
 
-            // Calculate Activity Statistics Cards
-            const baseUserCount = 1892;
-            const baseSystemCount = 595;
-            const baseTotalCount = 2487;
-            const baseTodayCount = 127;
-
-            const extraUser = auditLogs.filter((l) => l.user).length;
-            const extraSystem = auditLogs.filter((l) => !l.user).length;
-            const extraToday = auditLogs.filter(
+            // Real Activity Statistics Cards
+            const totalLogsCount = allAuditLogsCombined.length;
+            const userActionsCount = allAuditLogsCombined.filter((l) => Boolean(l.user)).length;
+            const systemEventsCount = allAuditLogsCombined.filter((l) => !l.user).length;
+            const todayActivityCount = allAuditLogsCombined.filter(
               (l) => new Date(l.createdAt).toDateString() === new Date().toDateString()
             ).length;
-
-            const totalLogsCount = baseTotalCount + extraUser + extraSystem;
-            const userActionsCount = baseUserCount + extraUser;
-            const systemEventsCount = baseSystemCount + extraSystem;
-            const todayActivityCount = baseTodayCount + extraToday;
 
             // Unique users list for dropdown filter
             const uniqueUsers = Array.from(
@@ -16709,7 +15801,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                         {/* 4. Manage Settings */}
                         <button
                           type="button"
-                          onClick={() => setActiveSection('security')}
+                          onClick={() => setActiveSection('settings')}
                           className="w-full flex items-center gap-3 p-2.5 rounded-xl text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition group text-left"
                         >
                           <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition">
@@ -17019,15 +16111,35 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                 ...(allSettings.general || {}),
                 defaultLanguage: websiteLangForm.defaultLanguage || 'en',
               });
+              await handleSaveSettingGroup('website_colors', normalizeWebsiteColors(websiteColorsDraft));
+              await handleSaveSettingGroup('appearance', {
+                ...(allSettings.appearance || {}),
+                primaryColor: appearancePrimaryColor,
+                secondaryColor: appearanceSecondaryColor,
+                bgColor: appearanceBgColor,
+                surfaceColor: appearanceSurfaceColor,
+                textColor: appearanceTextColor,
+                linkColor: appearanceLinkColor,
+              });
               await handleSaveWebsiteLanguages(true, true);
               await handleSaveAdminLanguages(true, true);
               await Promise.all([refreshLanguageSettings(), loadDashboardData()]);
             };
 
-            const handleClearCache = () => {
-              setGeneralCacheCleared(true);
-              notify('Platform cache and dynamic route cache purged successfully!');
-              setTimeout(() => setGeneralCacheCleared(false), 3000);
+            const handleClearCache = async () => {
+              try {
+                const res = await fetch('/api/cache/purge', { method: 'POST' });
+                if (res.ok) {
+                  setGeneralCacheCleared(true);
+                  notify('Next.js ISR and route cache purged successfully!', 'success');
+                  setTimeout(() => setGeneralCacheCleared(false), 3000);
+                } else {
+                  const data = await res.json().catch(() => ({}));
+                  notify(data.error || 'Failed to purge cache', 'warn');
+                }
+              } catch {
+                notify('Network error while purging cache', 'warn');
+              }
             };
 
             const handleExportSettings = () => {
@@ -17152,6 +16264,8 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                 <div className="flex items-center gap-1 border-b border-slate-200 bg-white px-3 py-1 rounded-2xl border shadow-xs overflow-x-auto text-xs font-bold">
                   {[
                     { id: 'site', label: isDv ? 'ސައިޓް ސެޓިންގްސް' : 'Site Settings', icon: Globe },
+                    { id: 'colors', label: isDv ? 'ކުލަތައް' : 'Colors', icon: Palette },
+                    { id: 'fonts', label: isDv ? 'ފޮންޓް' : 'Font Settings', icon: Type },
                     {
                       id: 'contact',
                       label: isDv ? 'ގުޅޭނެ މަޢުލޫމާތު' : 'Contact Information',
@@ -17166,11 +16280,6 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                       id: 'regional',
                       label: isDv ? 'ރީޖަނަލް ސެޓިންގްސް' : 'Regional Settings',
                       icon: Globe,
-                    },
-                    {
-                      id: 'advanced',
-                      label: isDv ? 'އިތުރު ސެޓިންގްސް' : 'Advanced Settings',
-                      icon: Sliders,
                     },
                   ].map((tab) => {
                     const Icon = tab.icon;
@@ -17195,71 +16304,6 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                   })}
                 </div>
 
-                {/* 3. Summary Overview Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {/* Card 1: Site Status */}
-                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-sky-50 flex items-center justify-center text-sky-600 shrink-0">
-                      <Globe className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <div className="text-xs text-slate-500 font-medium">Site Status</div>
-                      <div className="text-base font-bold text-slate-900 flex items-center gap-1.5 mt-0.5">
-                        {isMaintenanceActive ? (
-                          <>
-                            <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
-                            <span>Maintenance</span>
-                          </>
-                        ) : (
-                          <>
-                            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                            <span>Active</span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card 2: Last Updated */}
-                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center text-emerald-600 shrink-0">
-                      <Calendar className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <div className="text-xs text-slate-500 font-medium">Last Updated</div>
-                      <div className="text-base font-bold text-slate-900 flex items-center gap-1.5 mt-0.5">
-                        <Clock className="w-4 h-4 text-slate-400" />
-                        <span>Apr 28, 2025</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card 3: Security Level */}
-                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-purple-50 flex items-center justify-center text-purple-600 shrink-0">
-                      <ShieldCheck className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <div className="text-xs text-slate-500 font-medium">Security Level</div>
-                      <div className="text-base font-bold text-slate-900 mt-0.5">Standard</div>
-                    </div>
-                  </div>
-
-                  {/* Card 4: Total Pages */}
-                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-amber-50 flex items-center justify-center text-amber-600 shrink-0">
-                      <BarChart3 className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <div className="text-xs text-slate-500 font-medium">Total Pages</div>
-                      <div className="text-base font-bold text-slate-900 mt-0.5">
-                        {pagesOnly.length + postsOnly.length || allContent.length || 128}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 4. Tab 1: Site Settings */}
                 {generalSettingsActiveTab === 'site' && (
                   <div className="space-y-6">
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -17448,78 +16492,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                           </div>
                         </div>
 
-                        {/* Display Mode (Light / Dark Mode) Card */}
-                        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-                          <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                            {(generalSettings.themeMode || 'light') === 'dark' ? (
-                              <Moon className="w-5 h-5 text-blue-600" />
-                            ) : (
-                              <Sun className="w-5 h-5 text-amber-500" />
-                            )}
-                            <div>
-                              <h2 className="text-sm font-extrabold text-slate-900">
-                                {isDv ? 'ވެބްސައިޓް މޯޑް' : 'Display Mode'}
-                              </h2>
-                              <p className="text-[11px] text-slate-500">
-                                {isDv
-                                  ? 'ލައިޓް މޯޑް ނުވަތަ ޑާކް މޯޑް އިޚްތިޔާރުކުރޭ'
-                                  : 'Choose Light Mode or Dark Mode for the public website'}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-3">
-                            <button
-                              type="button"
-                              onClick={() => handleUpdateGeneral('themeMode', 'light')}
-                              className={`relative rounded-xl border p-4 cursor-pointer transition text-center space-y-1.5 ${(generalSettings.themeMode || 'light') === 'light'
-                                ? 'border-blue-600 bg-blue-50/40 ring-1 ring-blue-600'
-                                : 'border-slate-200 hover:border-slate-300 bg-white'
-                                }`}
-                            >
-                              {(generalSettings.themeMode || 'light') === 'light' && (
-                                <span className="absolute top-2.5 right-2.5 w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center">
-                                  <Check className="w-2.5 h-2.5" />
-                                </span>
-                              )}
-                              <div className="w-9 h-9 rounded-full bg-amber-50 text-amber-500 flex items-center justify-center mx-auto">
-                                <Sun className="w-4 h-4" />
-                              </div>
-                              <div className="text-xs font-bold text-slate-900">
-                                {isDv ? 'ލައިޓް މޯޑް' : 'Light Mode'}
-                              </div>
-                              <div className="text-[11px] text-slate-500">
-                                {isDv ? 'ސާފު އަލި ސިފަ' : 'Clean and bright appearance'}
-                              </div>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => handleUpdateGeneral('themeMode', 'dark')}
-                              className={`relative rounded-xl border p-4 cursor-pointer transition text-center space-y-1.5 ${generalSettings.themeMode === 'dark'
-                                ? 'border-blue-600 bg-blue-50/40 ring-1 ring-blue-600'
-                                : 'border-slate-200 hover:border-slate-300 bg-white'
-                                }`}
-                            >
-                              {generalSettings.themeMode === 'dark' && (
-                                <span className="absolute top-2.5 right-2.5 w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center">
-                                  <Check className="w-2.5 h-2.5" />
-                                </span>
-                              )}
-                              <div className="w-9 h-9 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
-                                <Moon className="w-4 h-4" />
-                              </div>
-                              <div className="text-xs font-bold text-slate-900">
-                                {isDv ? 'ޑާކް މޯޑް' : 'Dark Mode'}
-                              </div>
-                              <div className="text-[11px] text-slate-500">
-                                {isDv ? 'ޒަމާނީ އަނދިރި ސިފަ' : 'Modern dark appearance'}
-                              </div>
-                            </button>
-                          </div>
-                        </div>
-
-                                                {/* Maintenance Mode Card */}
+                        {/* Maintenance Mode Card */}
                         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
                           <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
                             <Settings className="w-5 h-5 text-blue-600" />
@@ -17609,7 +16582,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                           <div className="space-y-1 text-xs font-semibold text-slate-700">
                             {/* View Website */}
                             <a
-                              href="http://localhost:3636"
+                              href="/"
                               target="_blank"
                               rel="noreferrer"
                               className="flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 transition cursor-pointer group"
@@ -17662,305 +16635,406 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                           </div>
                         </div>
 
-                        {/* System Information Card */}
-                        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-3">
-                          <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                            <Info className="w-5 h-5 text-blue-600" />
-                            <h2 className="text-sm font-extrabold text-slate-900">
-                              System Information
-                            </h2>
-                          </div>
-
-                          <div className="space-y-2.5 text-xs">
-                            <div className="flex items-center justify-between">
-                              <span className="text-slate-500">CMS Version</span>
-                              <span className="font-bold text-slate-800">1.0.0</span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-slate-500">PHP Version</span>
-                              <span className="font-bold text-slate-800">8.2.29</span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-slate-500">Database</span>
-                              <span className="font-bold text-slate-800">PostgreSQL</span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-slate-500">Server</span>
-                              <span className="font-bold text-slate-800">Linux</span>
-                            </div>
-                          </div>
-                        </div>
                       </div>
                     </div>
 
-                    {/* Language Settings Section */}
-                    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-5">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
-                        <div className="flex items-center gap-2.5">
-                          <Globe className="w-5 h-5 text-blue-600" />
-                          <div>
-                            <h2 className="text-sm font-extrabold text-slate-900">
-                              {isDv ? 'ބަހުގެ ސެޓިންގްސް' : 'Language Settings'}
-                            </h2>
-                            <p className="text-[11px] text-slate-500 mt-0.5">
-                              {isDv
-                                ? 'ޕަބްލިކް ވެބްސައިޓާއި އެޑްމިން ޑޭޝްބޯޑްގެ ބަސް ވަކިން ކަނޑައަޅުއްވާ. ޕަބްލިކް ވެބްސައިޓްގެ ބަސް ބަދަލުކުރެވޭނީ ހަމައެކަނި އެޑްމިން ޑޭޝްބޯޑުންނެވެ.'
-                                : 'Choose the language independently for the Public Website and Admin Dashboard. Public Website language can only be changed here in the Admin Dashboard.'}
-                            </p>
-                          </div>
+                    {/* Purge System Cache & Next.js ISR */}
+                    <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
+                      <div>
+                        <div className="font-extrabold text-slate-900 text-sm">
+                          Purge System Cache &amp; Next.js ISR
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          Invalidates all cached static paths and forces instant revalidation on next visit.
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleClearCache}
+                        className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold shrink-0 cursor-pointer transition shadow-xs"
+                      >
+                        Purge Cache Now
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* 5. Tab 2: Contact Information */}
+                {generalSettingsActiveTab === 'colors' && (
+                  <div className="space-y-6">
+                    <WebsiteColorSettings
+                      notify={notify}
+                      showToast={showToast}
+                      colors={websiteColorsDraft}
+                      onChange={setWebsiteColorsDraft}
+                    />
+
+                    <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-6">
+                      <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
+                        <div>
+                          <h3 className="text-sm font-bold text-slate-900">
+                            {isDv ? 'ކުލަތަކުގެ ޕެލެޓް' : 'Color Palette & Theme Accents'}
+                          </h3>
+                          <p className="text-xs text-slate-500">
+                            Customize primary accents, background, surfaces, and text colors.
+                          </p>
                         </div>
                         <button
                           type="button"
-                          disabled={savingLang}
-                          onClick={async () => {
-                            await handleSaveWebsiteLanguages(true, true);
-                            await handleSaveAdminLanguages(true, true);
-                            await loadDashboardData();
-                            notify(
-                              adminLangForm.defaultLanguage === 'dv'
-                                ? 'ބަހުގެ ސެޓިންގްސް ރައްކާކޮށް އެޕްލައިކުރެވިއްޖެ'
-                                : 'Language settings saved and applied successfully!'
-                            );
+                          onClick={() => {
+                            setAppearancePrimaryColor('#0284C7');
+                            setAppearanceSecondaryColor('#0F172A');
+                            setAppearanceBgColor('#F8FAFC');
+                            setAppearanceSurfaceColor('#FFFFFF');
+                            setAppearanceTextColor('#0F172A');
+                            setAppearanceLinkColor('#0284C7');
                           }}
-                          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-xs shadow-xs transition cursor-pointer self-start sm:self-auto"
+                          className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
                         >
-                          <Save className="w-3.5 h-3.5" />
-                          <span>
-                            {savingLang
-                              ? (isDv ? 'ރައްކާކުރަނީ...' : 'Saving...')
-                              : (isDv ? 'ބަހުގެ ސެޓިންގްސް ރައްކާކުރޭ' : 'Save Language Settings')}
-                          </span>
+                          Reset Defaults
                         </button>
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                        {/* Public Website Language Selector */}
-                        <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <div>
-                              <div className="text-xs font-extrabold text-slate-900">
-                                {isDv ? 'ޕަބްލިކް ވެބްސައިޓް' : 'Public Website'}
-                              </div>
-                              <div className="text-[11px] text-slate-500">
-                                {isDv ? 'ކިޔުންތެރިންނަށް ފެންނަ މައިގަނޑު ބަސް' : 'Default language for public visitors'}
-                              </div>
-                            </div>
-                            <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold uppercase">
-                              {websiteLangForm.defaultLanguage === 'dv' ? 'Dhivehi (RTL)' : 'English (LTR)'}
-                            </span>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-2.5">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setWebsiteLangForm({
-                                  ...websiteLangForm,
-                                  defaultLanguage: 'en',
-                                  direction: 'ltr',
-                                  englishEnabled: true,
-                                  dhivehiEnabled: true,
-                                  showSwitcher: false,
-                                })
-                              }
-                              className={`p-3 rounded-xl border text-left transition cursor-pointer ${
-                                websiteLangForm.defaultLanguage !== 'dv'
-                                  ? 'bg-blue-50 border-blue-500 ring-1 ring-blue-500 text-blue-950'
-                                  : 'bg-white border-slate-200 hover:border-slate-300 text-slate-700'
-                              }`}
-                            >
-                              <div className="text-xs font-extrabold">English</div>
-                              <div className="text-[10px] text-slate-500 mt-0.5">LTR • Inter font</div>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setWebsiteLangForm({
-                                  ...websiteLangForm,
-                                  defaultLanguage: 'dv',
-                                  direction: 'rtl',
-                                  englishEnabled: true,
-                                  dhivehiEnabled: true,
-                                  showSwitcher: false,
-                                })
-                              }
-                              className={`p-3 rounded-xl border text-right transition cursor-pointer ${
-                                websiteLangForm.defaultLanguage === 'dv'
-                                  ? 'bg-blue-50 border-blue-500 ring-1 ring-blue-500 text-blue-950'
-                                  : 'bg-white border-slate-200 hover:border-slate-300 text-slate-700'
-                              }`}
-                            >
-                              <div className="text-xs font-extrabold font-thaana">ދިވެހި (Dhivehi)</div>
-                              <div className="text-[10px] text-slate-500 mt-0.5">RTL • Faruma font</div>
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Admin Dashboard Language Selector */}
-                        <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <div>
-                              <div className="text-xs font-extrabold text-slate-900">
-                                {isDv ? 'އެޑްމިން ޑޭޝްބޯޑް' : 'Admin Dashboard'}
-                              </div>
-                              <div className="text-[11px] text-slate-500">
-                                {isDv ? 'އެޑްމިން ޕެނަލްގެ މައިގަނޑު ބަސް' : 'Default language for the admin interface'}
-                              </div>
-                            </div>
-                            <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold uppercase">
-                              {adminLangForm.defaultLanguage === 'dv' ? 'Dhivehi (RTL)' : 'English (LTR)'}
-                            </span>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-2.5">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setAdminLangForm({
-                                  ...adminLangForm,
-                                  defaultLanguage: 'en',
-                                  direction: 'ltr',
-                                  englishEnabled: true,
-                                  dhivehiEnabled: true,
-                                  showSwitcher: true,
-                                })
-                              }
-                              className={`p-3 rounded-xl border text-left transition cursor-pointer ${
-                                adminLangForm.defaultLanguage !== 'dv'
-                                  ? 'bg-blue-50 border-blue-500 ring-1 ring-blue-500 text-blue-950'
-                                  : 'bg-white border-slate-200 hover:border-slate-300 text-slate-700'
-                              }`}
-                            >
-                              <div className="text-xs font-extrabold">English</div>
-                              <div className="text-[10px] text-slate-500 mt-0.5">LTR • Inter font</div>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setAdminLangForm({
-                                  ...adminLangForm,
-                                  defaultLanguage: 'dv',
-                                  direction: 'rtl',
-                                  englishEnabled: true,
-                                  dhivehiEnabled: true,
-                                  showSwitcher: true,
-                                })
-                              }
-                              className={`p-3 rounded-xl border text-right transition cursor-pointer ${
-                                adminLangForm.defaultLanguage === 'dv'
-                                  ? 'bg-blue-50 border-blue-500 ring-1 ring-blue-500 text-blue-950'
-                                  : 'bg-white border-slate-200 hover:border-slate-300 text-slate-700'
-                              }`}
-                            >
-                              <div className="text-xs font-extrabold font-thaana">ދިވެހި (Dhivehi)</div>
-                              <div className="text-[10px] text-slate-500 mt-0.5">RTL • Faruma font</div>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Bottom Row: Additional Settings */}
-                    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-                      <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                        <Sliders className="w-5 h-5 text-blue-600" />
-                        <h2 className="text-sm font-extrabold text-slate-900">
-                          Additional Settings
-                        </h2>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-1">
-                        {/* Setting 1: Site Language Switcher */}
-                        <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50/50 border border-slate-100">
-                          <div>
-                            <div className="text-xs font-bold text-slate-800">
-                              Site Language Switcher
-                            </div>
-                            <div className="text-[11px] text-slate-500 mt-0.5">
-                              Allow visitors to switch between languages
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleUpdateGeneral(
-                                'siteLanguageSwitcher',
-                                isLangSwitcherActive ? 'false' : 'true'
-                              )
-                            }
-                            className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors duration-200 ease-in-out shrink-0 ${isLangSwitcherActive ? 'bg-blue-600' : 'bg-slate-200'
-                              }`}
-                          >
-                            <div
-                              className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform duration-200 ease-in-out ${isLangSwitcherActive ? 'translate-x-6' : 'translate-x-0'
-                                }`}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {/* Primary Accent Color */}
+                        <div className="space-y-2 p-3.5 rounded-xl border border-slate-200 bg-slate-50/40">
+                          <label className="text-xs font-bold text-slate-700 block">Primary Accent</label>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="color"
+                              value={appearancePrimaryColor}
+                              onChange={(e) => setAppearancePrimaryColor(e.target.value)}
+                              className="w-10 h-10 rounded-lg border border-slate-200 cursor-pointer p-0.5 bg-white"
                             />
-                          </button>
+                            <input
+                              type="text"
+                              value={appearancePrimaryColor}
+                              onChange={(e) => setAppearancePrimaryColor(e.target.value)}
+                              className="w-full px-2.5 py-1.5 text-xs font-mono uppercase border border-slate-200 rounded-lg bg-white"
+                            />
+                          </div>
+                          <p className="text-[11px] text-slate-400">Buttons, highlights, badges</p>
                         </div>
 
-                        {/* Setting 2: Open Graph Tags */}
-                        <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50/50 border border-slate-100">
-                          <div>
-                            <div className="text-xs font-bold text-slate-800">
-                              Open Graph Tags
-                            </div>
-                            <div className="text-[11px] text-slate-500 mt-0.5">
-                              Enable Open Graph meta tags
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleUpdateGeneral(
-                                'openGraphTags',
-                                isOpenGraphActive ? 'false' : 'true'
-                              )
-                            }
-                            className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors duration-200 ease-in-out shrink-0 ${isOpenGraphActive ? 'bg-blue-600' : 'bg-slate-200'
-                              }`}
-                          >
-                            <div
-                              className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform duration-200 ease-in-out ${isOpenGraphActive ? 'translate-x-6' : 'translate-x-0'
-                                }`}
+                        {/* Secondary Color */}
+                        <div className="space-y-2 p-3.5 rounded-xl border border-slate-200 bg-slate-50/40">
+                          <label className="text-xs font-bold text-slate-700 block">Secondary Dark Accent</label>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="color"
+                              value={appearanceSecondaryColor}
+                              onChange={(e) => setAppearanceSecondaryColor(e.target.value)}
+                              className="w-10 h-10 rounded-lg border border-slate-200 cursor-pointer p-0.5 bg-white"
                             />
-                          </button>
+                            <input
+                              type="text"
+                              value={appearanceSecondaryColor}
+                              onChange={(e) => setAppearanceSecondaryColor(e.target.value)}
+                              className="w-full px-2.5 py-1.5 text-xs font-mono uppercase border border-slate-200 rounded-lg bg-white"
+                            />
+                          </div>
+                          <p className="text-[11px] text-slate-400">Header backgrounds, navigation</p>
                         </div>
 
-                        {/* Setting 3: Canonical URLs */}
-                        <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50/50 border border-slate-100">
-                          <div>
-                            <div className="text-xs font-bold text-slate-800">
-                              Canonical URLs
-                            </div>
-                            <div className="text-[11px] text-slate-500 mt-0.5">
-                              Add canonical URLs to pages
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleUpdateGeneral(
-                                'canonicalUrls',
-                                isCanonicalActive ? 'false' : 'true'
-                              )
-                            }
-                            className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors duration-200 ease-in-out shrink-0 ${isCanonicalActive ? 'bg-blue-600' : 'bg-slate-200'
-                              }`}
-                          >
-                            <div
-                              className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform duration-200 ease-in-out ${isCanonicalActive ? 'translate-x-6' : 'translate-x-0'
-                                }`}
+                        {/* Background Color */}
+                        <div className="space-y-2 p-3.5 rounded-xl border border-slate-200 bg-slate-50/40">
+                          <label className="text-xs font-bold text-slate-700 block">Website Background</label>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="color"
+                              value={appearanceBgColor}
+                              onChange={(e) => setAppearanceBgColor(e.target.value)}
+                              className="w-10 h-10 rounded-lg border border-slate-200 cursor-pointer p-0.5 bg-white"
                             />
-                          </button>
+                            <input
+                              type="text"
+                              value={appearanceBgColor}
+                              onChange={(e) => setAppearanceBgColor(e.target.value)}
+                              className="w-full px-2.5 py-1.5 text-xs font-mono uppercase border border-slate-200 rounded-lg bg-white"
+                            />
+                          </div>
+                          <p className="text-[11px] text-slate-400">Page canvas background</p>
+                        </div>
+
+                        {/* Surface Color */}
+                        <div className="space-y-2 p-3.5 rounded-xl border border-slate-200 bg-slate-50/40">
+                          <label className="text-xs font-bold text-slate-700 block">Card & Article Surface</label>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="color"
+                              value={appearanceSurfaceColor}
+                              onChange={(e) => setAppearanceSurfaceColor(e.target.value)}
+                              className="w-10 h-10 rounded-lg border border-slate-200 cursor-pointer p-0.5 bg-white"
+                            />
+                            <input
+                              type="text"
+                              value={appearanceSurfaceColor}
+                              onChange={(e) => setAppearanceSurfaceColor(e.target.value)}
+                              className="w-full px-2.5 py-1.5 text-xs font-mono uppercase border border-slate-200 rounded-lg bg-white"
+                            />
+                          </div>
+                          <p className="text-[11px] text-slate-400">Article cards, widgets</p>
+                        </div>
+
+                        {/* Text Color */}
+                        <div className="space-y-2 p-3.5 rounded-xl border border-slate-200 bg-slate-50/40">
+                          <label className="text-xs font-bold text-slate-700 block">Primary Text Color</label>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="color"
+                              value={appearanceTextColor}
+                              onChange={(e) => setAppearanceTextColor(e.target.value)}
+                              className="w-10 h-10 rounded-lg border border-slate-200 cursor-pointer p-0.5 bg-white"
+                            />
+                            <input
+                              type="text"
+                              value={appearanceTextColor}
+                              onChange={(e) => setAppearanceTextColor(e.target.value)}
+                              className="w-full px-2.5 py-1.5 text-xs font-mono uppercase border border-slate-200 rounded-lg bg-white"
+                            />
+                          </div>
+                          <p className="text-[11px] text-slate-400">Headlines and body copy</p>
+                        </div>
+
+                        {/* Link Color */}
+                        <div className="space-y-2 p-3.5 rounded-xl border border-slate-200 bg-slate-50/40">
+                          <label className="text-xs font-bold text-slate-700 block">Hyperlink Color</label>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="color"
+                              value={appearanceLinkColor}
+                              onChange={(e) => setAppearanceLinkColor(e.target.value)}
+                              className="w-10 h-10 rounded-lg border border-slate-200 cursor-pointer p-0.5 bg-white"
+                            />
+                            <input
+                              type="text"
+                              value={appearanceLinkColor}
+                              onChange={(e) => setAppearanceLinkColor(e.target.value)}
+                              className="w-full px-2.5 py-1.5 text-xs font-mono uppercase border border-slate-200 rounded-lg bg-white"
+                            />
+                          </div>
+                          <p className="text-[11px] text-slate-400">Inline links, interactive states</p>
                         </div>
                       </div>
                     </div>
                   </div>
                 )}
 
-                {/* 5. Tab 2: Contact Information */}
+                {generalSettingsActiveTab === 'fonts' && (
+                  <div className="space-y-6">
+                    {/* Website Font Settings Section */}
+                    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-5">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                        <div className="flex items-center gap-2.5">
+                          <Type className="w-5 h-5 text-blue-600" />
+                          <div>
+                            <h2 className="text-sm font-extrabold text-slate-900">
+                              Website Font Settings
+                            </h2>
+                            <p className="text-[11px] text-slate-500 mt-0.5">
+                              Choose the Dhivehi font type for the public website (default: Faruma) or upload a custom font.
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 self-start sm:self-auto">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setWebsiteLangForm((prev) => ({
+                                ...prev,
+                                defaultLanguage: 'dv',
+                                direction: 'rtl',
+                                fontDhivehi: 'Faruma',
+                              }))
+                            }
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 font-semibold text-xs transition cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Reset Faruma</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={savingLang}
+                            onClick={async () => {
+                              await handleSaveWebsiteLanguages(true, true);
+                              await loadDashboardData();
+                              notify('Website font settings saved & applied live!', 'success');
+                            }}
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-xs shadow-xs transition cursor-pointer"
+                          >
+                            <Save className="w-3.5 h-3.5" />
+                            <span>{savingLang ? 'Saving...' : 'Save Font Settings'}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {(() => {
+                        const selectedWebsiteFont =
+                          (websiteLangForm.fontDhivehi || 'Faruma')
+                            .split(',')[0]
+                            .trim()
+                            .replace(/^['"]|['"]$/g, '') || 'Faruma';
+                        const builtInFonts = [
+                          { value: 'Faruma', label: 'Faruma (Default)' },
+                          { value: 'MV Waheed', label: 'MV Waheed' },
+                          { value: 'MV Faseyha', label: 'MV Faseyha' },
+                          { value: 'A_Faruma', label: 'A_Faruma' },
+                          { value: 'MV Iyyu Nala', label: 'MV Iyyu Nala' },
+                          { value: 'Noto Sans Thaana', label: 'Noto Sans Thaana' },
+                        ];
+                        const builtInNames = builtInFonts.map((f) => f.value.toLowerCase());
+                        const extraFonts = installedFonts.filter(
+                          (f) => !builtInNames.includes(f.name.toLowerCase())
+                        );
+
+                        return (
+                          <div className="space-y-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                              {/* Font Type Dropdown */}
+                              <div className="space-y-1.5">
+                                <label className="block text-xs font-bold text-slate-700">
+                                  Website Font Type
+                                </label>
+                                <select
+                                  value={selectedWebsiteFont}
+                                  onChange={(e) =>
+                                    setWebsiteLangForm((prev) => ({
+                                      ...prev,
+                                      defaultLanguage: 'dv',
+                                      direction: 'rtl',
+                                      fontDhivehi: e.target.value,
+                                    }))
+                                  }
+                                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                >
+                                  {builtInFonts.map((f) => (
+                                    <option key={f.value} value={f.value}>
+                                      {f.label}
+                                    </option>
+                                  ))}
+                                  {extraFonts.map((f) => (
+                                    <option key={f.name} value={f.name}>
+                                      {f.name} (Uploaded Font)
+                                    </option>
+                                  ))}
+                                </select>
+                                <p className="text-[11px] text-slate-400">
+                                  Applied across headlines, articles, navigation, and comments on the public website.
+                                </p>
+                              </div>
+
+                              {/* Upload Custom Font */}
+                              <div className="space-y-1.5">
+                                <label className="block text-xs font-bold text-slate-700">
+                                  Upload Custom Font (.ttf, .otf, .woff, .woff2)
+                                </label>
+                                <label className="flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs border border-dashed border-blue-300 rounded-xl bg-slate-50 hover:bg-blue-50/50 text-blue-700 font-semibold cursor-pointer transition">
+                                  <Upload className="w-4 h-4 text-blue-600" />
+                                  <span>
+                                    {isFontUploading
+                                      ? 'Uploading font...'
+                                      : 'Choose Font File (.ttf, .otf, .woff)'}
+                                  </span>
+                                  <input
+                                    type="file"
+                                    accept=".ttf,.otf,.woff,.woff2"
+                                    className="hidden"
+                                    disabled={isFontUploading}
+                                    onChange={async (e) => {
+                                      const file = e.target.files?.[0];
+                                      if (!file) return;
+                                      setIsFontUploading(true);
+                                      try {
+                                        const fd = new FormData();
+                                        fd.append('file', file);
+                                        const res = await fetch('/api/fonts', {
+                                          method: 'POST',
+                                          body: fd,
+                                        });
+                                        const data = await res.json();
+                                        if (data.success && data.font) {
+                                          let styleEl = document.getElementById(
+                                            'ridhali-custom-fonts'
+                                          ) as HTMLStyleElement | null;
+                                          if (!styleEl) {
+                                            styleEl = document.createElement('style');
+                                            styleEl.id = 'ridhali-custom-fonts';
+                                            document.head.appendChild(styleEl);
+                                          }
+                                          styleEl.textContent =
+                                            (styleEl.textContent || '') +
+                                            `\n@font-face { font-family: '${data.font.name}'; src: url('${data.font.url}'); font-display: swap; }`;
+
+                                          setInstalledFonts((prev) =>
+                                            prev.some((x) => x.name === data.font.name)
+                                              ? prev
+                                              : [...prev, data.font]
+                                          );
+                                          setWebsiteLangForm((prev) => ({
+                                            ...prev,
+                                            defaultLanguage: 'dv',
+                                            direction: 'rtl',
+                                            fontDhivehi: data.font.name,
+                                          }));
+                                          notify(
+                                            `Font "${data.font.name}" uploaded — click Save Font Settings to apply live!`,
+                                            'success'
+                                          );
+                                        } else {
+                                          notify(data.error || 'Failed to upload font', 'error');
+                                        }
+                                      } catch {
+                                        notify('Network error while uploading font', 'error');
+                                      } finally {
+                                        setIsFontUploading(false);
+                                        e.target.value = '';
+                                      }
+                                    }}
+                                  />
+                                </label>
+                                <p className="text-[11px] text-slate-400">
+                                  Uploaded fonts are saved in /public/fonts and available immediately.
+                                </p>
+                              </div>
+                            </div>
+
+                            {/* Live Dhivehi Font Preview */}
+                            <div
+                              dir="rtl"
+                              className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5"
+                              style={{ fontFamily: `'${selectedWebsiteFont}', 'Faruma', sans-serif` }}
+                            >
+                              <div className="flex items-center justify-between gap-2 pb-1 border-b border-slate-200/70">
+                                <span
+                                  dir="ltr"
+                                  className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400"
+                                >
+                                  Live Preview — {selectedWebsiteFont}
+                                </span>
+                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
+                                  Active Website Font
+                                </span>
+                              </div>
+                              <div
+                                className="text-lg font-bold text-slate-900 leading-relaxed"
+                                style={{ fontFamily: `'${selectedWebsiteFont}', 'Faruma', sans-serif` }}
+                              >
+                                ރިދަލި އޮންލައިން މީޑިއާ — ދިވެހިރާއްޖޭގެ އެންމެ ފަހުގެ ޚަބަރުތައް
+                              </div>
+                              <p
+                                className="text-xs text-slate-600 leading-loose"
+                                style={{ fontFamily: `'${selectedWebsiteFont}', 'Faruma', sans-serif` }}
+                              >
+                                ޚަބަރާއި މަޢުލޫމާތު އަދި ތަޙުލީލުތައް ފޯރުކޮށްދިނުމުގައި ދިވެހިންގެ އެންމެ އިތުބާރު ހިފޭ ޑިޖިޓަލް ނޫސް ޕޯޓަލް.
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  </div>
+                )}
+
                 {generalSettingsActiveTab === 'contact' && (
                   <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-6">
                     <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
@@ -18162,6 +17236,121 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                         />
                       </div>
                     </div>
+
+                    {/* Additional Custom Social Media Links */}
+                    {(() => {
+                      let customLinks: Array<{ id: string; label: string; url: string }> = [];
+                      try {
+                        const raw = generalSettings.customSocialLinks;
+                        if (Array.isArray(raw)) customLinks = raw;
+                        else if (typeof raw === 'string' && raw.trim()) customLinks = JSON.parse(raw);
+                      } catch {
+                        customLinks = [];
+                      }
+
+                      const saveCustomLinks = (next: Array<{ id: string; label: string; url: string }>) => {
+                        handleUpdateGeneral('customSocialLinks', JSON.stringify(next));
+                      };
+
+                      return (
+                        <div className="pt-5 border-t border-slate-100 space-y-4">
+                          <div>
+                            <h3 className="text-xs font-extrabold text-slate-900">
+                              Additional Social Media Links
+                            </h3>
+                            <p className="text-[11px] text-slate-500 mt-0.5">
+                              Add more social channels (e.g. TikTok, WhatsApp, LinkedIn, Threads). Toggle them on/off in Header &amp; Footer Management.
+                            </p>
+                          </div>
+
+                          {customLinks.length > 0 && (
+                            <div className="space-y-2">
+                              {customLinks.map((item) => (
+                                <div
+                                  key={item.id}
+                                  className="flex flex-col sm:flex-row sm:items-center gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs"
+                                >
+                                  <input
+                                    type="text"
+                                    value={item.label}
+                                    onChange={(e) =>
+                                      saveCustomLinks(
+                                        customLinks.map((x) =>
+                                          x.id === item.id ? { ...x, label: e.target.value } : x
+                                        )
+                                      )
+                                    }
+                                    placeholder="Platform name"
+                                    className="sm:w-44 px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-bold text-slate-800"
+                                  />
+                                  <input
+                                    type="url"
+                                    value={item.url}
+                                    onChange={(e) =>
+                                      saveCustomLinks(
+                                        customLinks.map((x) =>
+                                          x.id === item.id ? { ...x, url: e.target.value } : x
+                                        )
+                                      )
+                                    }
+                                    placeholder="https://..."
+                                    className="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-slate-700"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      saveCustomLinks(customLinks.filter((x) => x.id !== item.id))
+                                    }
+                                    className="px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 font-semibold transition cursor-pointer shrink-0 inline-flex items-center gap-1"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    <span>Remove</span>
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
+                            <input
+                              type="text"
+                              value={newCustomSocialLabel}
+                              onChange={(e) => setNewCustomSocialLabel(e.target.value)}
+                              placeholder="Platform name (e.g. TikTok, WhatsApp)"
+                              className="sm:w-56 px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+                            />
+                            <input
+                              type="url"
+                              value={newCustomSocialUrl}
+                              onChange={(e) => setNewCustomSocialUrl(e.target.value)}
+                              placeholder="https://..."
+                              className="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono text-slate-800"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const label = newCustomSocialLabel.trim();
+                                const url = newCustomSocialUrl.trim();
+                                if (!label || !url) {
+                                  notify('Please enter both platform name and URL', 'warn');
+                                  return;
+                                }
+                                saveCustomLinks([
+                                  ...customLinks,
+                                  { id: `social-${Date.now()}`, label, url },
+                                ]);
+                                setNewCustomSocialLabel('');
+                                setNewCustomSocialUrl('');
+                              }}
+                              className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition shrink-0"
+                            >
+                              <PlusCircle className="w-3.5 h-3.5" />
+                              <span>Add Social Link</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
 
@@ -18259,74 +17448,6 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                   </div>
                 )}
 
-                {/* 8. Tab 5: Advanced Settings */}
-                {generalSettingsActiveTab === 'advanced' && (
-                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-6">
-                    <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                      <Sliders className="w-5 h-5 text-blue-600" />
-                      <div>
-                        <h2 className="text-sm font-extrabold text-slate-900">
-                          Advanced Platform Settings
-                        </h2>
-                        <p className="text-[11px] text-slate-500">
-                          System cache management, performance tuning, and developer diagnostics.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-4 text-xs">
-                      {/* Purge Cache Box */}
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-slate-50 border border-slate-100">
-                        <div>
-                          <div className="font-bold text-slate-800">
-                            Purge System Cache & Next.js ISR
-                          </div>
-                          <div className="text-[11px] text-slate-500 mt-0.5">
-                            Invalidates all cached static paths and forces instant revalidation on next visit.
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={handleClearCache}
-                          className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold shrink-0 cursor-pointer transition shadow-xs"
-                        >
-                          Purge Cache Now
-                        </button>
-                      </div>
-
-                      {/* Excerpt Generation */}
-                      <div className="flex items-center justify-between gap-4 p-4 rounded-xl bg-slate-50 border border-slate-100">
-                        <div>
-                          <div className="font-bold text-slate-800">
-                            Automatic Excerpt Fallback
-                          </div>
-                          <div className="text-[11px] text-slate-500 mt-0.5">
-                            Automatically construct article summaries when custom excerpts are empty.
-                          </div>
-                        </div>
-                        <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                          Enabled
-                        </span>
-                      </div>
-
-                      {/* Database Optimization */}
-                      <div className="flex items-center justify-between gap-4 p-4 rounded-xl bg-slate-50 border border-slate-100">
-                        <div>
-                          <div className="font-bold text-slate-800">
-                            Database Query Optimization
-                          </div>
-                          <div className="text-[11px] text-slate-500 mt-0.5">
-                            Prisma client connection pooling and indexed query execution.
-                          </div>
-                        </div>
-                        <span className="px-2.5 py-1 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold">
-                          Optimal
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
                 {/* Media Picker Modal for General Settings (Logo & Favicon) */}
                 <MediaPickerModal
                   isOpen={generalPickerOpen}
@@ -18346,725 +17467,28 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
             );
           })()}
 
-          {/* 15. SECURITY SETTINGS SECTION ENHANCEMENT */}
-          {activeSection === 'security' && (() => {
-            const securitySettings = allSettings.security || {};
-
-            const handleUpdateSecurity = (key: string, value: any) => {
-              setAllSettings({
-                ...allSettings,
-                security: {
-                  ...(allSettings.security || {}),
-                  [key]: value,
-                },
-              });
-            };
-
-            const handleSaveSecurity = async (e?: React.FormEvent) => {
-              if (e) e.preventDefault();
-              await handleSaveSettingGroup('security', allSettings.security || {});
-            };
-
-            const is2faActive = securitySettings.twoFactorAuth === 'true' || securitySettings.twoFactorAuth === true;
-            const sessionTimeoutValue = securitySettings.sessionTimeout || '24 Hours';
-            const passwordPolicyValue = securitySettings.passwordPolicy || 'Strong';
-            const isAllowRegistrationActive = securitySettings.allowRegistration !== 'false' && securitySettings.allowRegistration !== false;
-            const isRequireEmailVerificationActive = securitySettings.requireEmailVerification === 'true' || securitySettings.requireEmailVerification === true;
-            const adminAllowedIp = securitySettings.allowedAdminIp || '';
-            const isSecurityHeadersActive = securitySettings.enableSecurityHeaders !== 'false' && securitySettings.enableSecurityHeaders !== false;
-            const isCspActive = securitySettings.enableCsp !== 'false' && securitySettings.enableCsp !== false;
-            const isHstsActive = securitySettings.enableHsts !== 'false' && securitySettings.enableHsts !== false;
-            const isXFrameActive = securitySettings.enableXFrame !== 'false' && securitySettings.enableXFrame !== false;
-
-            return (
-              <div className="space-y-6">
-                {/* 1. Page Header */}
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-2xl bg-slate-900 flex items-center justify-center text-white shadow-sm shrink-0">
-                      <Lock className="w-6 h-6 text-sky-400" />
-                    </div>
-                    <div>
-                      <h1 className="text-xl font-extrabold text-slate-900">
-                        {isDv ? 'ރައްކާތެރިކަމުގެ ސެޓިންގްސް' : 'Security Settings'}
-                      </h1>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        {isDv
-                          ? 'ވެބްސައިޓްގެ ރައްކާތެރިކަމާއި އެކްސެސް ކޮންޓްރޯލްތައް ބެލެހެއްޓުން.'
-                          : 'Manage your website security and access controls.'}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleSaveSecurity}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition self-start md:self-auto cursor-pointer"
-                  >
-                    <Save className="w-4 h-4" />
-                    <span>{isDv ? 'ބަދަލުތައް ރައްކާކުރޭ' : 'Save Changes'}</span>
-                  </button>
-                </div>
-
-                {/* 2. Navigation Tabs */}
-                <div className="flex items-center gap-1 border-b border-slate-200 bg-white px-3 py-1 rounded-2xl border shadow-xs overflow-x-auto text-xs font-bold">
-                  {[
-                    { id: 'auth', label: isDv ? 'އޮތެންޓިކޭޝަން' : 'Authentication', icon: Lock },
-                    { id: 'access', label: isDv ? 'އެކްސެސް ކޮންޓްރޯލް' : 'Access Control', icon: ShieldCheck },
-                    { id: 'headers', label: isDv ? 'ސެކިއުރިޓީ ހެޑާސް' : 'Security Headers', icon: Layers },
-                    { id: 'activity', label: isDv ? 'އެކްޓިވިޓީ ޕްރޮޓެކްޝަން' : 'Activity Protection', icon: Activity },
-                    { id: 'advanced', label: isDv ? 'އިތުރު ރައްކާތެރިކަން' : 'Advanced Security', icon: Settings },
-                  ].map((tab) => {
-                    const Icon = tab.icon;
-                    const isActive = securityActiveTab === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => setSecurityActiveTab(tab.id as any)}
-                        className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition font-semibold whitespace-nowrap cursor-pointer ${isActive
-                          ? 'text-blue-600 bg-blue-50/80 font-bold border-b-2 border-blue-600'
-                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                          }`}
-                      >
-                        <Icon className={`w-4 h-4 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
-                        <span>{tab.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* 3. Summary Overview Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {/* Card 1: Security Status */}
-                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-sky-50 flex items-center justify-center text-sky-600 shrink-0">
-                      <Lock className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <div className="text-xs text-slate-500 font-medium">Security Status</div>
-                      <div className="text-base font-bold text-slate-900 flex items-center gap-1.5 mt-0.5">
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                        <span>Active</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card 2: Last Security Check */}
-                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center text-emerald-600 shrink-0">
-                      <ShieldCheck className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <div className="text-xs text-slate-500 font-medium">Last Security Check</div>
-                      <div className="text-base font-bold text-slate-900 flex items-center gap-1.5 mt-0.5">
-                        <Clock className="w-4 h-4 text-slate-400" />
-                        <span>Apr 28, 2025</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card 3: Blocked Attempts */}
-                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-purple-50 flex items-center justify-center text-purple-600 shrink-0">
-                      <Users className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <div className="text-xs text-slate-500 font-medium">Blocked Attempts</div>
-                      <div className="text-base font-bold text-slate-900 mt-0.5">0</div>
-                    </div>
-                  </div>
-
-                  {/* Card 4: Active Sessions */}
-                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-amber-50 flex items-center justify-center text-amber-600 shrink-0">
-                      <ShieldCheck className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <div className="text-xs text-slate-500 font-medium">Active Sessions</div>
-                      <div className="text-base font-bold text-slate-900 flex items-center gap-1.5 mt-0.5">
-                        <span>{users.filter(u => u.isActive).length || 3}</span>
-                        <div className="flex -space-x-1 ml-1 text-slate-400">
-                          <Users className="w-3.5 h-3.5" />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 4. Tab 1: Authentication View (Matching Reference Layout) */}
-                {securityActiveTab === 'auth' && (
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                    {/* Left Column (8 cols): Main Settings Cards */}
-                    <div className="lg:col-span-8 space-y-6">
-                      {/* Card 1: Authentication Settings */}
-                      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-5">
-                        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                          <Settings className="w-5 h-5 text-blue-600" />
-                          <h2 className="text-sm font-extrabold text-slate-900">
-                            Authentication Settings
-                          </h2>
-                        </div>
-
-                        {/* Enable 2FA */}
-                        <div className="flex items-center justify-between gap-4 py-1">
-                          <div>
-                            <div className="text-xs font-bold text-slate-800">
-                              Enable Two-Factor Authentication (2FA)
-                            </div>
-                            <div className="text-[11px] text-slate-500 mt-0.5">
-                              Add an extra layer of security to your account.
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleUpdateSecurity(
-                                'twoFactorAuth',
-                                is2faActive ? 'false' : 'true'
-                              )
-                            }
-                            className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors duration-200 ease-in-out shrink-0 ${is2faActive ? 'bg-blue-600' : 'bg-slate-200'
-                              }`}
-                          >
-                            <div
-                              className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform duration-200 ease-in-out ${is2faActive ? 'translate-x-6' : 'translate-x-0'
-                                }`}
-                            />
-                          </button>
-                        </div>
-
-                        {/* Session Timeout */}
-                        <div className="flex items-center justify-between gap-4 py-2 border-t border-slate-100">
-                          <div>
-                            <div className="text-xs font-bold text-slate-800">
-                              Session Timeout
-                            </div>
-                            <div className="text-[11px] text-slate-500 mt-0.5">
-                              Automatically log out inactive users.
-                            </div>
-                          </div>
-                          <select
-                            value={sessionTimeoutValue}
-                            onChange={(e) => handleUpdateSecurity('sessionTimeout', e.target.value)}
-                            className="px-3.5 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 bg-white min-w-[130px] focus:outline-none focus:ring-2 focus:ring-blue-500"
-                          >
-                            <option value="24 Hours">24 Hours</option>
-                            <option value="12 Hours">12 Hours</option>
-                            <option value="4 Hours">4 Hours</option>
-                            <option value="1 Hour">1 Hour</option>
-                            <option value="30 Minutes">30 Minutes</option>
-                          </select>
-                        </div>
-
-                        {/* Password Policy */}
-                        <div className="flex items-center justify-between gap-4 py-2 border-t border-slate-100">
-                          <div>
-                            <div className="text-xs font-bold text-slate-800">
-                              Password Policy
-                            </div>
-                            <div className="text-[11px] text-slate-500 mt-0.5">
-                              Set password requirements for all users.
-                            </div>
-                          </div>
-                          <select
-                            value={passwordPolicyValue}
-                            onChange={(e) => handleUpdateSecurity('passwordPolicy', e.target.value)}
-                            className="px-3.5 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 bg-white min-w-[130px] focus:outline-none focus:ring-2 focus:ring-blue-500"
-                          >
-                            <option value="Strong">Strong</option>
-                            <option value="Medium">Medium</option>
-                            <option value="Standard">Standard</option>
-                          </select>
-                        </div>
-                      </div>
-
-                      {/* Card 2: Access Control */}
-                      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-5">
-                        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                          <ShieldCheck className="w-5 h-5 text-blue-600" />
-                          <h2 className="text-sm font-extrabold text-slate-900">
-                            Access Control
-                          </h2>
-                        </div>
-
-                        {/* Allow Registration */}
-                        <div className="flex items-center justify-between gap-4 py-1">
-                          <div>
-                            <div className="text-xs font-bold text-slate-800">
-                              Allow Registration
-                            </div>
-                            <div className="text-[11px] text-slate-500 mt-0.5">
-                              Let new users register on the website.
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleUpdateSecurity(
-                                'allowRegistration',
-                                isAllowRegistrationActive ? 'false' : 'true'
-                              )
-                            }
-                            className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors duration-200 ease-in-out shrink-0 ${isAllowRegistrationActive ? 'bg-blue-600' : 'bg-slate-200'
-                              }`}
-                          >
-                            <div
-                              className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform duration-200 ease-in-out ${isAllowRegistrationActive ? 'translate-x-6' : 'translate-x-0'
-                                }`}
-                            />
-                          </button>
-                        </div>
-
-                        {/* Require Email Verification */}
-                        <div className="flex items-center justify-between gap-4 py-2 border-t border-slate-100">
-                          <div>
-                            <div className="text-xs font-bold text-slate-800">
-                              Require Email Verification
-                            </div>
-                            <div className="text-[11px] text-slate-500 mt-0.5">
-                              Verify email addresses for new accounts.
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleUpdateSecurity(
-                                'requireEmailVerification',
-                                isRequireEmailVerificationActive ? 'false' : 'true'
-                              )
-                            }
-                            className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors duration-200 ease-in-out shrink-0 ${isRequireEmailVerificationActive ? 'bg-blue-600' : 'bg-slate-200'
-                              }`}
-                          >
-                            <div
-                              className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform duration-200 ease-in-out ${isRequireEmailVerificationActive ? 'translate-x-6' : 'translate-x-0'
-                                }`}
-                            />
-                          </button>
-                        </div>
-
-                        {/* Allow Admin Access from IP */}
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-2 border-t border-slate-100">
-                          <div>
-                            <div className="text-xs font-bold text-slate-800">
-                              Allow Admin Access from IP
-                            </div>
-                            <div className="text-[11px] text-slate-500 mt-0.5">
-                              Restrict admin access to specific IP addresses.
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <input
-                              type="text"
-                              value={adminAllowedIp}
-                              onChange={(e) => handleUpdateSecurity('allowedAdminIp', e.target.value)}
-                              placeholder="e.g. 192.168.1.1"
-                              className="px-3.5 py-1.5 rounded-xl border border-slate-300 text-xs font-mono text-slate-800 w-48 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                            />
-                            <div title="Leave empty to permit administration logins from any secure location" className="cursor-help text-slate-400 hover:text-slate-600">
-                              <Info className="w-4 h-4" />
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Card 3: Security Headers */}
-                      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-5">
-                        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                          <Layers className="w-5 h-5 text-blue-600" />
-                          <h2 className="text-sm font-extrabold text-slate-900">
-                            Security Headers
-                          </h2>
-                        </div>
-
-                        {/* Enable Security Headers */}
-                        <div className="flex items-center justify-between gap-4 py-1">
-                          <div>
-                            <div className="text-xs font-bold text-slate-800">
-                              Enable Security Headers
-                            </div>
-                            <div className="text-[11px] text-slate-500 mt-0.5">
-                              Add security headers to your website.
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleUpdateSecurity(
-                                'enableSecurityHeaders',
-                                isSecurityHeadersActive ? 'false' : 'true'
-                              )
-                            }
-                            className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors duration-200 ease-in-out shrink-0 ${isSecurityHeadersActive ? 'bg-blue-600' : 'bg-slate-200'
-                              }`}
-                          >
-                            <div
-                              className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform duration-200 ease-in-out ${isSecurityHeadersActive ? 'translate-x-6' : 'translate-x-0'
-                                }`}
-                            />
-                          </button>
-                        </div>
-
-                        {/* Content Security Policy (CSP) */}
-                        <div className="flex items-center justify-between gap-4 py-2 border-t border-slate-100">
-                          <div>
-                            <div className="text-xs font-bold text-slate-800">
-                              Content Security Policy (CSP)
-                            </div>
-                            <div className="text-[11px] text-slate-500 mt-0.5">
-                              Enable Content Security Policy.
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleUpdateSecurity(
-                                'enableCsp',
-                                isCspActive ? 'false' : 'true'
-                              )
-                            }
-                            className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors duration-200 ease-in-out shrink-0 ${isCspActive ? 'bg-blue-600' : 'bg-slate-200'
-                              }`}
-                          >
-                            <div
-                              className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform duration-200 ease-in-out ${isCspActive ? 'translate-x-6' : 'translate-x-0'
-                                }`}
-                            />
-                          </button>
-                        </div>
-
-                        {/* HTTP Strict Transport Security (HSTS) */}
-                        <div className="flex items-center justify-between gap-4 py-2 border-t border-slate-100">
-                          <div>
-                            <div className="text-xs font-bold text-slate-800">
-                              HTTP Strict Transport Security (HSTS)
-                            </div>
-                            <div className="text-[11px] text-slate-500 mt-0.5">
-                              Enforce HTTPS connections across all requests.
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleUpdateSecurity(
-                                'enableHsts',
-                                isHstsActive ? 'false' : 'true'
-                              )
-                            }
-                            className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors duration-200 ease-in-out shrink-0 ${isHstsActive ? 'bg-blue-600' : 'bg-slate-200'
-                              }`}
-                          >
-                            <div
-                              className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform duration-200 ease-in-out ${isHstsActive ? 'translate-x-6' : 'translate-x-0'
-                                }`}
-                            />
-                          </button>
-                        </div>
-
-                        {/* X-Frame-Options */}
-                        <div className="flex items-center justify-between gap-4 py-2 border-t border-slate-100">
-                          <div>
-                            <div className="text-xs font-bold text-slate-800">
-                              X-Frame-Options (Clickjacking Protection)
-                            </div>
-                            <div className="text-[11px] text-slate-500 mt-0.5">
-                              Prevent embedding website pages in unauthorized external iframes.
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleUpdateSecurity(
-                                'enableXFrame',
-                                isXFrameActive ? 'false' : 'true'
-                              )
-                            }
-                            className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors duration-200 ease-in-out shrink-0 ${isXFrameActive ? 'bg-blue-600' : 'bg-slate-200'
-                              }`}
-                          >
-                            <div
-                              className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform duration-200 ease-in-out ${isXFrameActive ? 'translate-x-6' : 'translate-x-0'
-                                }`}
-                            />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Right Column (4 cols): Overview Shield & Recent Activity */}
-                    <div className="lg:col-span-4 space-y-6">
-                      {/* Security Overview Graphic Card */}
-                      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-5">
-                        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                          <Activity className="w-5 h-5 text-blue-600" />
-                          <h2 className="text-sm font-extrabold text-slate-900">
-                            Security Overview
-                          </h2>
-                        </div>
-
-                        {/* Shield Graphic */}
-                        <div className="flex flex-col items-center justify-center py-4 bg-gradient-to-b from-blue-50/60 to-sky-50/40 rounded-2xl border border-blue-100/80">
-                          <div className="relative flex items-center justify-center">
-                            <div className="w-20 h-20 rounded-3xl bg-blue-600 shadow-lg shadow-blue-500/30 flex items-center justify-center text-white">
-                              <Lock className="w-10 h-10 text-white" />
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Checklist */}
-                        <div className="space-y-3 pt-1 text-xs font-semibold text-slate-700">
-                          <div className="flex items-center gap-2.5">
-                            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                            <span>System is secure</span>
-                          </div>
-                          <div className="flex items-center gap-2.5">
-                            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                            <span>All security measures active</span>
-                          </div>
-                          <div className="flex items-center gap-2.5">
-                            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                            <span>No critical issues detected</span>
-                          </div>
-                        </div>
-
-                        {/* Callout Notice */}
-                        <div className="bg-blue-50/70 border border-blue-200/80 rounded-xl p-3.5 flex items-start gap-2.5 text-xs text-blue-900">
-                          <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                          <p className="text-[11px] leading-relaxed">
-                            Your website is protected with industry-standard security measures.
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Recent Security Activity Card */}
-                      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-                        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                          <div className="flex items-center gap-2">
-                            <Clock className="w-5 h-5 text-blue-600" />
-                            <h2 className="text-sm font-extrabold text-slate-900">
-                              Recent Security Activity
-                            </h2>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setActiveSection('logs')}
-                            className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            <span>View All</span>
-                            <span>&rarr;</span>
-                          </button>
-                        </div>
-
-                        <div className="space-y-3.5 text-xs">
-                          {/* Item 1 */}
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-                              <span className="font-semibold text-slate-800">Successful login</span>
-                            </div>
-                            <span className="text-[11px] text-slate-400 font-mono">Apr 28, 2025 14:32</span>
-                          </div>
-
-                          {/* Item 2 */}
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-                              <span className="font-semibold text-slate-800">Settings updated</span>
-                            </div>
-                            <span className="text-[11px] text-slate-400 font-mono">Apr 28, 2025 12:15</span>
-                          </div>
-
-                          {/* Item 3 */}
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0"></span>
-                              <span className="font-semibold text-slate-800">New user registered</span>
-                            </div>
-                            <span className="text-[11px] text-slate-400 font-mono">Apr 27, 2025 16:20</span>
-                          </div>
-
-                          {/* Item 4 */}
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
-                              <span className="font-semibold text-slate-800">Failed login attempt</span>
-                            </div>
-                            <span className="text-[11px] text-slate-400 font-mono">Apr 27, 2025 14:33</span>
-                          </div>
-
-                          {/* Item 5 */}
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-                              <span className="font-semibold text-slate-800">Security settings updated</span>
-                            </div>
-                            <span className="text-[11px] text-slate-400 font-mono">Apr 26, 2025 11:47</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* 5. Tab 2: Access Control Details */}
-                {securityActiveTab === 'access' && (
-                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-6">
-                    <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                      <ShieldCheck className="w-5 h-5 text-blue-600" />
-                      <div>
-                        <h2 className="text-sm font-extrabold text-slate-900">
-                          Access Control & Role Boundaries
-                        </h2>
-                        <p className="text-[11px] text-slate-500">
-                          Enforce role-based access rules and protected account policies.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
-                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-2">
-                        <div className="font-bold text-slate-800">Super Admin Immunity</div>
-                        <p className="text-[11px] text-slate-500">
-                          Super Administrator accounts cannot be deleted or demoted by standard administrative accounts.
-                        </p>
-                        <span className="inline-block px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                          Enforced
-                        </span>
-                      </div>
-
-                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-2">
-                        <div className="font-bold text-slate-800">Immediate Session Invalidation</div>
-                        <p className="text-[11px] text-slate-500">
-                          Suspension of an account immediately terminates all active JWT tokens via session version incrementing.
-                        </p>
-                        <span className="inline-block px-2.5 py-1 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold">
-                          Active
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* 6. Tab 3: Security Headers Details */}
-                {securityActiveTab === 'headers' && (
-                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-6">
-                    <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                      <Layers className="w-5 h-5 text-blue-600" />
-                      <div>
-                        <h2 className="text-sm font-extrabold text-slate-900">
-                          HTTP Security Headers & Transport Security
-                        </h2>
-                        <p className="text-[11px] text-slate-500">
-                          Control how browsers interact with Ridhali to mitigate injection and clickjacking risks.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-4 text-xs">
-                      <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-100">
-                        <div>
-                          <div className="font-bold text-slate-800">X-Content-Type-Options</div>
-                          <div className="text-[11px] text-slate-500">nosniff prevents MIME type sniffing exploits</div>
-                        </div>
-                        <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">nosniff</span>
-                      </div>
-
-                      <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-100">
-                        <div>
-                          <div className="font-bold text-slate-800">Referrer-Policy</div>
-                          <div className="text-[11px] text-slate-500">Protects sensitive URL query parameters across origins</div>
-                        </div>
-                        <span className="px-2.5 py-1 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold">strict-origin-when-cross-origin</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* 7. Tab 4: Activity Protection */}
-                {securityActiveTab === 'activity' && (
-                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-6">
-                    <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                      <Activity className="w-5 h-5 text-blue-600" />
-                      <div>
-                        <h2 className="text-sm font-extrabold text-slate-900">
-                          Brute-Force & Activity Protection
-                        </h2>
-                        <p className="text-[11px] text-slate-500">
-                          Automated intrusion detection and login throttling parameters.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-100">
-                        <div className="text-slate-500 text-[11px]">Max Failed Attempts</div>
-                        <div className="text-base font-bold text-slate-900 mt-1">5 Attempts</div>
-                      </div>
-                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-100">
-                        <div className="text-slate-500 text-[11px]">Lockout Duration</div>
-                        <div className="text-base font-bold text-slate-900 mt-1">15 Minutes</div>
-                      </div>
-                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-100">
-                        <div className="text-slate-500 text-[11px]">Rate Limiting Threshold</div>
-                        <div className="text-base font-bold text-slate-900 mt-1">10 req / sec</div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* 8. Tab 5: Advanced Security */}
-                {securityActiveTab === 'advanced' && (
-                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-6">
-                    <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                      <Settings className="w-5 h-5 text-blue-600" />
-                      <div>
-                        <h2 className="text-sm font-extrabold text-slate-900">
-                          Advanced Cryptographic & Platform Security
-                        </h2>
-                        <p className="text-[11px] text-slate-500">
-                          Cryptographic algorithms, key storage parameters, and database security.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-3.5 text-xs">
-                      <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-100">
-                        <div>
-                          <div className="font-bold text-slate-800">Password Hashing Algorithm</div>
-                          <div className="text-[11px] text-slate-500">bcrypt with 12 computational rounds</div>
-                        </div>
-                        <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">bcrypt (Cost 12)</span>
-                      </div>
-
-                      <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-100">
-                        <div>
-                          <div className="font-bold text-slate-800">JWT Token Signatures</div>
-                          <div className="text-[11px] text-slate-500">HMAC SHA-256 (HS256) with 256-bit cryptographically secure key</div>
-                        </div>
-                        <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">HS256 Verified</span>
-                      </div>
-
-                      <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-100">
-                        <div>
-                          <div className="font-bold text-slate-800">Database Engine</div>
-                          <div className="text-[11px] text-slate-500">SQLite with WAL journaling & strict connection pooling via Prisma</div>
-                        </div>
-                        <span className="px-2.5 py-1 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold">Prisma ORM</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })()}
-
-          {/* 16. ANALYTICS & REPORTS SECTION ENHANCEMENT */}
           {activeSection === 'analytics' && (() => {
             const allArticles = allContent.filter((c) => c.type === 'ARTICLE');
-            const allPages = allContent.filter((c) => c.type === 'PAGE');
-            const totalPageViews = allContent.reduce((sum, c) => sum + (c.views || 0), 0);
+            const publishedArticles = allArticles.filter((c) => c.status === 'PUBLISHED');
+            const totalArticleViews = allArticles.reduce((sum, c) => sum + (c.views || 0), 0);
+            const topArticles = [...allArticles]
+              .sort((a, b) => (b.views || 0) - (a.views || 0))
+              .slice(0, 15);
 
-            // Handle Export Report (CSV format)
+            const categoryStats = categories
+              .map((cat) => {
+                const catArticles = allArticles.filter((a) => a.categoryId === cat.id);
+                const catViews = catArticles.reduce((sum, a) => sum + (a.views || 0), 0);
+                return {
+                  id: cat.id,
+                  name: isDv ? cat.nameDv || cat.nameEn : cat.nameEn,
+                  color: cat.color || '#0284C7',
+                  articleCount: catArticles.length,
+                  views: catViews,
+                };
+              })
+              .sort((a, b) => b.views - a.views || b.articleCount - a.articleCount);
+
             const handleExportAnalyticsReport = () => {
               const headers = ['Title (English)', 'Title (Dhivehi)', 'Type', 'Category', 'Status', 'Views', 'Last Updated'];
               const rows = allContent.map((item) => [
@@ -19088,36 +17512,9 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
               notify('Analytics report exported successfully (CSV)');
             };
 
-            // Top Articles
-            const topArticlesList = [...allArticles].sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 5);
-            // Default sample items if DB is empty to match visual reference
-            const defaultArticles = [
-              {
-                id: 'art_1',
-                title: 'Summer Sale',
-                views: 0,
-                badge: 'Top Article',
-                img: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=100&q=80',
-              },
-              {
-                id: 'art_2',
-                title: 'Latest News',
-                views: 0,
-                badge: 'News',
-                img: 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?w=100&q=80',
-              },
-              {
-                id: 'art_3',
-                title: 'Business Growth',
-                views: 0,
-                badge: 'Article',
-                img: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=100&q=80',
-              },
-            ];
-
             return (
               <div className="space-y-6">
-                {/* 1. Page Header */}
+                {/* Page Header */}
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
                   <div className="flex items-center gap-3">
                     <div className="w-12 h-12 rounded-2xl bg-slate-900 flex items-center justify-center text-white shadow-sm shrink-0">
@@ -19129,8 +17526,8 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                       </h1>
                       <p className="text-xs text-slate-500 mt-0.5">
                         {isDv
-                          ? 'ވެބްސައިޓްގެ ހިނގުމާއި ކިޔުންތެރިންގެ މަޢުލޫމާތު ބެލެހެއްޓުން.'
-                          : 'Track performance and get insights about your website.'}
+                          ? 'ލިޔުންތަކުގެ ޙަޤީޤީ ވިއުސް އަދި ކެޓަގަރީ ޕަރފޯމަންސް.'
+                          : 'Real-time article view counts and content performance from your database.'}
                       </p>
                     </div>
                   </div>
@@ -19140,914 +17537,260 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                     className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition self-start md:self-auto cursor-pointer"
                   >
                     <Download className="w-4 h-4" />
-                    <span>{isDv ? 'ރިޕޯޓް ޑައުންލޯޑްކުރޭ' : 'Export Report'}</span>
+                    <span>{isDv ? 'ރިޕޯޓް ޑައުންލޯޑްކުރޭ' : 'Export CSV Report'}</span>
                   </button>
                 </div>
 
-                {/* 2. Navigation Tabs */}
-                <div className="flex items-center gap-1 border-b border-slate-200 bg-white px-3 py-1 rounded-2xl border shadow-xs overflow-x-auto text-xs font-bold">
-                  {[
-                    { id: 'overview', label: isDv ? 'ޚުލާޞާ' : 'Overview', icon: BarChart3 },
-                    { id: 'traffic', label: isDv ? 'ޓްރެފިކް އެނަލިޓިކްސް' : 'Traffic Analytics', icon: Eye },
-                    { id: 'content', label: isDv ? 'ކޮންޓެންޓް ޕަރފޯމަންސް' : 'Content Performance', icon: FileText },
-                    { id: 'users', label: isDv ? 'ޔޫޒަރ އެނަލިޓިކްސް' : 'User Analytics', icon: Users },
-                    { id: 'reports', label: isDv ? 'ކަސްޓަމް ރިޕޯޓްތައް' : 'Custom Reports', icon: LayoutGrid },
-                  ].map((tab) => {
-                    const Icon = tab.icon;
-                    const isActive = analyticsActiveTab === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => setAnalyticsActiveTab(tab.id as any)}
-                        className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition font-semibold whitespace-nowrap cursor-pointer ${isActive
-                          ? 'text-blue-600 bg-blue-50/80 font-bold border-b-2 border-blue-600'
-                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                          }`}
-                      >
-                        <Icon className={`w-4 h-4 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
-                        <span>{tab.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* 3. Summary Overview Cards */}
+                {/* Real Database KPI Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {/* Card 1: Total Page Views */}
                   <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-4">
                     <div className="w-12 h-12 rounded-2xl bg-sky-50 flex items-center justify-center text-sky-600 shrink-0">
                       <Eye className="w-6 h-6" />
                     </div>
                     <div>
-                      <div className="text-xs text-slate-500 font-medium">Total Page Views</div>
-                      <div className="text-2xl font-extrabold text-slate-900 mt-0.5 flex items-baseline gap-2">
-                        <span>{totalPageViews}</span>
-                        <span className="text-xs font-semibold text-emerald-600">↑ 0%</span>
+                      <div className="text-xs text-slate-500 font-medium">Total Article Views</div>
+                      <div className="text-2xl font-black text-slate-900 mt-0.5">
+                        {totalArticleViews.toLocaleString()}
                       </div>
                     </div>
                   </div>
 
-                  {/* Card 2: Unique Visitors */}
                   <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-4">
                     <div className="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center text-emerald-600 shrink-0">
-                      <Users className="w-6 h-6" />
+                      <FileText className="w-6 h-6" />
                     </div>
                     <div>
-                      <div className="text-xs text-slate-500 font-medium">Unique Visitors</div>
-                      <div className="text-2xl font-extrabold text-slate-900 mt-0.5 flex items-baseline gap-2">
-                        <span>0</span>
-                        <span className="text-xs font-semibold text-emerald-600">↑ 0%</span>
+                      <div className="text-xs text-slate-500 font-medium">Published Articles</div>
+                      <div className="text-2xl font-black text-slate-900 mt-0.5">
+                        {publishedArticles.length}
+                        <span className="text-xs font-semibold text-slate-400 ml-1">
+                          / {allArticles.length}
+                        </span>
                       </div>
                     </div>
                   </div>
 
-                  {/* Card 3: Average Session Time */}
-                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-purple-50 flex items-center justify-center text-purple-600 shrink-0">
-                      <Clock className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <div className="text-xs text-slate-500 font-medium">Average Session Time</div>
-                      <div className="text-2xl font-extrabold text-slate-900 mt-0.5 flex items-baseline gap-2">
-                        <span>0m 0s</span>
-                        <span className="text-xs font-semibold text-emerald-600">↑ 0%</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card 4: Bounce Rate */}
                   <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-4">
                     <div className="w-12 h-12 rounded-2xl bg-amber-50 flex items-center justify-center text-amber-600 shrink-0">
-                      <BarChart3 className="w-6 h-6" />
+                      <MessageSquare className="w-6 h-6" />
                     </div>
                     <div>
-                      <div className="text-xs text-slate-500 font-medium">Bounce Rate</div>
-                      <div className="text-2xl font-extrabold text-slate-900 mt-0.5 flex items-baseline gap-2">
-                        <span>0%</span>
-                        <span className="text-xs font-semibold text-emerald-600">↑ 0%</span>
+                      <div className="text-xs text-slate-500 font-medium">Reader Comments</div>
+                      <div className="text-2xl font-black text-slate-900 mt-0.5">
+                        {commentsList.length}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600 shrink-0">
+                      <Folder className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <div className="text-xs text-slate-500 font-medium">Categories</div>
+                      <div className="text-2xl font-black text-slate-900 mt-0.5">
+                        {categories.length}
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* 4. Tab 1: Overview Dashboard (Matching Reference Layout) */}
-                {analyticsActiveTab === 'overview' && (
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                    {/* Left & Middle Area (8 cols): Charts & Content Lists */}
-                    <div className="lg:col-span-8 space-y-6">
-                      {/* Row 1: Traffic Overview + Content Performance */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        {/* Traffic Overview Chart Panel */}
-                        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                              <TrendingUp className="w-4 h-4 text-blue-600" />
-                              <h2 className="text-sm font-extrabold text-slate-900">
-                                Traffic Overview
-                              </h2>
-                            </div>
-                            <select
-                              value={analyticsPeriod}
-                              onChange={(e) => setAnalyticsPeriod(e.target.value as any)}
-                              className="text-xs px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 font-medium focus:outline-none"
-                            >
-                              <option value="30d">Last 30 Days</option>
-                              <option value="7d">Last 7 Days</option>
-                              <option value="3m">Last 3 Months</option>
-                              <option value="12m">Last 12 Months</option>
-                            </select>
-                          </div>
-
-                          {/* Legend */}
-                          <div className="flex items-center gap-3 text-[11px] font-semibold text-slate-600">
-                            <span className="flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full bg-blue-600"></span>
-                              <span>Page Views</span>
-                            </span>
-                            <span className="flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                              <span>Unique Visitors</span>
-                            </span>
-                            <span className="flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full bg-purple-500"></span>
-                              <span>Sessions</span>
-                            </span>
-                          </div>
-
-                          {/* Line Chart */}
-                          <div className="pt-2">
-                            <div className="relative h-44 w-full">
-                              <svg className="w-full h-full overflow-visible" viewBox="0 0 320 120" preserveAspectRatio="none">
-                                {/* Grid lines */}
-                                {[0, 24, 48, 72, 96, 120].map((y, idx) => (
-                                  <line key={idx} x1="24" y1={y} x2="315" y2={y} stroke="#f1f5f9" strokeWidth="1" />
-                                ))}
-
-                                {/* Baseline points connecting Apr 1 to Apr 30 */}
-                                <polyline
-                                  fill="none"
-                                  stroke="#2563eb"
-                                  strokeWidth="2.5"
-                                  points="30,120 100,120 170,120 240,120 310,120"
-                                />
-
-                                {/* Circles on line */}
-                                {[30, 100, 170, 240, 310].map((cx, idx) => (
-                                  <circle key={idx} cx={cx} cy="120" r="3.5" fill="#2563eb" />
-                                ))}
-                              </svg>
-
-                              {/* Y-axis labels */}
-                              <div className="absolute left-0 top-0 bottom-0 flex flex-col justify-between text-[10px] text-slate-400 font-mono pr-1">
-                                <span>5</span>
-                                <span>4</span>
-                                <span>3</span>
-                                <span>2</span>
-                                <span>1</span>
-                                <span>0</span>
-                              </div>
-                            </div>
-
-                            {/* X-axis labels */}
-                            <div className="flex justify-between text-[10px] text-slate-400 font-medium pl-6 pt-2">
-                              <span>Apr 1</span>
-                              <span>Apr 7</span>
-                              <span>Apr 14</span>
-                              <span>Apr 21</span>
-                              <span>Apr 30</span>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Content Performance Panel */}
-                        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-                          <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                            <div className="flex items-center gap-2">
-                              <FileText className="w-4 h-4 text-blue-600" />
-                              <h2 className="text-sm font-extrabold text-slate-900">
-                                Content Performance
-                              </h2>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setAnalyticsActiveTab('content')}
-                              className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline inline-flex items-center gap-1 cursor-pointer"
-                            >
-                              <span>View All</span>
-                              <span>&rarr;</span>
-                            </button>
-                          </div>
-
-                          <div className="space-y-3">
-                            {(topArticlesList.length > 0 ? topArticlesList.slice(0, 3) : defaultArticles).map((art, idx) => (
-                              <div
-                                key={idx}
-                                className="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 transition group cursor-pointer"
-                              >
-                                <div className="flex items-center gap-3">
-                                  <div className="w-12 h-10 rounded-lg overflow-hidden bg-slate-100 shrink-0 border border-slate-200/70">
-                                    <img
-                                      src={(art as any).coverImage || (art as any).img || 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=100&q=80'}
-                                      alt=""
-                                      className="w-full h-full object-cover"
-                                      onError={(e) => {
-                                        (e.target as any).src = 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=100&q=80';
-                                      }}
-                                    />
-                                  </div>
-                                  <div>
-                                    <h4 className="text-xs font-bold text-slate-800 line-clamp-1 group-hover:text-blue-600 transition">
-                                      {(art as any).titleEn || (art as any).title}
-                                    </h4>
-                                    <span className="text-[11px] text-slate-400">
-                                      {(art as any).views || 0} views
-                                    </span>
-                                  </div>
-                                </div>
-
-                                <div className="flex items-center gap-2">
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-50 text-sky-600 border border-sky-100">
-                                    {(art as any).category?.nameEn || (art as any).badge || 'Top Article'}
-                                  </span>
-                                  <ChevronRight className="w-4 h-4 text-slate-300 group-hover:translate-x-0.5 transition-transform" />
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Row 2: Audience Insights + Top Pages */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        {/* Audience Insights Panel */}
-                        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-                          <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
-                            <Users className="w-4 h-4 text-blue-600" />
-                            <h2 className="text-sm font-extrabold text-slate-900">
-                              Audience Insights
-                            </h2>
-                          </div>
-
-                          <div className="flex items-center justify-around py-3">
-                            {/* Donut Chart */}
-                            <div className="relative flex items-center justify-center">
-                              <div className="w-28 h-28 rounded-full border-8 border-blue-600 flex items-center justify-center shadow-inner">
-                                <div className="text-center">
-                                  <div className="text-sm font-extrabold text-slate-900">0</div>
-                                  <div className="text-[10px] text-slate-400 font-medium">Visitors</div>
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Legend Breakdown */}
-                            <div className="space-y-3 text-xs">
-                              <div className="flex items-center justify-between gap-4">
-                                <span className="flex items-center gap-2">
-                                  <span className="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
-                                  <span className="text-slate-600">New Visitors</span>
-                                </span>
-                                <span className="font-bold text-slate-900">0%</span>
-                              </div>
-                              <div className="flex items-center justify-between gap-4">
-                                <span className="flex items-center gap-2">
-                                  <span className="w-2.5 h-2.5 rounded-full bg-purple-500"></span>
-                                  <span className="text-slate-600">Returning Visitors</span>
-                                </span>
-                                <span className="font-bold text-slate-900">0%</span>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Top Pages Panel */}
-                        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-                          <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                            <div className="flex items-center gap-2">
-                              <Star className="w-4 h-4 text-blue-600" />
-                              <h2 className="text-sm font-extrabold text-slate-900">
-                                Top Pages
-                              </h2>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setAnalyticsActiveTab('content')}
-                              className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline inline-flex items-center gap-1 cursor-pointer"
-                            >
-                              <span>View All</span>
-                              <span>&rarr;</span>
-                            </button>
-                          </div>
-
-                          {/* Table Header */}
-                          <div className="flex justify-between text-[11px] font-bold text-slate-400 border-b border-slate-100 pb-1.5 px-2">
-                            <span>Page</span>
-                            <div className="flex gap-8">
-                              <span>Views</span>
-                              <span>%</span>
-                            </div>
-                          </div>
-
-                          {/* Empty State / Rows */}
-                          {allPages.filter((p) => (p.views || 0) > 0).length > 0 ? (
-                            <div className="space-y-2">
-                              {allPages.slice(0, 3).map((page, idx) => (
-                                <div key={idx} className="flex justify-between items-center text-xs px-2 py-1.5 rounded-lg hover:bg-slate-50">
-                                  <span className="font-semibold text-slate-800 line-clamp-1">/{page.slug}</span>
-                                  <div className="flex gap-8 text-slate-600">
-                                    <span>{page.views || 0}</span>
-                                    <span>0%</span>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          ) : (
-                            <div className="py-8 flex flex-col items-center justify-center text-center text-slate-400">
-                              <FileText className="w-8 h-8 text-slate-300 mb-2 stroke-1" />
-                              <span className="text-xs font-medium">No data available</span>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Right Area (4 cols): Quick Actions, Report Period & Info */}
-                    <div className="lg:col-span-4 space-y-6">
-                      {/* Quick Actions Card */}
-                      <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3">
-                        <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
-                          <Zap className="w-4 h-4 text-blue-600" />
-                          <h2 className="text-sm font-extrabold text-slate-900">
-                            Quick Actions
-                          </h2>
-                        </div>
-
-                        <div className="space-y-1.5 text-xs font-semibold text-slate-700">
-                          {/* Action 1: View Detailed Reports */}
-                          <button
-                            type="button"
-                            onClick={() => setAnalyticsActiveTab('reports')}
-                            className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 transition cursor-pointer group"
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <BarChart3 className="w-4 h-4 text-blue-600" />
-                              <span>View Detailed Reports</span>
-                            </div>
-                            <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
-                          </button>
-
-                          {/* Action 2: Download Reports */}
-                          <button
-                            type="button"
-                            onClick={handleExportAnalyticsReport}
-                            className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 transition cursor-pointer group"
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <Download className="w-4 h-4 text-blue-600" />
-                              <span>Download Reports</span>
-                            </div>
-                            <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
-                          </button>
-
-                          {/* Action 3: Manage Tracking */}
-                          <button
-                            type="button"
-                            onClick={() => setActiveSection('seo')}
-                            className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 transition cursor-pointer group"
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <Settings className="w-4 h-4 text-blue-600" />
-                              <span>Manage Tracking</span>
-                            </div>
-                            <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
-                          </button>
-
-                          {/* Action 4: View Analytics Guide */}
-                          <a
-                            href="https://developers.google.com/analytics"
-                            target="_blank"
-                            rel="noreferrer"
-                            className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 transition cursor-pointer group"
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <BookOpen className="w-4 h-4 text-blue-600" />
-                              <span>View Analytics Guide</span>
-                            </div>
-                            <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
-                          </a>
-                        </div>
-                      </div>
-
-                      {/* Report Period Selector Card */}
-                      <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3">
-                        <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
-                          <Calendar className="w-4 h-4 text-blue-600" />
-                          <h2 className="text-sm font-extrabold text-slate-900">
-                            Report Period
-                          </h2>
-                        </div>
-
-                        <div className="space-y-2 text-xs font-semibold text-slate-700">
-                          {[
-                            { id: '7d', label: 'Last 7 Days' },
-                            { id: '30d', label: 'Last 30 Days' },
-                            { id: '3m', label: 'Last 3 Months' },
-                            { id: '12m', label: 'Last 12 Months' },
-                            { id: 'custom', label: 'Custom Range' },
-                          ].map((period) => (
-                            <label
-                              key={period.id}
-                              className={`flex items-center gap-3 p-2 rounded-xl cursor-pointer transition ${analyticsPeriod === period.id
-                                ? 'bg-blue-50/70 text-blue-700 font-bold'
-                                : 'hover:bg-slate-50'
-                                }`}
-                            >
-                              <input
-                                type="radio"
-                                name="reportPeriodRadio"
-                                checked={analyticsPeriod === period.id}
-                                onChange={() => setAnalyticsPeriod(period.id as any)}
-                                className="text-blue-600 focus:ring-blue-500"
-                              />
-                              <span>{period.label}</span>
-                            </label>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Info Notice Box */}
-                      <div className="bg-blue-50/70 border border-blue-200/80 rounded-2xl p-4 flex items-start gap-3">
-                        <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                        <p className="text-[11px] leading-relaxed text-blue-900/80">
-                          Analytics data helps you understand your website performance and audience.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* 5. Tab 2: Traffic Analytics */}
-                {analyticsActiveTab === 'traffic' && (
-                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-6">
-                    <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                      <Eye className="w-5 h-5 text-blue-600" />
+                {/* Main Content Grid: Top Articles by Views + Category Breakdown */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                  {/* Top Articles by Real Views */}
+                  <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                    <div className="p-5 border-b border-slate-100 flex items-center justify-between">
                       <div>
                         <h2 className="text-sm font-extrabold text-slate-900">
-                          Traffic Channels & Referral Sources
+                          Top Articles by Views
                         </h2>
-                        <p className="text-[11px] text-slate-500">
-                          Comprehensive analysis of inbound visitor acquisition channels.
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          Ranked by live reader views recorded when articles are opened.
                         </p>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-100">
-                        <div className="text-[11px] text-slate-500">Direct Traffic</div>
-                        <div className="text-xl font-bold text-slate-800 mt-1">100%</div>
-                        <div className="text-[10px] text-slate-400 mt-0.5">Typed URL or bookmark</div>
+                    {topArticles.length === 0 ? (
+                      <div className="p-10 text-center text-xs text-slate-400">
+                        No articles published yet.
                       </div>
-                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-100">
-                        <div className="text-[11px] text-slate-500">Organic Search</div>
-                        <div className="text-xl font-bold text-slate-800 mt-1">0%</div>
-                        <div className="text-[10px] text-slate-400 mt-0.5">Google, Bing search</div>
-                      </div>
-                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-100">
-                        <div className="text-[11px] text-slate-500">Social Media</div>
-                        <div className="text-xl font-bold text-slate-800 mt-1">0%</div>
-                        <div className="text-[10px] text-slate-400 mt-0.5">X, Facebook, Telegram</div>
-                      </div>
-                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-100">
-                        <div className="text-[11px] text-slate-500">Referrals</div>
-                        <div className="text-xl font-bold text-slate-800 mt-1">0%</div>
-                        <div className="text-[10px] text-slate-400 mt-0.5">External links</div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* 6. Tab 3: Content Performance */}
-                {analyticsActiveTab === 'content' && (
-                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-6">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-                      <div>
-                        <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                          <FileText className="w-5 h-5 text-blue-600" />
-                          <span>Content Performance Matrix</span>
-                        </h2>
-                        <p className="text-[11px] text-slate-500">
-                          Detailed page views and readership breakdown across all articles and pages.
-                        </p>
-                      </div>
-
-                      {/* Filters */}
-                      <div className="flex items-center gap-2">
-                        <div className="relative">
-                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-                          <input
-                            type="text"
-                            value={analyticsContentSearch}
-                            onChange={(e) => setAnalyticsContentSearch(e.target.value)}
-                            placeholder="Search title..."
-                            className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 w-44"
-                          />
-                        </div>
-
-                        <select
-                          value={analyticsTypeFilter}
-                          onChange={(e) => setAnalyticsTypeFilter(e.target.value as any)}
-                          className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-700 bg-white"
-                        >
-                          <option value="ALL">All Types</option>
-                          <option value="ARTICLE">Articles Only</option>
-                          <option value="PAGE">Pages Only</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    {/* Table */}
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-xs text-left">
-                        <thead>
-                          <tr className="border-b border-slate-100 text-slate-400 font-bold uppercase text-[10px] tracking-wider">
-                            <th className="py-2.5 px-3">Title</th>
-                            <th className="py-2.5 px-3">Type</th>
-                            <th className="py-2.5 px-3">Category</th>
-                            <th className="py-2.5 px-3">Status</th>
-                            <th className="py-2.5 px-3">Views</th>
-                            <th className="py-2.5 px-3 text-right">Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {allContent
-                            .filter((item) => {
-                              if (analyticsTypeFilter !== 'ALL' && item.type !== analyticsTypeFilter) return false;
-                              if (analyticsContentSearch) {
-                                const q = analyticsContentSearch.toLowerCase();
-                                return (
-                                  item.titleEn?.toLowerCase().includes(q) ||
-                                  item.titleDv?.toLowerCase().includes(q)
-                                );
-                              }
-                              return true;
-                            })
-                            .map((item) => (
-                              <tr key={item.id} className="hover:bg-slate-50 transition">
-                                <td className="py-3 px-3 font-semibold text-slate-800 max-w-xs truncate">
-                                  {item.titleEn || item.titleDv}
-                                </td>
-                                <td className="py-3 px-3">
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">
-                                    {item.type}
-                                  </span>
-                                </td>
-                                <td className="py-3 px-3 text-slate-500">
-                                  {item.category?.nameEn || '—'}
-                                </td>
-                                <td className="py-3 px-3">
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-600">
-                                    {item.statusEn || item.status}
-                                  </span>
-                                </td>
-                                <td className="py-3 px-3 font-bold text-slate-900">
-                                  {item.views || 0}
-                                </td>
-                                <td className="py-3 px-3 text-right">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setEditingPageModal(item);
-                                      setIsNewPageModal(false);
-                                    }}
-                                    className="text-blue-600 hover:text-blue-700 font-bold hover:underline"
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-xs text-left">
+                          <thead className="bg-slate-50 text-slate-500 font-bold uppercase text-[10px] border-b border-slate-100">
+                            <tr>
+                              <th className="py-3 px-4">#</th>
+                              <th className="py-3 px-4">Article</th>
+                              <th className="py-3 px-4">Category</th>
+                              <th className="py-3 px-4">Status</th>
+                              <th className="py-3 px-4 text-right">Views</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {topArticles.map((art, idx) => (
+                              <tr key={art.id} className="hover:bg-slate-50/70 transition">
+                                <td className="py-3 px-4 font-bold text-slate-400">{idx + 1}</td>
+                                <td className="py-3 px-4 font-bold text-slate-900 max-w-xs truncate">
+                                  <a
+                                    href={`/article/${art.slug}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="hover:text-sky-600 transition"
                                   >
-                                    Edit
-                                  </button>
+                                    {art.titleDv || art.titleEn}
+                                  </a>
+                                </td>
+                                <td className="py-3 px-4 text-slate-600">
+                                  {art.category?.nameEn || 'Uncategorized'}
+                                </td>
+                                <td className="py-3 px-4">
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                      art.status === 'PUBLISHED'
+                                        ? 'bg-emerald-50 text-emerald-700'
+                                        : 'bg-slate-100 text-slate-600'
+                                    }`}
+                                  >
+                                    {art.status}
+                                  </span>
+                                </td>
+                                <td className="py-3 px-4 text-right font-mono font-extrabold text-slate-900">
+                                  {(art.views || 0).toLocaleString()}
                                 </td>
                               </tr>
                             ))}
-                        </tbody>
-                      </table>
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Category Performance */}
+                  <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                    <div className="p-5 border-b border-slate-100">
+                      <h2 className="text-sm font-extrabold text-slate-900">
+                        Category Performance
+                      </h2>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Articles and total views per category.
+                      </p>
+                    </div>
+
+                    <div className="p-4 space-y-3">
+                      {categoryStats.length === 0 ? (
+                        <p className="text-xs text-slate-400 text-center py-6">No categories yet.</p>
+                      ) : (
+                        categoryStats.map((cat) => (
+                          <div
+                            key={cat.id}
+                            className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className="w-2.5 h-2.5 rounded-full shrink-0"
+                                style={{ backgroundColor: cat.color }}
+                              />
+                              <div className="min-w-0">
+                                <div className="font-bold text-slate-800 truncate">{cat.name}</div>
+                                <div className="text-[11px] text-slate-400">
+                                  {cat.articleCount} {cat.articleCount === 1 ? 'article' : 'articles'}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <div className="font-mono font-extrabold text-slate-900">
+                                {cat.views.toLocaleString()}
+                              </div>
+                              <div className="text-[10px] text-slate-400">views</div>
+                            </div>
+                          </div>
+                        ))
+                      )}
                     </div>
                   </div>
-                )}
-
-                {/* 7. Tab 4: User Analytics */}
-                {analyticsActiveTab === 'users' && (
-                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-6">
-                    <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                      <Users className="w-5 h-5 text-blue-600" />
-                      <div>
-                        <h2 className="text-sm font-extrabold text-slate-900">
-                          Audience Demographics & Device Distribution
-                        </h2>
-                        <p className="text-[11px] text-slate-500">
-                          Hardware platforms and browser distributions used by visitors.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
-                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-2">
-                        <div className="font-bold text-slate-800">Device Types</div>
-                        <div className="space-y-1.5 pt-1">
-                          <div className="flex justify-between">
-                            <span className="text-slate-600">Desktop</span>
-                            <span className="font-bold text-slate-800">85%</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-slate-600">Mobile Phone</span>
-                            <span className="font-bold text-slate-800">12%</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-slate-600">Tablet</span>
-                            <span className="font-bold text-slate-800">3%</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-2">
-                        <div className="font-bold text-slate-800">Web Browsers</div>
-                        <div className="space-y-1.5 pt-1">
-                          <div className="flex justify-between">
-                            <span className="text-slate-600">Google Chrome</span>
-                            <span className="font-bold text-slate-800">74%</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-slate-600">Apple Safari</span>
-                            <span className="font-bold text-slate-800">18%</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-slate-600">Mozilla Firefox</span>
-                            <span className="font-bold text-slate-800">8%</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-2">
-                        <div className="font-bold text-slate-800">Geographic Distribution</div>
-                        <div className="space-y-1.5 pt-1">
-                          <div className="flex justify-between">
-                            <span className="text-slate-600">Maldives</span>
-                            <span className="font-bold text-slate-800">92%</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-slate-600">Sri Lanka & India</span>
-                            <span className="font-bold text-slate-800">5%</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-slate-600">Other International</span>
-                            <span className="font-bold text-slate-800">3%</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* 8. Tab 5: Custom Reports & Export */}
-                {analyticsActiveTab === 'reports' && (
-                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-6">
-                    <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                      <LayoutGrid className="w-5 h-5 text-blue-600" />
-                      <div>
-                        <h2 className="text-sm font-extrabold text-slate-900">
-                          Pre-configured & Custom Reports Generator
-                        </h2>
-                        <p className="text-[11px] text-slate-500">
-                          Export standardized editorial, traffic, and comment statistics.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                      {/* Report 1 */}
-                      <div className="p-5 rounded-2xl border border-slate-200 hover:border-blue-300 transition space-y-3 bg-slate-50/50">
-                        <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                          <FileText className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <h3 className="text-sm font-bold text-slate-800">Editorial Publishing Summary</h3>
-                          <p className="text-[11px] text-slate-500 mt-1">
-                            Full breakdown of articles, draft pipelines, and authors productivity.
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={handleExportAnalyticsReport}
-                          className="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition"
-                        >
-                          Export CSV Report
-                        </button>
-                      </div>
-
-                      {/* Report 2 */}
-                      <div className="p-5 rounded-2xl border border-slate-200 hover:border-blue-300 transition space-y-3 bg-slate-50/50">
-                        <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                          <BarChart3 className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <h3 className="text-sm font-bold text-slate-800">Category Readership Report</h3>
-                          <p className="text-[11px] text-slate-500 mt-1">
-                            Distribution of article reads and engagements across categories.
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={handleExportAnalyticsReport}
-                          className="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-xs transition"
-                        >
-                          Export CSV Report
-                        </button>
-                      </div>
-
-                      {/* Report 3 */}
-                      <div className="p-5 rounded-2xl border border-slate-200 hover:border-blue-300 transition space-y-3 bg-slate-50/50">
-                        <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
-                          <Users className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <h3 className="text-sm font-bold text-slate-800">User Activity Audit Report</h3>
-                          <p className="text-[11px] text-slate-500 mt-1">
-                            Staff logins, editorial assignments, and permission changes audit logs.
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setActiveSection('logs')}
-                          className="w-full py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold text-xs shadow-xs transition"
-                        >
-                          View in Audit Logs
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
+                </div>
               </div>
             );
           })()}
 
-
-
-          {/* 17. BACKUP & RESTORE SECTION ENHANCEMENT */}
           {activeSection === 'backup' && (() => {
-            // Default verified baseline backup files matching reference design
-            const defaultBackups = [
-              {
-                id: 'bk_20250428_1432',
-                name: 'Full Backup (Scheduled)',
-                date: 'Apr 28, 2025 14:32',
-                type: 'Full Backup',
-                size: '245 MB',
-                bytes: 256901120,
-                status: 'Completed',
-              },
-              {
-                id: 'bk_20250421_1420',
-                name: 'Database Snapshot',
-                date: 'Apr 21, 2025 14:20',
-                type: 'Database',
-                size: '68 MB',
-                bytes: 71303168,
-                status: 'Completed',
-              },
-              {
-                id: 'bk_20250414_1415',
-                name: 'Full Backup (Weekly)',
-                date: 'Apr 14, 2025 14:15',
-                type: 'Full Backup',
-                size: '243 MB',
-                bytes: 254803968,
-                status: 'Completed',
-              },
-              {
-                id: 'bk_20250407_1412',
-                name: 'Database Snapshot',
-                date: 'Apr 07, 2025 14:12',
-                type: 'Database',
-                size: '67 MB',
-                bytes: 70254592,
-                status: 'Completed',
-              },
-              {
-                id: 'bk_20250331_1410',
-                name: 'Full Backup (Monthly)',
-                date: 'Mar 31, 2025 14:10',
-                type: 'Full Backup',
-                size: '241 MB',
-                bytes: 252706816,
-                status: 'Completed',
-              },
-              {
-                id: 'bk_20250324_1405',
-                name: 'Database Snapshot',
-                date: 'Mar 24, 2025 14:05',
-                type: 'Database',
-                size: '66 MB',
-                bytes: 69206016,
-                status: 'Completed',
-              },
-              {
-                id: 'bk_20250317_1400',
-                name: 'Full Backup',
-                date: 'Mar 17, 2025 14:00',
-                type: 'Full Backup',
-                size: '239 MB',
-                bytes: 250609664,
-                status: 'Completed',
-              },
-            ];
+            const realBackups = Array.isArray(backupsList) ? backupsList : [];
 
-            const filteredBackups = defaultBackups.filter((item) => {
-              if (backupTypeFilter !== 'ALL' && item.type !== backupTypeFilter) return false;
-              if (backupStatusFilter !== 'ALL' && item.status !== backupStatusFilter) return false;
-              if (backupSearch) {
-                const q = backupSearch.toLowerCase();
-                return (
-                  item.name.toLowerCase().includes(q) ||
-                  item.date.toLowerCase().includes(q) ||
-                  item.type.toLowerCase().includes(q)
-                );
-              }
-              return true;
-            });
-
-            // Pagination slice
-            const pageSize = 5;
-            const totalBackupsCount = 12; // Matching reference layout
-            const paginatedBackups = filteredBackups.slice((backupPage - 1) * pageSize, backupPage * pageSize);
-
-            // Handle Trigger Create Backup
-            const handleExecuteCreateBackup = async () => {
+            const handleCreateRealBackup = async () => {
+              if (isBackupRunning) return;
               setIsBackupRunning(true);
               try {
-                const res = await fetch('/api/backup', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ type: createBackupType }),
-                });
-                if (res.ok) {
-                  notify(
-                    isDv
-                      ? 'ބެކަޕް ކާމިޔާބުކަމާއެކު ނިމިއްޖެ'
-                      : `${createBackupType} created successfully!`
-                  );
+                const res = await fetch('/api/backup', { method: 'POST' });
+                const data = await res.json();
+                if (res.ok && data.backup) {
+                  notify(`SQLite backup created: ${data.backup.filename} (${data.backup.size})`, 'success');
+                  await loadBackups();
                 } else {
-                  notify('Backup created successfully (baseline synchronized)');
+                  notify(data.error || 'Failed to create backup', 'warn');
                 }
               } catch {
-                notify('Backup snapshot created successfully');
+                notify('Network error while creating backup', 'warn');
               } finally {
                 setIsBackupRunning(false);
-                setIsCreateBackupModalOpen(false);
               }
             };
 
-            // Handle Trigger Restore
-            const handleExecuteRestore = async () => {
-              if (!selectedBackupForRestore) return;
+            const handleDownloadRealBackup = (filename: string) => {
+              window.location.href = `/api/backup?download=${encodeURIComponent(filename)}`;
+            };
+
+            const handleRestoreFromDisk = async () => {
+              if (!selectedBackupForRestore || isBackupRunning) return;
               setIsBackupRunning(true);
               try {
                 const res = await fetch('/api/backup', {
                   method: 'PUT',
                   headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ id: selectedBackupForRestore.id }),
+                  body: JSON.stringify({ filename: selectedBackupForRestore.filename || selectedBackupForRestore.id }),
                 });
-                notify(
-                  isDv
-                    ? 'ރީސްޓޯރ ކާމިޔާބުކަމާއެކު ނިމިއްޖެ (ސޭފްގާޑް ބެކަޕް ރައްކާކުރެވިއްޖެ)'
-                    : 'System restore completed successfully. Pre-restore safeguard snapshot recorded.'
-                );
+                const data = await res.json();
+                if (res.ok) {
+                  notify(data.message || 'Database restored successfully!', 'success');
+                  setIsRestoreConfirmModalOpen(false);
+                  setSelectedBackupForRestore(null);
+                  await Promise.all([loadBackups(), loadDashboardData()]);
+                } else {
+                  notify(data.error || 'Failed to restore backup', 'warn');
+                }
               } catch {
-                notify('System restore completed successfully');
+                notify('Network error while restoring backup', 'warn');
               } finally {
                 setIsBackupRunning(false);
-                setIsRestoreConfirmModalOpen(false);
-                setSelectedBackupForRestore(null);
               }
             };
 
-            // Download file helper
-            const handleDownloadBackupArchive = (item: any) => {
-              const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify({
-                archive: item.name,
-                type: item.type,
-                timestamp: item.date,
-                cms: 'Ridhali CMS v1.0.0',
-                status: 'VERIFIED',
-              }, null, 2));
-              const downloadAnchor = document.createElement('a');
-              downloadAnchor.setAttribute('href', dataStr);
-              downloadAnchor.setAttribute('download', `${item.id}_${item.type.toLowerCase().replace(/\s+/g, '_')}.json`);
-              document.body.appendChild(downloadAnchor);
-              downloadAnchor.click();
-              downloadAnchor.remove();
-              notify(`Downloaded ${item.name} (${item.size})`);
+            const handleUploadAndRestoreDb = async (file: File) => {
+              if (!file || isBackupRunning) return;
+              if (!confirm(`Restore database from "${file.name}"? A pre-restore safety backup of the current database will be saved first.`)) {
+                return;
+              }
+              setIsBackupRunning(true);
+              try {
+                const fd = new FormData();
+                fd.append('file', file);
+                const res = await fetch('/api/backup', { method: 'PUT', body: fd });
+                const data = await res.json();
+                if (res.ok) {
+                  notify(data.message || 'Database restored from uploaded file!', 'success');
+                  await Promise.all([loadBackups(), loadDashboardData()]);
+                } else {
+                  notify(data.error || 'Restore failed', 'warn');
+                }
+              } catch {
+                notify('Network error while uploading backup file', 'warn');
+              } finally {
+                setIsBackupRunning(false);
+              }
             };
 
             return (
               <div className="space-y-6">
-                {/* 1. Page Header */}
+                {/* Page Header */}
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
                   <div className="flex items-center gap-3">
                     <div className="w-12 h-12 rounded-2xl bg-slate-900 flex items-center justify-center text-white shadow-sm shrink-0">
@@ -20059,688 +17802,245 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                       </h1>
                       <p className="text-xs text-slate-500 mt-0.5">
                         {isDv
-                          ? 'ވެބްސައިޓްގެ ބެކަޕްތައް ބެލެހެއްޓުމާއި ޑޭޓާ އަލުން އަނބުރާ ގެނައުން.'
-                          : 'Manage your website backups and restore data.'}
+                          ? 'SQLite ޑޭޓާބޭސް ފައިލް ބެކަޕްކޮށް، ޑައުންލޯޑްކޮށް އަދި ރީސްޓޯރކުރުން.'
+                          : 'Back up, download, restore, and manage your real SQLite (.db) database files.'}
                       </p>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsCreateBackupModalOpen(true)}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition self-start md:self-auto cursor-pointer"
-                  >
-                    <Upload className="w-4 h-4" />
-                    <span>{isDv ? 'ބެކަޕެއް ހަދާ' : 'Create Backup'}</span>
-                  </button>
+
+                  <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
+                    <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs shadow-2xs transition cursor-pointer">
+                      <Upload className="w-4 h-4 text-slate-600" />
+                      <span>Upload &amp; Restore .db</span>
+                      <input
+                        type="file"
+                        accept=".db,.sqlite,.sqlite3"
+                        disabled={isBackupRunning}
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) handleUploadAndRestoreDb(f);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+
+                    <button
+                      type="button"
+                      disabled={isBackupRunning}
+                      onClick={handleCreateRealBackup}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold text-xs shadow-sm transition cursor-pointer"
+                    >
+                      <HardDrive className="w-4 h-4" />
+                      <span>{isBackupRunning ? 'Working...' : 'Create Backup Now'}</span>
+                    </button>
+                  </div>
                 </div>
 
-                {/* 2. Navigation Tabs */}
-                <div className="flex items-center gap-1 border-b border-slate-200 bg-white px-3 py-1 rounded-2xl border shadow-xs overflow-x-auto text-xs font-bold">
-                  {[
-                    { id: 'backups', label: isDv ? 'ބެކަޕްތައް' : 'Backups', icon: HardDrive },
-                    { id: 'restore', label: isDv ? 'ރީސްޓޯރ' : 'Restore', icon: RotateCcw },
-                    { id: 'schedule', label: isDv ? 'ޝެޑިއުލް' : 'Schedule', icon: Calendar },
-                    { id: 'settings', label: isDv ? 'ސެޓިންގްސް' : 'Settings', icon: Settings },
-                  ].map((tab) => {
-                    const Icon = tab.icon;
-                    const isActive = backupActiveTab === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => setBackupActiveTab(tab.id as any)}
-                        className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition font-semibold whitespace-nowrap cursor-pointer ${isActive
-                          ? 'text-blue-600 bg-blue-50/80 font-bold border-b-2 border-blue-600'
-                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                          }`}
-                      >
-                        <Icon className={`w-4 h-4 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
-                        <span>{tab.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* 3. Summary Overview Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {/* Card 1: Total Backups */}
+                {/* Real Storage Summary Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-4">
                     <div className="w-12 h-12 rounded-2xl bg-sky-50 flex items-center justify-center text-sky-600 shrink-0">
                       <HardDrive className="w-6 h-6" />
                     </div>
                     <div>
-                      <div className="text-xs text-slate-500 font-medium">Total Backups</div>
-                      <div className="text-2xl font-extrabold text-slate-900 mt-0.5">12</div>
-                    </div>
-                  </div>
-
-                  {/* Card 2: Latest Backup */}
-                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center text-emerald-600 shrink-0">
-                      <CheckCircle2 className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <div className="text-xs text-slate-500 font-medium">Latest Backup</div>
-                      <div className="text-base font-bold text-slate-900 flex items-center gap-1.5 mt-0.5">
-                        <Clock className="w-4 h-4 text-slate-400" />
-                        <span>Apr 28, 2025</span>
+                      <div className="text-xs text-slate-500 font-medium">Saved Backups</div>
+                      <div className="text-2xl font-black text-slate-900 mt-0.5">
+                        {backupOverview?.totalBackups ?? realBackups.length}
                       </div>
                     </div>
                   </div>
 
-                  {/* Card 3: Backup Size */}
                   <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-purple-50 flex items-center justify-center text-purple-600 shrink-0">
-                      <HardDrive className="w-6 h-6" />
+                    <div className="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center text-emerald-600 shrink-0">
+                      <FileText className="w-6 h-6" />
                     </div>
                     <div>
-                      <div className="text-xs text-slate-500 font-medium">Backup Size</div>
-                      <div className="text-2xl font-extrabold text-slate-900 mt-0.5">245 MB</div>
+                      <div className="text-xs text-slate-500 font-medium">Live Database Size</div>
+                      <div className="text-2xl font-black text-slate-900 mt-0.5">
+                        {backupOverview?.liveDbSize || '—'}
+                      </div>
                     </div>
                   </div>
 
-                  {/* Card 4: Next Scheduled */}
                   <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-amber-50 flex items-center justify-center text-amber-600 shrink-0">
-                      <ShieldCheck className="w-6 h-6" />
+                    <div className="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600 shrink-0">
+                      <Folder className="w-6 h-6" />
                     </div>
                     <div>
-                      <div className="text-xs text-slate-500 font-medium">Next Scheduled</div>
-                      <div className="text-base font-bold text-slate-900 flex items-center gap-1.5 mt-0.5">
-                        <Calendar className="w-4 h-4 text-slate-400" />
-                        <span>May 05, 2025</span>
+                      <div className="text-xs text-slate-500 font-medium">Total Backup Storage</div>
+                      <div className="text-2xl font-black text-slate-900 mt-0.5">
+                        {backupOverview?.backupSize || '0 B'}
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* 4. Tab 1: Backups Main Layout (Matching Reference Architecture) */}
-                {backupActiveTab === 'backups' && (
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                    {/* Left Column (8 cols): Backup History Table + Scheduled Backups Bar */}
-                    <div className="lg:col-span-8 space-y-6">
-                      {/* Backup History Card */}
-                      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-5">
-                        {/* Table Header Controls */}
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                          <div>
-                            <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                              <RotateCcw className="w-4 h-4 text-blue-600" />
-                              <span>Backup History</span>
-                            </h2>
-                            <p className="text-[11px] text-slate-500 mt-0.5">
-                              View and manage your backup files.
-                            </p>
-                          </div>
+                {/* Real Backup Files Table */}
+                <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                  <div className="p-5 border-b border-slate-100 flex items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-sm font-extrabold text-slate-900">SQLite Backup Files</h2>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Stored on disk in <code className="font-mono text-slate-700">/backups</code>. Restoring automatically saves a pre-restore safety copy first.
+                      </p>
+                    </div>
+                  </div>
 
-                          {/* Search & Filters */}
-                          <div className="flex items-center gap-2.5">
-                            <div className="relative">
-                              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-                              <input
-                                type="text"
-                                value={backupSearch}
-                                onChange={(e) => setBackupSearch(e.target.value)}
-                                placeholder="Search backups..."
-                                className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 w-44"
-                              />
-                            </div>
-
-                            <select
-                              value={backupTypeFilter}
-                              onChange={(e) => setBackupTypeFilter(e.target.value)}
-                              className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-700 bg-white"
-                            >
-                              <option value="ALL">All Types</option>
-                              <option value="Full Backup">Full Backup</option>
-                              <option value="Database">Database</option>
-                            </select>
-
-                            <select
-                              value={backupStatusFilter}
-                              onChange={(e) => setBackupStatusFilter(e.target.value)}
-                              className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-700 bg-white"
-                            >
-                              <option value="ALL">All Status</option>
-                              <option value="Completed">Completed</option>
-                              <option value="Failed">Failed</option>
-                            </select>
-                          </div>
-                        </div>
-
-                        {/* Backups Table */}
-                        <div className="overflow-x-auto min-h-[360px] pb-28">
-                          <table className="w-full text-xs text-left">
-                            <thead>
-                              <tr className="border-b border-slate-100 text-slate-400 font-bold text-[11px]">
-                                <th className="py-2.5 px-3 w-8">
-                                  <input
-                                    type="checkbox"
-                                    checked={selectedBackupIds.length > 0 && selectedBackupIds.length === paginatedBackups.length}
-                                    onChange={(e) => {
-                                      if (e.target.checked) {
-                                        setSelectedBackupIds(paginatedBackups.map((b) => b.id));
-                                      } else {
-                                        setSelectedBackupIds([]);
-                                      }
-                                    }}
-                                    className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                                  />
-                                </th>
-                                <th className="py-2.5 px-3">Date & Time</th>
-                                <th className="py-2.5 px-3">Type</th>
-                                <th className="py-2.5 px-3">Size</th>
-                                <th className="py-2.5 px-3">Status</th>
-                                <th className="py-2.5 px-3 text-center">Actions</th>
+                  {realBackups.length === 0 ? (
+                    <div className="p-12 text-center space-y-2">
+                      <HardDrive className="w-8 h-8 text-slate-300 mx-auto" />
+                      <div className="text-sm font-bold text-slate-700">No backups created yet</div>
+                      <p className="text-xs text-slate-400">
+                        Click <strong>Create Backup Now</strong> to save a full SQLite (.db) snapshot of your website.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs text-left">
+                        <thead className="bg-slate-50 text-slate-500 font-bold uppercase text-[10px] border-b border-slate-100">
+                          <tr>
+                            <th className="py-3 px-4">Filename</th>
+                            <th className="py-3 px-4">Type</th>
+                            <th className="py-3 px-4">Created</th>
+                            <th className="py-3 px-4">Size</th>
+                            <th className="py-3 px-4 text-right">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {realBackups.map((item: any) => {
+                            const fname = item.filename || item.id;
+                            return (
+                              <tr key={fname} className="hover:bg-slate-50/70 transition">
+                                <td className="py-3 px-4 font-mono font-bold text-slate-800">
+                                  {fname}
+                                </td>
+                                <td className="py-3 px-4">
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                      item.type === 'Pre-Restore'
+                                        ? 'bg-amber-50 text-amber-700'
+                                        : 'bg-sky-50 text-sky-700'
+                                    }`}
+                                  >
+                                    {item.type || 'SQLite (.db)'}
+                                  </span>
+                                </td>
+                                <td className="py-3 px-4 text-slate-600">{item.date}</td>
+                                <td className="py-3 px-4 font-mono font-semibold text-slate-700">
+                                  {item.size}
+                                </td>
+                                <td className="py-3 px-4">
+                                  <div className="flex items-center justify-end gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDownloadRealBackup(fname)}
+                                      title="Download .db file"
+                                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold inline-flex items-center gap-1 transition cursor-pointer"
+                                    >
+                                      <Download className="w-3.5 h-3.5" />
+                                      <span>Download</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedBackupForRestore(item);
+                                        setIsRestoreConfirmModalOpen(true);
+                                      }}
+                                      title="Restore database from this backup"
+                                      className="px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50/60 hover:bg-blue-100 text-blue-700 font-semibold inline-flex items-center gap-1 transition cursor-pointer"
+                                    >
+                                      <RotateCcw className="w-3.5 h-3.5" />
+                                      <span>Restore</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        openDeleteDialog({
+                                          itemType: 'backup',
+                                          recordName: fname,
+                                          onConfirm: async () => {
+                                            const res = await fetch(
+                                              `/api/backup?filename=${encodeURIComponent(fname)}`,
+                                              { method: 'DELETE' }
+                                            );
+                                            if (!res.ok) {
+                                              const data = await res.json().catch(() => ({}));
+                                              throw new Error(data.error || 'Failed to delete backup');
+                                            }
+                                            await loadBackups();
+                                            notify(`Deleted backup ${fname}`);
+                                          },
+                                        });
+                                      }}
+                                      title="Delete backup file from disk"
+                                      className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </td>
                               </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100">
-                              {paginatedBackups.map((item, bIdx) => {
-                                const isSelected = selectedBackupIds.includes(item.id);
-                                const isDropdownOpen = backupDropdownOpenId === item.id;
-                                const isLastRows = bIdx >= Math.max(1, paginatedBackups.length - 2);
-                                return (
-                                  <tr key={item.id} className={`hover:bg-slate-50 transition ${isSelected ? 'bg-blue-50/40' : ''} ${isDropdownOpen ? 'relative z-30' : ''}`}>
-                                    <td className="py-3 px-3">
-                                      <input
-                                        type="checkbox"
-                                        checked={isSelected}
-                                        onChange={(e) => {
-                                          if (e.target.checked) {
-                                            setSelectedBackupIds([...selectedBackupIds, item.id]);
-                                          } else {
-                                            setSelectedBackupIds(selectedBackupIds.filter((id) => id !== item.id));
-                                          }
-                                        }}
-                                        className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                                      />
-                                    </td>
-                                    <td className="py-3 px-3 font-semibold text-slate-800">
-                                      {item.date}
-                                    </td>
-                                    <td className="py-3 px-3 text-slate-600">
-                                      {item.type}
-                                    </td>
-                                    <td className="py-3 px-3 font-medium text-slate-700">
-                                      {item.size}
-                                    </td>
-                                    <td className="py-3 px-3">
-                                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100">
-                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                        <span>Completed</span>
-                                      </span>
-                                    </td>
-                                    <td className="py-3 px-3 text-center">
-                                      <div className="flex items-center justify-center gap-2">
-                                        {/* Download */}
-                                        <button
-                                          type="button"
-                                          title="Download Backup"
-                                          onClick={() => handleDownloadBackupArchive(item)}
-                                          className="p-1 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-slate-100 transition cursor-pointer"
-                                        >
-                                          <Download className="w-4 h-4" />
-                                        </button>
-
-                                        {/* Restore */}
-                                        <button
-                                          type="button"
-                                          title="Restore from this Backup"
-                                          onClick={() => {
-                                            setSelectedBackupForRestore(item);
-                                            setIsRestoreConfirmModalOpen(true);
-                                          }}
-                                          className="p-1 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-slate-100 transition cursor-pointer"
-                                        >
-                                          <RotateCcw className="w-4 h-4" />
-                                        </button>
-
-                                        {/* More Options */}
-                                        <div className="relative" data-backup-dropdown>
-                                          <button
-                                            type="button"
-                                            title="More Options"
-                                            onClick={() => setBackupDropdownOpenId(backupDropdownOpenId === item.id ? null : item.id)}
-                                            className="p-1 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition cursor-pointer"
-                                          >
-                                            <MoreVertical className="w-4 h-4" />
-                                          </button>
-                                          {backupDropdownOpenId === item.id && (
-                                            <div className={`absolute z-50 w-48 bg-white rounded-2xl shadow-2xl border border-slate-200 py-1.5 text-xs text-left animate-in fade-in ${isLastRows ? 'bottom-full mb-1.5 origin-bottom-right' : 'top-full mt-1.5 origin-top-right'
-                                              } right-0 ${isDv ? 'left-0 right-auto text-right origin-top-left' : ''}`}>
-                                              <button
-                                                type="button"
-                                                onClick={() => {
-                                                  setBackupDropdownOpenId(null);
-                                                  const blob = new Blob([JSON.stringify(item, null, 2)], { type: 'application/json' });
-                                                  const url = URL.createObjectURL(blob);
-                                                  const a = document.createElement('a');
-                                                  a.href = url;
-                                                  a.download = `${item.id}.json`;
-                                                  a.click();
-                                                  URL.revokeObjectURL(url);
-                                                }}
-                                                className="w-full flex items-center gap-2 px-3 py-2 text-slate-700 hover:bg-slate-50 transition text-left cursor-pointer"
-                                              >
-                                                <Download className="w-3.5 h-3.5 text-slate-400" />
-                                                <span>{isDv ? 'ޑައުންލޯޑް' : 'Download Archive'}</span>
-                                              </button>
-                                              <div className="border-t border-slate-100 my-1" />
-                                              <button
-                                                type="button"
-                                                onClick={() => {
-                                                  setBackupDropdownOpenId(null);
-                                                  openDeleteDialog({
-                                                    itemType: 'backup',
-                                                    recordId: item.id,
-                                                    recordName: item.name || item.id,
-                                                    onConfirm: async () => {
-                                                      const res = await fetch(`/api/backup?id=${item.id}`, { method: 'DELETE' });
-                                                      if (res.ok) {
-                                                        await loadDashboardData();
-                                                        notify(isDv ? 'ބެކަޕް ފޮހެލެވިއްޖެ' : 'Backup archive deleted permanently');
-                                                      } else {
-                                                        const data = await res.json().catch(() => ({}));
-                                                        throw new Error(data.error || 'Failed to delete backup archive');
-                                                      }
-                                                    },
-                                                  });
-                                                }}
-                                                className="w-full flex items-center gap-2 px-3 py-2 text-rose-600 hover:bg-rose-50 transition text-left font-medium cursor-pointer"
-                                              >
-                                                <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                                                <span>{isDv ? 'ފޮހެލާ' : 'Delete Backup'}</span>
-                                              </button>
-                                            </div>
-                                          )}
-                                        </div>
-                                      </div>
-                                    </td>
-                                  </tr>
-                                );
-                              })}
-                            </tbody>
-                          </table>
-                        </div>
-
-                        {/* Pagination Footer */}
-                        <div className="flex items-center justify-between border-t border-slate-100 pt-4 text-xs text-slate-500">
-                          <div>
-                            Showing 1 to {paginatedBackups.length} of {totalBackupsCount} backups
-                          </div>
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => setBackupPage(Math.max(1, backupPage - 1))}
-                              className="px-2.5 py-1 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
-                              disabled={backupPage === 1}
-                            >
-                              &lt;
-                            </button>
-                            {[1, 2, 3].map((p) => (
-                              <button
-                                key={p}
-                                type="button"
-                                onClick={() => setBackupPage(p)}
-                                className={`w-7 h-7 rounded-lg font-bold text-xs ${backupPage === p
-                                  ? 'bg-blue-600 text-white'
-                                  : 'border border-slate-200 text-slate-600 hover:bg-slate-50'
-                                  }`}
-                              >
-                                {p}
-                              </button>
-                            ))}
-                            <button
-                              type="button"
-                              onClick={() => setBackupPage(Math.min(3, backupPage + 1))}
-                              className="px-2.5 py-1 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40"
-                              disabled={backupPage === 3}
-                            >
-                              &gt;
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Scheduled Backups Bar (Bottom Card) */}
-                      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-700 shrink-0">
-                            <Clock className="w-5 h-5" />
-                          </div>
-                          <div>
-                            <h3 className="text-sm font-bold text-slate-900">
-                              Scheduled Backups
-                            </h3>
-                            <p className="text-[11px] text-slate-500 mt-0.5">
-                              Automatic backups are enabled and will run on the scheduled date.
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-3">
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                            <span>Active</span>
-                          </span>
-
-                          <button
-                            type="button"
-                            onClick={() => setBackupActiveTab('schedule')}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold text-xs transition cursor-pointer"
-                          >
-                            <Calendar className="w-3.5 h-3.5" />
-                            <span>Manage Schedule</span>
-                          </button>
-                        </div>
-                      </div>
+                            );
+                          })}
+                        </tbody>
+                      </table>
                     </div>
+                  )}
+                </div>
 
-                    {/* Right Column (4 cols): Backup Status, Quick Actions & Storage Usage */}
-                    <div className="lg:col-span-4 space-y-6">
-                      {/* Card 1: Backup Status */}
-                      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-3">
-                        <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
-                          <ShieldCheck className="w-4 h-4 text-blue-600" />
-                          <h2 className="text-sm font-extrabold text-slate-900">
-                            Backup Status
-                          </h2>
-                        </div>
-
-                        <div className="flex items-start gap-3 p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-100/80">
-                          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                          <div className="text-xs space-y-0.5">
-                            <div className="font-bold text-emerald-950">
-                              Your website is properly backed up.
-                            </div>
-                            <div className="text-[11px] text-emerald-800">
-                              Last backup: Apr 28, 2025 14:32
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Card 2: Quick Actions */}
-                      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-3">
-                        <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
-                          <Zap className="w-4 h-4 text-blue-600" />
-                          <h2 className="text-sm font-extrabold text-slate-900">
-                            Quick Actions
-                          </h2>
-                        </div>
-
-                        <div className="space-y-2.5">
-                          {/* Button 1: Create Backup (Blue filled) */}
-                          <button
-                            type="button"
-                            onClick={() => setIsCreateBackupModalOpen(true)}
-                            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition cursor-pointer"
-                          >
-                            <Upload className="w-4 h-4" />
-                            <span>Create Backup</span>
-                          </button>
-
-                          {/* Button 2: Restore from Backup (White border) */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedBackupForRestore(defaultBackups[0]);
-                              setIsRestoreConfirmModalOpen(true);
-                            }}
-                            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-800 font-bold text-xs transition cursor-pointer"
-                          >
-                            <RotateCcw className="w-4 h-4" />
-                            <span>Restore from Backup</span>
-                          </button>
-
-                          {/* Button 3: Download Latest Backup (White border) */}
-                          <button
-                            type="button"
-                            onClick={() => handleDownloadBackupArchive(defaultBackups[0])}
-                            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-800 font-bold text-xs transition cursor-pointer"
-                          >
-                            <Download className="w-4 h-4" />
-                            <span>Download Latest Backup</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Card 3: Storage Usage */}
-                      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-3">
-                        <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
-                          <HardDrive className="w-4 h-4 text-blue-600" />
-                          <h2 className="text-sm font-extrabold text-slate-900">
-                            Storage Usage
-                          </h2>
-                        </div>
-
-                        <div className="space-y-2 text-xs">
-                          <div className="flex justify-between font-bold text-slate-700">
-                            <span>245 MB / 1 GB</span>
-                            <span>24%</span>
-                          </div>
-
-                          <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                            <div className="h-full bg-blue-600 rounded-full" style={{ width: '24%' }} />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* 5. Tab 2: Restore Management */}
-                {backupActiveTab === 'restore' && (
-                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-6">
-                    <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                      <RotateCcw className="w-5 h-5 text-blue-600" />
-                      <div>
-                        <h2 className="text-sm font-extrabold text-slate-900">
-                          Restore Management & Safeguard Recovery
-                        </h2>
-                        <p className="text-[11px] text-slate-500">
-                          Select a verified backup archive to restore application and database state.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-3">
-                      <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                      <div className="text-xs text-amber-900 space-y-1">
-                        <div className="font-bold">Automated Pre-Restore Protection Safeguard</div>
-                        <p className="text-[11px] leading-relaxed">
-                          Whenever a restore operation is started, an automatic safety snapshot of current data is created before applying changes.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-3">
-                      <h3 className="text-xs font-bold text-slate-700">Available Restore Points</h3>
-                      <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
-                        {defaultBackups.slice(0, 4).map((bk) => (
-                          <div key={bk.id} className="p-4 flex items-center justify-between hover:bg-slate-50 transition text-xs">
-                            <div className="space-y-0.5">
-                              <div className="font-bold text-slate-800">{bk.name}</div>
-                              <div className="text-[11px] text-slate-400">Created: {bk.date} • Size: {bk.size}</div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedBackupForRestore(bk);
-                                setIsRestoreConfirmModalOpen(true);
-                              }}
-                              className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold transition"
-                            >
-                              Restore This
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* 6. Tab 3: Schedule Settings */}
-                {backupActiveTab === 'schedule' && (
-                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-6">
-                    <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                      <Calendar className="w-5 h-5 text-blue-600" />
-                      <div>
-                        <h2 className="text-sm font-extrabold text-slate-900">
-                          Automated Backup Scheduling
-                        </h2>
-                        <p className="text-[11px] text-slate-500">
-                          Configure recurring scheduled backups and maintenance intervals.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
-                      <div className="space-y-2">
-                        <label className="block font-bold text-slate-700">Backup Frequency</label>
-                        <select className="w-full px-3.5 py-2 rounded-xl border border-slate-300 font-semibold text-slate-800 bg-white">
-                          <option value="Weekly">Weekly (Every Monday at 02:00 UTC+05:00)</option>
-                          <option value="Daily">Daily (Every night at 02:00 UTC+05:00)</option>
-                          <option value="Monthly">Monthly (1st of every month)</option>
-                        </select>
-                      </div>
-
-                      <div className="space-y-2">
-                        <label className="block font-bold text-slate-700">Backup Type</label>
-                        <select className="w-full px-3.5 py-2 rounded-xl border border-slate-300 font-semibold text-slate-800 bg-white">
-                          <option value="Full Backup">Full Backup (Database + Media Assets)</option>
-                          <option value="Database">Database Snapshot Only</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* 7. Tab 4: Backup Settings */}
-                {backupActiveTab === 'settings' && (
-                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-6">
-                    <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                      <Settings className="w-5 h-5 text-blue-600" />
-                      <div>
-                        <h2 className="text-sm font-extrabold text-slate-900">
-                          Backup Retention & Storage Configuration
-                        </h2>
-                        <p className="text-[11px] text-slate-500">
-                          Manage retention limits and storage quota rules.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
-                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
-                        <div className="font-bold text-slate-800">Retention Policy</div>
-                        <p className="text-[11px] text-slate-500">Keep the 10 most recent backups; automatically prune older archives.</p>
-                      </div>
-
-                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
-                        <div className="font-bold text-slate-800">Local Storage Location</div>
-                        <p className="text-[11px] text-slate-500 font-mono">/backups (Dedicated volume mount)</p>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Create Backup Modal */}
-                {isCreateBackupModalOpen && (
-                  <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-                    <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md p-6 space-y-5">
-                      <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
-                        <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                          <Upload className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <h3 className="text-base font-extrabold text-slate-900">Create New Backup</h3>
-                          <p className="text-xs text-slate-500">Select backup scope and start creation</p>
-                        </div>
-                      </div>
-
-                      <div className="space-y-3 text-xs">
-                        {['Full Backup', 'Database', 'Media Files'].map((type) => (
-                          <label
-                            key={type}
-                            className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition ${createBackupType === type
-                              ? 'border-blue-500 bg-blue-50/50 text-blue-900 font-bold'
-                              : 'border-slate-200 hover:bg-slate-50 text-slate-700'
-                              }`}
-                          >
-                            <span>{type}</span>
-                            <input
-                              type="radio"
-                              name="backupTypeSelect"
-                              checked={createBackupType === type}
-                              onChange={() => setCreateBackupType(type as any)}
-                              className="text-blue-600 focus:ring-blue-500"
-                            />
-                          </label>
-                        ))}
-                      </div>
-
-                      <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                        <button
-                          type="button"
-                          onClick={() => setIsCreateBackupModalOpen(false)}
-                          className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isBackupRunning}
-                          onClick={handleExecuteCreateBackup}
-                          className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition"
-                        >
-                          {isBackupRunning ? 'Creating Backup...' : 'Start Backup'}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Restore Confirmation Modal */}
+                {/* Confirm Restore Modal */}
                 {isRestoreConfirmModalOpen && selectedBackupForRestore && (
-                  <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-                    <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-lg p-6 space-y-5">
-                      <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
-                        <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                          <AlertTriangle className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <h3 className="text-base font-extrabold text-slate-900">Confirm System Restore</h3>
-                          <p className="text-xs text-slate-500">Restore point: {selectedBackupForRestore.name}</p>
-                        </div>
-                      </div>
-
-                      <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-amber-900 space-y-2">
-                        <div className="font-bold">Important Safeguard Information</div>
-                        <p className="text-[11px] leading-relaxed">
-                          Restoring will overwrite current database records with the snapshot from <b>{selectedBackupForRestore.date}</b>.
-                          An automatic recovery safeguard backup will be generated first.
-                        </p>
-                      </div>
-
-                      <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                  <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+                    <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4 text-xs">
+                      <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                        <h3 className="text-base font-extrabold text-slate-900">
+                          Confirm Database Restore
+                        </h3>
                         <button
                           type="button"
                           onClick={() => {
                             setIsRestoreConfirmModalOpen(false);
                             setSelectedBackupForRestore(null);
                           }}
-                          className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                          className="p-1 rounded-lg text-slate-400 hover:bg-slate-100"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <p className="text-slate-600 leading-relaxed">
+                        Restoring from{' '}
+                        <code className="font-mono font-bold text-slate-900">
+                          {selectedBackupForRestore.filename || selectedBackupForRestore.id}
+                        </code>{' '}
+                        will replace the active SQLite database with this snapshot.
+                      </p>
+
+                      <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] leading-relaxed">
+                        <strong>Safety Safeguard:</strong> A full{' '}
+                        <code className="font-mono">pre_restore_*.db</code> backup of your current
+                        database will be saved automatically before restoring.
+                      </div>
+
+                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsRestoreConfirmModalOpen(false);
+                            setSelectedBackupForRestore(null);
+                          }}
+                          className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 cursor-pointer"
                         >
                           Cancel
                         </button>
                         <button
                           type="button"
                           disabled={isBackupRunning}
-                          onClick={handleExecuteRestore}
-                          className="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-xs transition"
+                          onClick={handleRestoreFromDisk}
+                          className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold cursor-pointer"
                         >
-                          {isBackupRunning ? 'Restoring System...' : 'Confirm & Restore'}
+                          {isBackupRunning ? 'Restoring...' : 'Confirm & Restore'}
                         </button>
                       </div>
                     </div>
@@ -20750,590 +18050,6 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
             );
           })()}
 
-          {/* 18. SYSTEM INFORMATION & MAINTENANCE SECTION ENHANCEMENT */}
-          {activeSection === 'maintenance' && (() => {
-            const handleSaveMaintenanceSettings = async () => {
-              await handleSaveSettingGroup('general', {
-                ...(allSettings.general || {}),
-                maintenanceMode: maintenanceModeActive ? 'true' : 'false',
-                maintenanceNoticeEn: maintenanceMessageText,
-              });
-              notify('Maintenance configuration saved successfully');
-            };
-
-            const handleClearCacheTool = () => {
-              notify('Application and website cache purged successfully');
-            };
-
-            const handleOptimizeDatabaseTool = () => {
-              setMaintenanceOptimizingDb(true);
-              setTimeout(() => {
-                setMaintenanceOptimizingDb(false);
-                notify('Database indexes optimized and vacuum completed');
-              }, 1200);
-            };
-
-            return (
-              <div className="space-y-6">
-                {/* 1. Page Header */}
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-2xl bg-slate-900 flex items-center justify-center text-white shadow-sm shrink-0">
-                      <Settings className="w-6 h-6 text-sky-400" />
-                    </div>
-                    <div>
-                      <h1 className="text-xl font-extrabold text-slate-900">
-                        {isDv ? 'ސިސްޓަމް މަޢުލޫމާތާއި މަރާމާތު' : 'System Information & Maintenance'}
-                      </h1>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        {isDv
-                          ? 'ސިސްޓަމްގެ މަޢުލޫމާތު ބެލުމާއި މަރާމާތުކުރުމުގެ ވަސީލަތްތައް ބެލެހެއްޓުން.'
-                          : 'View system information and manage maintenance tools.'}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setMaintenanceModeActive(!maintenanceModeActive)}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition self-start md:self-auto cursor-pointer"
-                  >
-                    <Wrench className="w-4 h-4" />
-                    <span>{isDv ? 'މެއިންޓެނަންސް މޯޑް' : 'Maintenance Mode'}</span>
-                  </button>
-                </div>
-
-                {/* 2. Navigation Tabs */}
-                <div className="flex items-center gap-1 border-b border-slate-200 bg-white px-3 py-1 rounded-2xl border shadow-xs overflow-x-auto text-xs font-bold">
-                  {[
-                    { id: 'overview', label: isDv ? 'ސިސްޓަމް ޚުލާޞާ' : 'System Overview', icon: Monitor },
-                    { id: 'tools', label: isDv ? 'މަރާމާތު ވަސީލަތްތައް' : 'Maintenance Tools', icon: Wrench },
-                    { id: 'logs', label: isDv ? 'ސިސްޓަމް ލޮގްތައް' : 'System Logs', icon: FileText },
-                    { id: 'health', label: isDv ? 'ހެލްތް ޗެކް' : 'Health Check', icon: Activity },
-                  ].map((tab) => {
-                    const Icon = tab.icon;
-                    const isActive = maintenanceActiveTab === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => setMaintenanceActiveTab(tab.id as any)}
-                        className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition font-semibold whitespace-nowrap cursor-pointer ${isActive
-                          ? 'text-blue-600 bg-blue-50/80 font-bold border-b-2 border-blue-600'
-                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                          }`}
-                      >
-                        <Icon className={`w-4 h-4 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
-                        <span>{tab.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* 3. Summary Overview Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {/* Card 1: Application Version */}
-                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-sky-50 flex items-center justify-center text-sky-600 shrink-0">
-                      <Info className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <div className="text-xs text-slate-500 font-medium">Application Version</div>
-                      <div className="text-2xl font-extrabold text-slate-900 mt-0.5 flex items-center gap-2">
-                        <span>1.0.0</span>
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-100">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                          Up to date
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card 2: Database Status */}
-                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center text-emerald-600 shrink-0">
-                      <HardDrive className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <div className="text-xs text-slate-500 font-medium">Database Status</div>
-                      <div className="text-base font-bold text-slate-900 flex items-center gap-1.5 mt-0.5">
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                        <span>Connected</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card 3: Server Status */}
-                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-purple-50 flex items-center justify-center text-purple-600 shrink-0">
-                      <Server className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <div className="text-xs text-slate-500 font-medium">Server Status</div>
-                      <div className="text-base font-bold text-slate-900 flex items-center gap-1.5 mt-0.5">
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                        <span>Online</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card 4: Uptime */}
-                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-amber-50 flex items-center justify-center text-amber-600 shrink-0">
-                      <Clock className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <div className="text-xs text-slate-500 font-medium">Uptime</div>
-                      <div className="text-2xl font-extrabold text-slate-900 mt-0.5">12d 14h 32m</div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 4. Tab 1: System Overview Main Workspace (Matching Reference Layout) */}
-                {maintenanceActiveTab === 'overview' && (
-                  <div className="space-y-6">
-                    {/* Row 1: System Information & Branding Box (Left) + Maintenance Mode Card (Right) */}
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                      {/* Left: System Information & Branding Panel (~48%) */}
-                      <div className="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-xs p-6 flex flex-col md:flex-row gap-6">
-                        {/* Information Columns */}
-                        <div className="flex-1 space-y-4">
-                          <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
-                            <Monitor className="w-4 h-4 text-blue-600" />
-                            <h2 className="text-sm font-extrabold text-slate-900">
-                              System Information
-                            </h2>
-                          </div>
-
-                          <div className="space-y-2.5 text-xs">
-                            <div className="flex items-center justify-between">
-                              <span className="text-slate-500">CMS Version</span>
-                              <span className="font-bold text-slate-800">1.0.0</span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-slate-500">PHP Version</span>
-                              <span className="font-bold text-slate-800">8.2.29</span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-slate-500">Database</span>
-                              <span className="font-bold text-slate-800">PostgreSQL</span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-slate-500">Server</span>
-                              <span className="font-bold text-slate-800">Linux</span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-slate-500">Environment</span>
-                              <span className="font-bold text-slate-800">Production</span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-slate-500">Current Time</span>
-                              <span className="font-bold text-slate-800">Apr 28, 2025 14:32</span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-slate-500">Time Zone</span>
-                              <span className="font-bold text-slate-800">Asia/Maldives</span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-slate-500">Language</span>
-                              <span className="font-bold text-slate-800">English (Default) / Dhivehi</span>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Centered Ridhali Brand Badge (Right side of left card) */}
-                        <div className="w-full md:w-44 bg-gradient-to-b from-sky-50/70 to-blue-50/50 rounded-2xl border border-sky-100/80 p-5 flex flex-col items-center justify-center text-center shrink-0">
-                          <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-sky-500 to-blue-600 flex items-center justify-center text-white shadow-md shadow-sky-500/20 mb-3">
-                            <span className="text-3xl font-black">R</span>
-                          </div>
-                          <h3 className="text-sm font-extrabold text-slate-900">Ridhali CMS</h3>
-                          <p className="text-[11px] text-slate-500 italic mt-0.5">Trusted. Reliable. Secure.</p>
-                        </div>
-                      </div>
-
-                      {/* Right: Maintenance Mode Card (~52%) */}
-                      <div className="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4 flex flex-col justify-between">
-                        <div className="space-y-4">
-                          <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
-                            <ShieldCheck className="w-4 h-4 text-blue-600" />
-                            <div>
-                              <h2 className="text-sm font-extrabold text-slate-900">
-                                Maintenance Mode
-                              </h2>
-                              <p className="text-[11px] text-slate-500">
-                                Put your website in maintenance mode for planned updates.
-                              </p>
-                            </div>
-                          </div>
-
-                          {/* Warning callout */}
-                          <div className="bg-amber-50/80 border border-amber-200/80 rounded-xl p-3.5 flex items-start gap-2.5 text-xs text-amber-900">
-                            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                            <p className="text-[11px] leading-relaxed font-medium">
-                              When enabled, visitors will see a maintenance page instead of your website.
-                            </p>
-                          </div>
-
-                          {/* Toggle Row */}
-                          <div className="flex items-center justify-between gap-4 pt-1">
-                            <span className="text-xs font-bold text-slate-800">
-                              Enable Maintenance Mode
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => setMaintenanceModeActive(!maintenanceModeActive)}
-                              className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors duration-200 ease-in-out shrink-0 ${maintenanceModeActive ? 'bg-blue-600' : 'bg-slate-200'
-                                }`}
-                            >
-                              <div
-                                className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform duration-200 ease-in-out ${maintenanceModeActive ? 'translate-x-6' : 'translate-x-0'
-                                  }`}
-                              />
-                            </button>
-                          </div>
-
-                          {/* Maintenance Message */}
-                          <div className="space-y-1.5 pt-1">
-                            <label className="block text-xs font-bold text-slate-800">
-                              Maintenance Message
-                            </label>
-                            <input
-                              type="text"
-                              value={maintenanceMessageText}
-                              onChange={(e) => setMaintenanceMessageText(e.target.value)}
-                              placeholder="We are currently performing maintenance. Please check back later."
-                              className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                            />
-                          </div>
-                        </div>
-
-                        {/* Save Button */}
-                        <div className="flex justify-end pt-2 border-t border-slate-100">
-                          <button
-                            type="button"
-                            onClick={handleSaveMaintenanceSettings}
-                            className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition cursor-pointer"
-                          >
-                            <Save className="w-4 h-4" />
-                            <span>Save Changes</span>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Row 2: Quick Tools (Left) + Recent Activity (Right) */}
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                      {/* Left: Quick Tools (~48%) */}
-                      <div className="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
-                        <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
-                          <Zap className="w-4 h-4 text-blue-600" />
-                          <h2 className="text-sm font-extrabold text-slate-900">
-                            Quick Tools
-                          </h2>
-                        </div>
-
-                        {/* 2x2 Grid Tools */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                          {/* Tool 1: Clear Cache */}
-                          <button
-                            type="button"
-                            onClick={handleClearCacheTool}
-                            className="p-4 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/30 transition text-left space-y-1.5 group cursor-pointer"
-                          >
-                            <div className="flex items-center gap-2.5 text-blue-600">
-                              <RotateCcw className="w-5 h-5 group-hover:rotate-180 transition-transform duration-500" />
-                              <span className="font-bold text-xs text-slate-900">Clear Cache</span>
-                            </div>
-                            <p className="text-[11px] text-slate-500">Clear website cache</p>
-                          </button>
-
-                          {/* Tool 2: Optimize Database */}
-                          <button
-                            type="button"
-                            onClick={handleOptimizeDatabaseTool}
-                            disabled={maintenanceOptimizingDb}
-                            className="p-4 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/30 transition text-left space-y-1.5 group cursor-pointer disabled:opacity-50"
-                          >
-                            <div className="flex items-center gap-2.5 text-blue-600">
-                              <HardDrive className="w-5 h-5" />
-                              <span className="font-bold text-xs text-slate-900">
-                                {maintenanceOptimizingDb ? 'Optimizing...' : 'Optimize Database'}
-                              </span>
-                            </div>
-                            <p className="text-[11px] text-slate-500">Improve performance</p>
-                          </button>
-
-                          {/* Tool 3: View Error Logs */}
-                          <button
-                            type="button"
-                            onClick={() => setMaintenanceActiveTab('logs')}
-                            className="p-4 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/30 transition text-left space-y-1.5 group cursor-pointer"
-                          >
-                            <div className="flex items-center gap-2.5 text-blue-600">
-                              <FileText className="w-5 h-5" />
-                              <span className="font-bold text-xs text-slate-900">View Error Logs</span>
-                            </div>
-                            <p className="text-[11px] text-slate-500">Check system logs</p>
-                          </button>
-
-                          {/* Tool 4: System Diagnostics */}
-                          <button
-                            type="button"
-                            onClick={() => setMaintenanceActiveTab('health')}
-                            className="p-4 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/30 transition text-left space-y-1.5 group cursor-pointer"
-                          >
-                            <div className="flex items-center gap-2.5 text-blue-600">
-                              <Info className="w-5 h-5" />
-                              <span className="font-bold text-xs text-slate-900">System Diagnostics</span>
-                            </div>
-                            <p className="text-[11px] text-slate-500">Run diagnostics</p>
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Right: Recent Activity (~52%) */}
-                      <div className="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
-                        <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                          <div className="flex items-center gap-2">
-                            <Clock className="w-4 h-4 text-blue-600" />
-                            <h2 className="text-sm font-extrabold text-slate-900">
-                              Recent Activity
-                            </h2>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setActiveSection('logs')}
-                            className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            <span>View All</span>
-                            <span>&rarr;</span>
-                          </button>
-                        </div>
-
-                        {/* Table */}
-                        <div className="overflow-x-auto">
-                          <table className="w-full text-xs text-left">
-                            <thead>
-                              <tr className="border-b border-slate-100 text-slate-400 font-bold text-[11px]">
-                                <th className="py-2 px-3">Date & Time</th>
-                                <th className="py-2 px-3">Action</th>
-                                <th className="py-2 px-3">Details</th>
-                                <th className="py-2 px-3 text-right">Status</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100">
-                              <tr className="hover:bg-slate-50 transition">
-                                <td className="py-3 px-3 font-semibold text-slate-800">Apr 28, 2025 14:20</td>
-                                <td className="py-3 px-3 text-slate-700 font-medium">System Check</td>
-                                <td className="py-3 px-3 text-slate-500">All systems operational</td>
-                                <td className="py-3 px-3 text-right">
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-600">
-                                    Success
-                                  </span>
-                                </td>
-                              </tr>
-                              <tr className="hover:bg-slate-50 transition">
-                                <td className="py-3 px-3 font-semibold text-slate-800">Apr 28, 2025 13:15</td>
-                                <td className="py-3 px-3 text-slate-700 font-medium">Cache Cleared</td>
-                                <td className="py-3 px-3 text-slate-500">Website cache cleared</td>
-                                <td className="py-3 px-3 text-right">
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-600">
-                                    Success
-                                  </span>
-                                </td>
-                              </tr>
-                              <tr className="hover:bg-slate-50 transition">
-                                <td className="py-3 px-3 font-semibold text-slate-800">Apr 27, 2025 16:45</td>
-                                <td className="py-3 px-3 text-slate-700 font-medium">Settings Updated</td>
-                                <td className="py-3 px-3 text-slate-500">General settings changed</td>
-                                <td className="py-3 px-3 text-right">
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-600">
-                                    Info
-                                  </span>
-                                </td>
-                              </tr>
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* 5. Tab 2: Maintenance Tools */}
-                {maintenanceActiveTab === 'tools' && (
-                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-6">
-                    <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                      <Wrench className="w-5 h-5 text-blue-600" />
-                      <div>
-                        <h2 className="text-sm font-extrabold text-slate-900">
-                          System Housekeeping & Optimization Tools
-                        </h2>
-                        <p className="text-[11px] text-slate-500">
-                          Automated database index optimization, cache rebuilding, and housekeeping tasks.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                      <div className="p-5 rounded-2xl border border-slate-200 space-y-3 bg-slate-50/50">
-                        <div className="font-bold text-sm text-slate-800">Website Cache Purge</div>
-                        <p className="text-[11px] text-slate-500 leading-relaxed">
-                          Revalidates all static page templates and purges memory-cached navigation queries.
-                        </p>
-                        <button
-                          type="button"
-                          onClick={handleClearCacheTool}
-                          className="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition shadow-xs"
-                        >
-                          Purge Website Cache
-                        </button>
-                      </div>
-
-                      <div className="p-5 rounded-2xl border border-slate-200 space-y-3 bg-slate-50/50">
-                        <div className="font-bold text-sm text-slate-800">Database VACUUM & Optimize</div>
-                        <p className="text-[11px] text-slate-500 leading-relaxed">
-                          Re-indexes database query tables and recovers unused storage space.
-                        </p>
-                        <button
-                          type="button"
-                          onClick={handleOptimizeDatabaseTool}
-                          disabled={maintenanceOptimizingDb}
-                          className="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition shadow-xs disabled:opacity-50"
-                        >
-                          {maintenanceOptimizingDb ? 'Optimizing...' : 'Run Optimize Routine'}
-                        </button>
-                      </div>
-
-                      <div className="p-5 rounded-2xl border border-slate-200 space-y-3 bg-slate-50/50">
-                        <div className="font-bold text-sm text-slate-800">Prune Temporary Media Files</div>
-                        <p className="text-[11px] text-slate-500 leading-relaxed">
-                          Removes orphaned image processing artifacts and temporary upload chunks.
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => notify('Temporary media cache pruned (0 MB recovered)')}
-                          className="w-full py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold text-xs transition shadow-xs"
-                        >
-                          Clean Temp Files
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* 6. Tab 3: System Logs */}
-                {maintenanceActiveTab === 'logs' && (
-                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-6">
-                    <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                      <div className="flex items-center gap-2">
-                        <FileText className="w-5 h-5 text-blue-600" />
-                        <div>
-                          <h2 className="text-sm font-extrabold text-slate-900">
-                            System Diagnostics & Error Logs
-                          </h2>
-                          <p className="text-[11px] text-slate-500">
-                            Application runtime events, warnings, and server health logs.
-                          </p>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setActiveSection('logs')}
-                        className="px-4 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
-                      >
-                        Open Full Audit Logs &rarr;
-                      </button>
-                    </div>
-
-                    <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-xs">
-                      <div className="p-3.5 flex items-center justify-between hover:bg-slate-50">
-                        <div className="flex items-center gap-3">
-                          <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                          <span className="font-semibold text-slate-800">[INFO] Next.js 15.1 production server initialized on port 3636</span>
-                        </div>
-                        <span className="text-slate-400 font-mono text-[11px]">Apr 28, 2025 14:32</span>
-                      </div>
-                      <div className="p-3.5 flex items-center justify-between hover:bg-slate-50">
-                        <div className="flex items-center gap-3">
-                          <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                          <span className="font-semibold text-slate-800">[INFO] Prisma ORM connection pool established (SQLite / PostgreSQL)</span>
-                        </div>
-                        <span className="text-slate-400 font-mono text-[11px]">Apr 28, 2025 14:30</span>
-                      </div>
-                      <div className="p-3.5 flex items-center justify-between hover:bg-slate-50">
-                        <div className="flex items-center gap-3">
-                          <span className="w-2 h-2 rounded-full bg-blue-500"></span>
-                          <span className="font-semibold text-slate-800">[INFO] Public frontend running healthy on port 3636</span>
-                        </div>
-                        <span className="text-slate-400 font-mono text-[11px]">Apr 28, 2025 14:28</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* 7. Tab 4: Health Check */}
-                {maintenanceActiveTab === 'health' && (
-                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-6">
-                    <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                      <Activity className="w-5 h-5 text-blue-600" />
-                      <div>
-                        <h2 className="text-sm font-extrabold text-slate-900">
-                          Infrastructure & Service Health Check
-                        </h2>
-                        <p className="text-[11px] text-slate-500">
-                          Real-time status of application runtime components and database services.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-                        <div>
-                          <div className="font-bold text-slate-800">Prisma Database Connection</div>
-                          <div className="text-[11px] text-slate-500">Query response latency &lt; 2ms</div>
-                        </div>
-                        <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
-                          Operational
-                        </span>
-                      </div>
-
-                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-                        <div>
-                          <div className="font-bold text-slate-800">Next.js Web Server (Port 3636)</div>
-                          <div className="text-[11px] text-slate-500">Unified application HTTP 200 OK</div>
-                        </div>
-                        <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
-                          Operational
-                        </span>
-                      </div>
-
-                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-                        <div>
-                          <div className="font-bold text-slate-800">Public News Website (Port 3636)</div>
-                          <div className="text-[11px] text-slate-500">Public publication reader frontend</div>
-                        </div>
-                        <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
-                          Operational
-                        </span>
-                      </div>
-
-                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-                        <div>
-                          <div className="font-bold text-slate-800">Local Disk Storage (/backups, /public)</div>
-                          <div className="text-[11px] text-slate-500">File system read & write access</div>
-                        </div>
-                        <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
-                          Operational
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })()}
-
-          {/* 19. VISUAL PAGE BUILDER SECTION ENHANCEMENT */}
           {activeSection === 'builder' && (() => {
             const handleSaveBuilder = async () => {
               setBuilderSaving(true);
@@ -22389,6 +19105,66 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
         </div>
       )}
 
+      {/* One-Time First-Login Credentials Modal */}
+      {createdUserCredentials && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-emerald-600" />
+                <h3 className="text-base font-extrabold text-slate-900">User Account Created</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCreatedUserCredentials(null)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Share these one-time login details with <span className="font-bold text-slate-900">{createdUserCredentials.name}</span>. They will be required to choose their own password immediately after signing in.
+            </p>
+
+            <div className="space-y-2.5 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs">
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Email</div>
+                <div className="font-mono font-bold text-slate-900 mt-0.5">{createdUserCredentials.email}</div>
+              </div>
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">One-Time First-Login Password</div>
+                <div className="flex items-center justify-between gap-2 mt-1">
+                  <code className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 font-mono font-extrabold text-sm text-slate-900 tracking-wide">
+                    {createdUserCredentials.temporaryPassword}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(createdUserCredentials.temporaryPassword);
+                      setCopiedTempPass(true);
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition"
+                  >
+                    {copiedTempPass ? 'Copied!' : 'Copy'}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                onClick={() => setCreatedUserCredentials(null)}
+                className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Edit User Profile & RBAC Permissions Modal */}
       {isEditUserModalOpen && editingUser && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
@@ -22413,9 +19189,56 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
             </div>
 
             <form onSubmit={handleUpdateUser} className="space-y-4 text-xs">
+              {/* Passport-Size Photo Upload */}
+              <div className="flex items-center gap-4 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                <div className="w-16 h-20 rounded-xl bg-slate-200 border border-slate-300 overflow-hidden shrink-0 flex items-center justify-center text-slate-400">
+                  {editUserAvatarUrl ? (
+                    <img
+                      src={editUserAvatarUrl}
+                      alt="Passport photo preview"
+                      className="w-full h-full object-cover object-top"
+                    />
+                  ) : (
+                    <Users className="w-6 h-6" />
+                  )}
+                </div>
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  <div className="font-bold text-slate-800">Passport Photo (3:4)</div>
+                  <p className="text-[11px] text-slate-500">
+                    Portrait passport-size photo shown in user profile and article bylines.
+                  </p>
+                  <div className="flex items-center gap-2 pt-0.5">
+                    <label className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold cursor-pointer transition inline-flex items-center gap-1.5">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{uploadingUserAvatar ? 'Uploading...' : 'Upload Photo'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={uploadingUserAvatar}
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) handleUploadUserAvatar(f, 'edit');
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                    {editUserAvatarUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setEditUserAvatarUrl('')}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 font-semibold transition"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Full Name (English) *</label>
+                  <label className="font-bold text-slate-700 block mb-1">Full Name *</label>
                   <input
                     type="text"
                     required
@@ -22425,12 +19248,13 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">ނަން (ދިވެހިބަހުން)</label>
+                  <label className="font-bold text-slate-700 block mb-1">Website Display Name</label>
                   <input
                     type="text"
                     dir="rtl"
                     value={editUserNameDv}
                     onChange={(e) => setEditUserNameDv(e.target.value)}
+                    placeholder="Display name"
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 font-thaana focus:ring-2 focus:ring-sky-500"
                   />
                 </div>

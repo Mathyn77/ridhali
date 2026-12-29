@@ -62,6 +62,7 @@ interface DetailedPost {
     role: string;
     bio?: string | null;
     bioDv?: string | null;
+    avatarUrl?: string | null;
   };
   translator?: {
     id: string;
@@ -354,8 +355,16 @@ export default function ArticleDetailPage({
           <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-500">
             {articleMeta?.showReporterName !== false && (
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold">
-                  <User className="w-4 h-4 text-sky-400" />
+                <div className="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold overflow-hidden shrink-0 border border-slate-200">
+                  {post.author?.avatarUrl ? (
+                    <img
+                      src={post.author.avatarUrl}
+                      alt={isDv ? post.author?.nameDv || post.author?.name : post.author?.name}
+                      className="w-full h-full object-cover object-top"
+                    />
+                  ) : (
+                    <User className="w-4 h-4 text-sky-400" />
+                  )}
                 </div>
                 <div>
                   <div className="font-bold text-slate-900 text-sm">
@@ -472,7 +481,7 @@ export default function ArticleDetailPage({
                     ? post.contentDv || post.excerptDv || post.metaDescDv || post.contentEn || post.excerptEn
                     : post.contentEn || post.excerptEn || post.metaDescEn || post.contentDv || post.excerptDv) || '';
 
-                const isRichHtml = /<(p|div|h[1-6]|ul|ol|li|strong|b|em|i|a|br)\b/i.test(bodyText);
+                const isRichHtml = /<(p|div|h[1-6]|ul|ol|li|strong|b|em|i|a|br|blockquote|hr|img|figure|iframe|span|s|del)\b/i.test(bodyText);
                 if (isRichHtml) {
                   const sanitizedHtml = bodyText
                     .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
@@ -481,7 +490,7 @@ export default function ArticleDetailPage({
 
                   return (
                     <div
-                      className={`[&_h1]:text-3xl [&_h1]:font-extrabold [&_h1]:my-4 [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:my-3 [&_h3]:text-xl [&_h3]:font-bold [&_h3]:my-2.5 [&_p]:mb-4 [&_ul]:list-disc [&_ul]:my-3 [&_ol]:list-decimal [&_ol]:my-3 [&_li]:my-1 [&_a]:text-sky-600 [&_a]:underline [&_b]:font-bold [&_strong]:font-bold [&_i]:italic [&_em]:italic ${
+                      className={`ridhali-article-body [&_h1]:text-3xl [&_h1]:font-extrabold [&_h1]:my-4 [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:my-3 [&_h3]:text-xl [&_h3]:font-bold [&_h3]:my-2.5 [&_h4]:text-lg [&_h4]:font-bold [&_h4]:my-2 [&_p]:mb-4 [&_ul]:list-disc [&_ul]:my-3 [&_ol]:list-decimal [&_ol]:my-3 [&_li]:my-1 [&_a]:text-sky-600 [&_a]:underline [&_b]:font-bold [&_strong]:font-bold [&_i]:italic [&_em]:italic [&_hr]:my-6 [&_hr]:border-slate-200 ${
                         isDv ? '[&_ul]:pr-6 [&_ol]:pr-6' : '[&_ul]:pl-6 [&_ol]:pl-6'
                       }`}
                       dangerouslySetInnerHTML={{ __html: sanitizedHtml }}

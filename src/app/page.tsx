@@ -385,13 +385,13 @@ function HomeContent() {
 
       {/* Active Live Blog Top Banner (Compact Dhivehi Ridhali Live strip) */}
       {activeLiveblogs.length > 0 && (
-        <section dir="rtl" className="bg-[#b91c1c] text-white border-b border-red-900/40">
+        <section dir="rtl" className="bg-[var(--ridhali-breaking-accent,#DC2626)] text-white border-b border-black/15">
           <div className="max-w-7xl mx-auto px-4 py-1.5">
             <Link
               href={`/liveblog/${activeLiveblogs[0].slug}`}
               className="flex items-center justify-center sm:justify-start gap-2.5 group"
             >
-              <span className="px-2.5 py-0.5 rounded-md bg-[#facc15] text-slate-950 font-thaana text-xs font-bold inline-flex items-center gap-1.5 shrink-0 shadow-xs">
+              <span className="px-2.5 py-0.5 rounded-md bg-[var(--ridhali-breaking-badge,#FACC15)] text-slate-950 font-thaana text-xs font-bold inline-flex items-center gap-1.5 shrink-0 shadow-xs">
                 <span className="w-2 h-2 rounded-full bg-red-600 animate-ping" />
                 <span>ރިދަލި ލައިވް</span>
               </span>
