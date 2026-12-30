@@ -392,10 +392,10 @@ export function Navbar({ activeCategory }: { activeCategory?: string }) {
         </div>
       </div>
 
-      {/* 3. PRIMARY NAVIGATION BAR (Connected directly to Navigation Manager in Database) */}
-      <nav className="bg-[#0b1320] text-white">
+      {/* 3. PRIMARY NAVIGATION BAR (Desktop only — mobile uses the slide-out sidebar drawer) */}
+      <nav className="hidden lg:block bg-[#0b1320] text-white">
         <div className="max-w-7xl mx-auto px-4 flex items-center justify-between">
-          <div className="flex items-center gap-1 overflow-x-visible no-scrollbar py-1">
+          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar py-1 max-w-full">
             {/* Home link always first */}
             <Link
               href="/"
@@ -534,7 +534,7 @@ export function Navbar({ activeCategory }: { activeCategory?: string }) {
 
       {/* Mobile Slide-Out Navigation Drawer (Matches Admin Drawer Architecture) */}
       <aside
-        className={`fixed inset-y-0 z-50 bg-slate-950 text-slate-300 w-72 sm:w-80 shadow-2xl flex flex-col transition-transform duration-300 ease-in-out lg:hidden ${
+        className={`fixed inset-y-0 z-50 bg-slate-950 text-slate-300 w-[82vw] max-w-[300px] shadow-2xl flex flex-col transition-transform duration-300 ease-in-out lg:hidden ${
           isDv ? 'right-0 border-l border-slate-800' : 'left-0 border-r border-slate-800'
         } ${
           mobileOpen

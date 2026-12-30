@@ -26,6 +26,11 @@
     --ridhali-breaking-badge: #FACC15;
   }
 
+  html,
+  body {
+    overflow-x: hidden;
+  }
+
   body {
     font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, var(--font-dhivehi-custom, 'Faruma'), 'Faruma', sans-serif;
     @apply bg-slate-50 text-slate-900 antialiased selection:bg-sky-600 selection:text-white;
