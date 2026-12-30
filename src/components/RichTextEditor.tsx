@@ -458,10 +458,27 @@ export function RichTextEditor({
   };
 
   const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
-    if (!pasteAsText) return;
     e.preventDefault();
-    const plain = e.clipboardData.getData('text/plain');
-    document.execCommand('insertText', false, plain);
+    if (pasteAsText) {
+      const plain = e.clipboardData.getData('text/plain');
+      document.execCommand('insertText', false, plain);
+      saveSelection();
+      emitChange();
+      return;
+    }
+    const html = e.clipboardData.getData('text/html');
+    if (html) {
+      // Strip pasted inline font-family, font-size, line-height, and background styles so Faruma & sizing stay uniform
+      const cleaned = html
+        .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+        .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
+        .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+        .replace(/\b(?:font-family|font-size|line-height|background-color|background)\s*:[^;"']*;?/gi, '');
+      document.execCommand('insertHTML', false, cleaned);
+    } else {
+      const plain = e.clipboardData.getData('text/plain');
+      document.execCommand('insertText', false, plain);
+    }
     saveSelection();
     emitChange();
   };

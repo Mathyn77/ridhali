@@ -27,7 +27,8 @@ function sanitizeHtml(raw: string): string {
   return raw
     .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
     .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/javascript:/gi, '');
+    .replace(/javascript:/gi, '')
+    .replace(/\b(?:font-family|font-size|line-height|background-color)\s*:[^;"']*;?/gi, '');
 }
 
 export default function ArticlePreviewPage() {
@@ -104,7 +105,7 @@ export default function ArticlePreviewPage() {
     plainSummary !== plainContent &&
     !plainContent.startsWith(plainSummary.replace(/\.\.\.$/, '').trim());
 
-  const isSummaryHtml = /<(p|div|h[1-6]|ul|ol|li|strong|b|em|i|a|br)\b/i.test(summaryText);
+  const isSummaryHtml = /<(p|div|h[1-6]|ul|ol|li|strong|b|em|i|a|br|span|s|del|blockquote)\b/i.test(summaryText);
   const isContentHtml = /<(p|div|h[1-6]|ul|ol|li|strong|b|em|i|a|br|blockquote|hr|img|figure|iframe|span|s|del)\b/i.test(
     contentText
   );

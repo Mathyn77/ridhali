@@ -402,12 +402,13 @@ export default function ArticleDetailPage({
                 !plainContent.startsWith(excerptText.replace(/\.\.\.$/, '').trim());
 
               const excerptPlain = excerptText.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-              const isExcerptHtml = /<(p|div|h[1-6]|ul|ol|li|strong|b|em|i|a|br)\b/i.test(excerptText);
+              const isExcerptHtml = /<(p|div|h[1-6]|ul|ol|li|strong|b|em|i|a|br|span|s|del|blockquote)\b/i.test(excerptText);
               const sanitizedExcerpt = isExcerptHtml
                 ? excerptText
                     .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
                     .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
                     .replace(/javascript:/gi, '')
+                    .replace(/\b(?:font-family|font-size|line-height|background-color)\s*:[^;"']*;?/gi, '')
                 : '';
 
               if (!excerptPlain || !hasDistinctExcerpt) return null;
@@ -449,7 +450,8 @@ export default function ArticleDetailPage({
                   const sanitizedHtml = bodyText
                     .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
                     .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-                    .replace(/javascript:/gi, '');
+                    .replace(/javascript:/gi, '')
+                    .replace(/\b(?:font-family|font-size|line-height|background-color)\s*:[^;"']*;?/gi, '');
 
                   return (
                     <>

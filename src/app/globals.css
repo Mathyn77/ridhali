@@ -71,6 +71,17 @@
   font-family: var(--font-dhivehi-custom, 'Faruma'), 'Faruma', 'Inter', system-ui, sans-serif !important;
 }
 
+.ridhali-editor-canvas p,
+.ridhali-editor-canvas span,
+.ridhali-editor-canvas div:not(.ridhali-social-embed),
+.ridhali-editor-canvas li,
+.ridhali-article-body p,
+.ridhali-article-body span,
+.ridhali-article-body li {
+  font-size: inherit !important;
+  line-height: inherit !important;
+}
+
 /* Smooth custom scrollbars for the Visual Builder & Admin panels */
 ::-webkit-scrollbar {
   width: 8px;
