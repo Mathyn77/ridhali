@@ -163,8 +163,8 @@ html[data-site-theme="dark"] body {
 /* =====================================================================
    Editorial Quote Card, Inline Figures, Read More & Social Embeds
    ===================================================================== */
-.ridhali-article-body blockquote,
-.ridhali-editor-canvas blockquote {
+.ridhali-article-body blockquote:not(.twitter-tweet):not(.instagram-media):not(.tiktok-embed),
+.ridhali-editor-canvas blockquote:not(.twitter-tweet):not(.instagram-media):not(.tiktok-embed) {
   position: relative;
   display: block;
   margin: 1.5rem 0;
@@ -180,8 +180,8 @@ html[data-site-theme="dark"] body {
   min-height: 5.5rem;
 }
 
-.ridhali-article-body blockquote::before,
-.ridhali-editor-canvas blockquote::before {
+.ridhali-article-body blockquote:not(.twitter-tweet):not(.instagram-media):not(.tiktok-embed)::before,
+.ridhali-editor-canvas blockquote:not(.twitter-tweet):not(.instagram-media):not(.tiktok-embed)::before {
   content: '“';
   position: absolute;
   top: 0;
@@ -200,7 +200,7 @@ html[data-site-theme="dark"] body {
   padding-top: 1.15rem;
 }
 
-[data-site-theme="dark"] .ridhali-article-body blockquote {
+[data-site-theme="dark"] .ridhali-article-body blockquote:not(.twitter-tweet):not(.instagram-media):not(.tiktok-embed) {
   background: #1e293b !important;
   border-color: #334155 !important;
   color: #f1f5f9 !important;

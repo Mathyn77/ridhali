@@ -178,19 +178,19 @@ export function CommentSection({ postId, initialComments }: CommentSectionProps)
           </div>
 
           {/* Submit Button & Disclaimer */}
-          <div className="pt-2 flex flex-col items-end gap-3">
+          <div className={`pt-2 flex flex-col gap-3 ${isDv ? 'items-start' : 'items-end'}`}>
             <button
               type="submit"
               disabled={submitting || !commentText.trim()}
-              className="px-8 py-3 rounded-xl bg-[var(--ridhali-comment-accent,#F37A48)] hover:brightness-95 disabled:opacity-50 text-white font-extrabold text-sm shadow-md transition font-thaana flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed"
+              className="px-8 py-3 rounded-xl bg-[var(--ridhali-comment-accent,#0284C7)] hover:brightness-95 disabled:opacity-50 text-white font-extrabold text-sm shadow-md transition font-thaana flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed"
             >
               <Send className="w-4 h-4" />
               <span>{isDv ? 'ސަބްމިޓް ކުރޭ' : 'Submit Comment'}</span>
             </button>
 
             <p
-              className={`text-[11px] text-slate-400 text-right ${
-                isDv ? 'font-thaana text-xs' : ''
+              className={`text-[11px] text-slate-400 ${
+                isDv ? 'font-thaana text-xs text-right' : 'text-left'
               }`}
             >
               {isDv

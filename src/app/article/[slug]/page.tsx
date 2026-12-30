@@ -6,11 +6,10 @@ import { Navbar, Footer } from '@/components/Navbar';
 import { BlockRenderer } from '@/components/BlockRenderer';
 import { AdBanner } from '@/components/AdBanner';
 import { CommentSection } from '@/components/CommentSection';
+import { SocialEmbedHydrator } from '@/components/SocialEmbedHydrator';
 import { useApp } from '@/components/AppProvider';
 import { PageBuilderBlock } from '@/lib/builder-types';
 import {
-  Bookmark,
-  BookmarkCheck,
   Lock,
   MessageSquare,
   Calendar,
@@ -100,7 +99,6 @@ export default function ArticleDetailPage({
     tags?: string[];
   } | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [bookmarked, setBookmarked] = useState<boolean>(false);
   const [commenterName, setCommenterName] = useState<string>('');
   const [commentText, setCommentText] = useState<string>('');
   const [submittingComment, setSubmittingComment] = useState<boolean>(false);
@@ -164,19 +162,6 @@ export default function ArticleDetailPage({
       registerTranslationUrls(null);
     };
   }, [post, isDv, registerTranslationUrls]);
-
-  const handleBookmarkToggle = async () => {
-    if (!user || !post) return;
-    const res = await fetch('/api/portal', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'toggle_bookmark', postId: post.id }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setBookmarked(Boolean(data.bookmarked));
-    }
-  };
 
   const handleCommentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -312,41 +297,17 @@ export default function ArticleDetailPage({
                 </span>
               )}
             </div>
-
-            <div className="flex items-center gap-2">
-              {user && (
-                <button
-                  onClick={handleBookmarkToggle}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition ${bookmarked
-                    ? 'bg-sky-600 text-white border-sky-600'
-                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                    }`}
-                >
-                  {bookmarked ? (
-                    <>
-                      <BookmarkCheck className="w-4 h-4" />
-                      <span>{isDv ? 'ރައްކާކުރެވިފައި' : 'Saved'}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Bookmark className="w-4 h-4" />
-                      <span>{t.article.bookmark}</span>
-                    </>
-                  )}
-                </button>
-              )}
-            </div>
           </div>
 
-          <div className="space-y-4">
+          <div className={`space-y-4 ${isDv ? 'text-right' : 'text-left'}`} dir={isDv ? 'rtl' : 'ltr'}>
             <h1
-              className={`text-2xl md:text-4xl lg:text-5xl font-extrabold text-slate-900 ${isDv ? 'thaana-heading leading-relaxed' : 'leading-tight'
+              className={`text-2xl md:text-4xl lg:text-5xl font-extrabold text-slate-900 ${isDv ? 'thaana-heading leading-relaxed text-right' : 'leading-tight text-left'
                 }`}
             >
               {isDv ? post.titleDv : post.titleEn}
             </h1>
             {(isDv ? post.subtitleDv : post.subtitleEn) && (
-              <p className="text-lg md:text-xl text-slate-600 leading-relaxed">
+              <p className={`text-lg md:text-xl text-slate-600 leading-relaxed ${isDv ? 'text-right font-thaana' : 'text-left'}`}>
                 {isDv ? post.subtitleDv : post.subtitleEn}
               </p>
             )}
@@ -453,9 +414,10 @@ export default function ArticleDetailPage({
 
               return (
                 <div
+                  dir={isDv ? 'rtl' : 'ltr'}
                   className={`p-4 md:p-6 rounded-2xl bg-sky-50/70 border-slate-200 text-slate-800 font-semibold ${isDv
-                    ? 'thaana-text text-xl leading-relaxed border-r-4 border-r-sky-600'
-                    : 'text-xl leading-relaxed border-l-4 border-l-sky-600'
+                    ? 'thaana-text text-xl leading-relaxed border-r-4 border-r-sky-600 text-right'
+                    : 'text-xl leading-relaxed border-l-4 border-l-sky-600 text-left'
                     }`}
                 >
                   {isExcerptHtml ? (
@@ -472,7 +434,8 @@ export default function ArticleDetailPage({
 
             {/* Main Article Body */}
             <div
-              className={`prose max-w-none text-slate-800 space-y-6 ${isDv ? 'thaana-text text-lg leading-loose' : 'text-lg leading-relaxed'
+              dir={isDv ? 'rtl' : 'ltr'}
+              className={`prose max-w-none text-slate-800 space-y-6 ${isDv ? 'thaana-text text-lg leading-loose text-right' : 'text-lg leading-relaxed text-left'
                 }`}
             >
               {(() => {
@@ -489,12 +452,15 @@ export default function ArticleDetailPage({
                     .replace(/javascript:/gi, '');
 
                   return (
-                    <div
-                      className={`ridhali-article-body [&_h1]:text-3xl [&_h1]:font-extrabold [&_h1]:my-4 [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:my-3 [&_h3]:text-xl [&_h3]:font-bold [&_h3]:my-2.5 [&_h4]:text-lg [&_h4]:font-bold [&_h4]:my-2 [&_p]:mb-4 [&_ul]:list-disc [&_ul]:my-3 [&_ol]:list-decimal [&_ol]:my-3 [&_li]:my-1 [&_a]:text-sky-600 [&_a]:underline [&_b]:font-bold [&_strong]:font-bold [&_i]:italic [&_em]:italic [&_hr]:my-6 [&_hr]:border-slate-200 ${
-                        isDv ? '[&_ul]:pr-6 [&_ol]:pr-6' : '[&_ul]:pl-6 [&_ol]:pl-6'
-                      }`}
-                      dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
-                    />
+                    <>
+                      <SocialEmbedHydrator html={sanitizedHtml} />
+                      <div
+                        className={`ridhali-article-body [&_h1]:text-3xl [&_h1]:font-extrabold [&_h1]:my-4 [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:my-3 [&_h3]:text-xl [&_h3]:font-bold [&_h3]:my-2.5 [&_h4]:text-lg [&_h4]:font-bold [&_h4]:my-2 [&_p]:mb-4 [&_ul]:list-disc [&_ul]:my-3 [&_ol]:list-decimal [&_ol]:my-3 [&_li]:my-1 [&_a]:text-sky-600 [&_a]:underline [&_b]:font-bold [&_strong]:font-bold [&_i]:italic [&_em]:italic [&_hr]:my-6 [&_hr]:border-slate-200 ${
+                          isDv ? '[&_ul]:pr-6 [&_ol]:pr-6' : '[&_ul]:pl-6 [&_ol]:pl-6'
+                        }`}
+                        dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
+                      />
+                    </>
                   );
                 }
 

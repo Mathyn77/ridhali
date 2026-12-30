@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Navbar, Footer } from '@/components/Navbar';
+import { SocialEmbedHydrator } from '@/components/SocialEmbedHydrator';
 import { useApp } from '@/components/AppProvider';
 import { Calendar, User, Eye, Tag } from 'lucide-react';
 
@@ -147,10 +148,10 @@ export default function ArticlePreviewPage() {
             </div>
           )}
 
-          <div className="space-y-4">
+          <div className={`space-y-4 ${isDv ? 'text-right' : 'text-left'}`} dir={isDv ? 'rtl' : 'ltr'}>
             <h1
               className={`text-2xl md:text-4xl lg:text-5xl font-extrabold text-slate-900 ${
-                isDv ? 'thaana-heading leading-relaxed' : 'leading-tight'
+                isDv ? 'thaana-heading leading-relaxed text-right' : 'leading-tight text-left'
               }`}
             >
               {draft.title || (isDv ? 'ލިޔުމުގެ ސުރުޚީ' : 'Untitled Article')}
@@ -214,10 +215,11 @@ export default function ArticlePreviewPage() {
         <article className="bg-white rounded-3xl border border-slate-200/90 p-6 md:p-12 shadow-sm space-y-6">
           {hasDistinctSummary && (
             <div
+              dir={isDv ? 'rtl' : 'ltr'}
               className={`p-4 md:p-6 rounded-2xl bg-sky-50/70 border-slate-200 text-slate-800 font-semibold ${
                 isDv
-                  ? 'thaana-text text-xl leading-relaxed border-r-4 border-r-sky-600'
-                  : 'text-xl leading-relaxed border-l-4 border-l-sky-600'
+                  ? 'thaana-text text-xl leading-relaxed border-r-4 border-r-sky-600 text-right'
+                  : 'text-xl leading-relaxed border-l-4 border-l-sky-600 text-left'
               }`}
             >
               {isSummaryHtml ? (
@@ -233,12 +235,16 @@ export default function ArticlePreviewPage() {
 
           {plainContent || /<(img|iframe|hr)\b/i.test(contentText) ? (
             isContentHtml ? (
-              <div
-                className={`ridhali-article-body prose max-w-none text-slate-800 [&_p]:mb-4 [&_h1]:text-3xl [&_h1]:font-extrabold [&_h1]:my-4 [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:mt-6 [&_h2]:mb-3 [&_h3]:text-xl [&_h3]:font-bold [&_h3]:mt-5 [&_h3]:mb-2 [&_h4]:text-lg [&_h4]:font-bold [&_h4]:mt-4 [&_h4]:mb-2 [&_ul]:list-disc [&_ul]:ps-6 [&_ul]:mb-4 [&_ol]:list-decimal [&_ol]:ps-6 [&_ol]:mb-4 [&_a]:text-sky-600 [&_a]:underline [&_hr]:my-6 [&_hr]:border-slate-200 [&_img]:rounded-2xl [&_img]:my-4 ${
-                  isDv ? 'thaana-text text-lg leading-loose' : 'text-base leading-relaxed'
-                }`}
-                dangerouslySetInnerHTML={{ __html: sanitizeHtml(contentText) }}
-              />
+              <>
+                <SocialEmbedHydrator html={sanitizeHtml(contentText)} />
+                <div
+                  dir={isDv ? 'rtl' : 'ltr'}
+                  className={`ridhali-article-body prose max-w-none text-slate-800 [&_p]:mb-4 [&_h1]:text-3xl [&_h1]:font-extrabold [&_h1]:my-4 [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:mt-6 [&_h2]:mb-3 [&_h3]:text-xl [&_h3]:font-bold [&_h3]:mt-5 [&_h3]:mb-2 [&_h4]:text-lg [&_h4]:font-bold [&_h4]:mt-4 [&_h4]:mb-2 [&_ul]:list-disc [&_ul]:ps-6 [&_ul]:mb-4 [&_ol]:list-decimal [&_ol]:ps-6 [&_ol]:mb-4 [&_a]:text-sky-600 [&_a]:underline [&_hr]:my-6 [&_hr]:border-slate-200 [&_img]:rounded-2xl [&_img]:my-4 ${
+                    isDv ? 'thaana-text text-lg leading-loose text-right' : 'text-base leading-relaxed text-left'
+                  }`}
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(contentText) }}
+                />
+              </>
             ) : (
               <div
                 className={`whitespace-pre-line text-slate-800 ${

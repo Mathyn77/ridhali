@@ -2,13 +2,13 @@
 
 const ContentSecurityPolicy = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://connect.facebook.net https://platform.twitter.com https://cdn.syndication.twimg.com https://www.instagram.com https://www.tiktok.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data: https://fonts.gstatic.com",
   "connect-src 'self' https: ws: wss:",
   "media-src 'self' data: blob: https:",
-  "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com",
+  "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://www.facebook.com https://web.facebook.com https://m.facebook.com https://platform.twitter.com https://syndication.twitter.com https://twitter.com https://x.com https://www.instagram.com https://instagram.com https://www.tiktok.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

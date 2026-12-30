@@ -92,63 +92,41 @@ function buildSocialEmbedHtml(rawUrl: string): { html: string; platform: string 
   if (!/^https?:\/\//i.test(url)) return null;
   const safeUrl = escapeAttr(url);
 
-  // 1. Facebook (posts, videos, reels, fb.watch)
+  // 1. Facebook (official XFBML embed)
   if (/(?:facebook\.com|fb\.watch|fb\.com)/i.test(url)) {
     const isVideo = /\/(videos|reel|watch)\b|fb\.watch/i.test(url);
-    const plugin = isVideo ? 'video.php' : 'post.php';
-    const src = `https://www.facebook.com/plugins/${plugin}?href=${encodeURIComponent(url)}&show_text=true&width=500`;
     return {
       platform: 'Facebook',
-      html: `<div class="ridhali-social-embed" data-platform="facebook" contenteditable="false"><iframe src="${escapeAttr(src)}" width="500" height="${isVideo ? 320 : 480}" style="border:none;overflow:hidden;width:100%;max-width:500px;margin:0 auto;display:block;border-radius:12px;" scrolling="no" frameborder="0" allowfullscreen="true" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="ridhali-social-fallback">View post on Facebook</a></div><p><br></p>`,
+      html: `<div class="ridhali-social-embed" data-platform="facebook" data-url="${safeUrl}" contenteditable="false"><div class="${isVideo ? 'fb-video' : 'fb-post'}" data-href="${safeUrl}" data-width="500" data-show-text="true"></div><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="ridhali-social-fallback">View post on Facebook</a></div><p><br></p>`,
     };
   }
 
-  // 2. X / Twitter
+  // 2. X / Twitter (official widgets.js blockquote)
   if (/(?:twitter\.com|x\.com)/i.test(url)) {
-    const match = url.match(/status\/(\d+)/i);
-    if (match?.[1]) {
-      const tweetId = match[1];
-      const src = `https://platform.twitter.com/embed/Tweet.html?id=${tweetId}&dnt=true`;
-      return {
-        platform: 'X (Twitter)',
-        html: `<div class="ridhali-social-embed" data-platform="twitter" contenteditable="false"><iframe src="${escapeAttr(src)}" width="550" height="420" style="border:none;width:100%;max-width:550px;margin:0 auto;display:block;border-radius:12px;" frameborder="0" scrolling="yes"></iframe><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="ridhali-social-fallback">View post on X (Twitter)</a></div><p><br></p>`,
-      };
-    }
+    const normalizedX = url.replace(/^https?:\/\/(www\.)?x\.com/i, 'https://twitter.com');
     return {
       platform: 'X (Twitter)',
-      html: `<div class="ridhali-social-embed" data-platform="twitter" contenteditable="false"><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="ridhali-social-fallback">View on X (Twitter): ${safeUrl}</a></div><p><br></p>`,
+      html: `<div class="ridhali-social-embed" data-platform="twitter" data-url="${safeUrl}" contenteditable="false"><blockquote class="twitter-tweet" data-dnt="true"><a href="${escapeAttr(normalizedX)}">${safeUrl}</a></blockquote></div><p><br></p>`,
     };
   }
 
-  // 3. Instagram (posts, reels, TV)
+  // 3. Instagram (official embed.js blockquote)
   if (/instagram\.com/i.test(url)) {
-    const match = url.match(/instagram\.com\/(p|reel|tv)\/([^/?#]+)/i);
-    if (match?.[1] && match?.[2]) {
-      const src = `https://www.instagram.com/${match[1]}/${match[2]}/embed/`;
-      return {
-        platform: 'Instagram',
-        html: `<div class="ridhali-social-embed" data-platform="instagram" contenteditable="false"><iframe src="${escapeAttr(src)}" width="400" height="520" style="border:none;width:100%;max-width:420px;margin:0 auto;display:block;border-radius:12px;" frameborder="0" scrolling="no" allowtransparency="true"></iframe><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="ridhali-social-fallback">View post on Instagram</a></div><p><br></p>`,
-      };
-    }
+    const cleanIg = url.split('?')[0].replace(/\/?$/, '/');
+    const safeIg = escapeAttr(cleanIg);
     return {
       platform: 'Instagram',
-      html: `<div class="ridhali-social-embed" data-platform="instagram" contenteditable="false"><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="ridhali-social-fallback">View on Instagram: ${safeUrl}</a></div><p><br></p>`,
+      html: `<div class="ridhali-social-embed" data-platform="instagram" data-url="${safeIg}" contenteditable="false"><blockquote class="instagram-media" data-instgrm-captioned data-instgrm-permalink="${safeIg}" data-instgrm-version="14" style="max-width:540px;min-width:280px;width:100%;margin:0 auto;"><a href="${safeIg}" target="_blank" rel="noopener noreferrer" class="ridhali-social-fallback">View post on Instagram</a></blockquote></div><p><br></p>`,
     };
   }
 
-  // 4. TikTok
+  // 4. TikTok (official embed.js blockquote)
   if (/tiktok\.com/i.test(url)) {
     const match = url.match(/\/video\/(\d+)/i);
-    if (match?.[1]) {
-      const src = `https://www.tiktok.com/embed/v2/${match[1]}`;
-      return {
-        platform: 'TikTok',
-        html: `<div class="ridhali-social-embed" data-platform="tiktok" contenteditable="false"><iframe src="${escapeAttr(src)}" width="340" height="580" style="border:none;width:100%;max-width:340px;margin:0 auto;display:block;border-radius:12px;" frameborder="0" allowfullscreen="true" allow="encrypted-media;"></iframe><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="ridhali-social-fallback">View video on TikTok</a></div><p><br></p>`,
-      };
-    }
+    const vidAttr = match?.[1] ? ` data-video-id="${match[1]}"` : '';
     return {
       platform: 'TikTok',
-      html: `<div class="ridhali-social-embed" data-platform="tiktok" contenteditable="false"><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="ridhali-social-fallback">View on TikTok: ${safeUrl}</a></div><p><br></p>`,
+      html: `<div class="ridhali-social-embed" data-platform="tiktok" data-url="${safeUrl}" contenteditable="false"><blockquote class="tiktok-embed" cite="${safeUrl}"${vidAttr} style="max-width:605px;min-width:280px;"><section><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="ridhali-social-fallback">View video on TikTok</a></section></blockquote></div><p><br></p>`,
     };
   }
 
@@ -198,6 +176,7 @@ export function RichTextEditor({
   const [showSocialModal, setShowSocialModal] = useState(false);
   const [socialUrlInput, setSocialUrlInput] = useState('');
   const [socialError, setSocialError] = useState('');
+  const [embeddingSocial, setEmbeddingSocial] = useState(false);
 
   // Close popovers and modals when clicking outside or pressing Escape
   useEffect(() => {
@@ -429,17 +408,51 @@ export function RichTextEditor({
     emitChange();
   };
 
-  const handleConfirmSocialEmbed = () => {
-    const result = buildSocialEmbedHtml(socialUrlInput);
-    if (!result) {
+  const handleConfirmSocialEmbed = async () => {
+    const raw = socialUrlInput.trim();
+    if (!/^https?:\/\//i.test(raw)) {
       setSocialError('Please enter a valid Facebook, X/Twitter, Instagram, or TikTok link.');
       return;
     }
+
+    setEmbeddingSocial(true);
+    setSocialError('');
+    let embedHtml: string | null = null;
+
+    try {
+      const res = await fetch('/api/oembed', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: raw }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.html) {
+        embedHtml = data.html;
+      } else if (res.status === 400) {
+        setSocialError(data.error || 'Unsupported platform URL.');
+        setEmbeddingSocial(false);
+        return;
+      }
+    } catch {
+      // Fallback to client-side official embed builder
+    }
+
+    if (!embedHtml) {
+      const fallback = buildSocialEmbedHtml(raw);
+      if (!fallback) {
+        setSocialError('Please enter a valid Facebook, X/Twitter, Instagram, or TikTok link.');
+        setEmbeddingSocial(false);
+        return;
+      }
+      embedHtml = fallback.html;
+    }
+
+    setEmbeddingSocial(false);
     setShowSocialModal(false);
     setSocialUrlInput('');
     setSocialError('');
     restoreSelection();
-    document.execCommand('insertHTML', false, result.html);
+    document.execCommand('insertHTML', false, embedHtml);
     saveSelection();
     emitChange();
   };
@@ -888,8 +901,8 @@ export function RichTextEditor({
               <button type="button" onClick={() => setShowSocialModal(false)} className="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50">
                 Cancel
               </button>
-              <button type="button" onClick={handleConfirmSocialEmbed} className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold">
-                Embed Post
+              <button type="button" disabled={embeddingSocial} onClick={handleConfirmSocialEmbed} className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-bold">
+                {embeddingSocial ? 'Embedding...' : 'Embed Post'}
               </button>
             </div>
           </div>
