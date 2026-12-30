@@ -504,7 +504,7 @@ export default function DashboardPage() {
         setActiveSection('posts');
       }
       if (isNewPageModal) {
-        setArticleFormLang('');
+        setArticleFormLang('dv');
         setArticleFormShowReporter(true);
         setArticleFormTags([]);
         setArticleFormTagInput('');
@@ -2199,12 +2199,16 @@ export default function DashboardPage() {
       cleanSlug(activeHeading) ||
       `story-${Date.now()}`;
 
-    const finalTitleEn = selectedLang === 'en' ? activeHeading : (editingPageModal.titleEn?.trim() || activeHeading);
-    const finalTitleDv = selectedLang === 'dv' ? activeHeading : (editingPageModal.titleDv?.trim() || activeHeading);
-    const finalExcerptEn = selectedLang === 'en' ? activeSummary : (editingPageModal.excerptEn?.trim() || activeSummary);
-    const finalExcerptDv = selectedLang === 'dv' ? activeSummary : (editingPageModal.excerptDv?.trim() || activeSummary);
-    const finalContentEn = selectedLang === 'en' ? activeBody : (editingPageModal.contentEn?.trim() || activeBody);
-    const finalContentDv = selectedLang === 'dv' ? activeBody : (editingPageModal.contentDv?.trim() || activeBody);
+    const activeCaption = (
+      selectedLang === 'dv' ? editingPageModal.ogImageDv : editingPageModal.ogImageEn
+    ) || editingPageModal.ogImageDv || editingPageModal.ogImageEn || null;
+
+    const finalTitleEn = activeHeading;
+    const finalTitleDv = activeHeading;
+    const finalExcerptEn = activeSummary;
+    const finalExcerptDv = activeSummary;
+    const finalContentEn = activeBody;
+    const finalContentDv = activeBody;
 
     // Include any pending typed tag before saving
     const pendingTag = articleFormTagInput.trim().replace(/^#/, '');
@@ -2228,8 +2232,8 @@ export default function DashboardPage() {
         metaTitleDv: finalTitleDv,
         metaDescEn: metaDescPlain,
         metaDescDv: metaDescPlain,
-        ogImageEn: editingPageModal.ogImageEn || editingPageModal.ogImageDv || null,
-        ogImageDv: editingPageModal.ogImageDv || editingPageModal.ogImageEn || null,
+        ogImageEn: activeCaption,
+        ogImageDv: activeCaption,
         status: targetStatus,
         statusEn: targetStatus,
         statusDv: targetStatus,

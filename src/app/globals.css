@@ -47,6 +47,30 @@
   line-height: 1.5;
 }
 
+/* Guarantee Faruma (or configured Dhivehi font) for all typed & pasted text in the editor and articles */
+.ridhali-editor-canvas,
+.ridhali-editor-canvas p,
+.ridhali-editor-canvas span,
+.ridhali-editor-canvas div,
+.ridhali-editor-canvas li,
+.ridhali-editor-canvas h1,
+.ridhali-editor-canvas h2,
+.ridhali-editor-canvas h3,
+.ridhali-editor-canvas h4,
+.ridhali-editor-canvas blockquote,
+.ridhali-article-body,
+.ridhali-article-body p,
+.ridhali-article-body span,
+.ridhali-article-body div,
+.ridhali-article-body li,
+.ridhali-article-body h1,
+.ridhali-article-body h2,
+.ridhali-article-body h3,
+.ridhali-article-body h4,
+.ridhali-article-body blockquote {
+  font-family: var(--font-dhivehi-custom, 'Faruma'), 'Faruma', 'Inter', system-ui, sans-serif !important;
+}
+
 /* Smooth custom scrollbars for the Visual Builder & Admin panels */
 ::-webkit-scrollbar {
   width: 8px;
