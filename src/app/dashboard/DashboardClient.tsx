@@ -5947,8 +5947,11 @@ export default function DashboardPage() {
                                             setIsNewPageModal(false);
                                             setEditingPageModal(art);
                                           }}
-                                          className={`font-bold text-slate-900 hover:text-blue-600 cursor-pointer transition line-clamp-1 ${isDv ? 'font-thaana text-sm' : ''
-                                            }`}
+                                          className={`font-bold text-slate-900 hover:text-blue-600 cursor-pointer transition line-clamp-1 leading-snug ${
+                                            isDv || /[\u0780-\u07BF]/.test(art.titleEn || art.titleDv || '')
+                                              ? 'font-thaana text-base'
+                                              : 'text-[15px]'
+                                          }`}
                                         >
                                           {isDv ? art.titleDv || art.titleEn : art.titleEn || art.titleDv}
                                         </span>
