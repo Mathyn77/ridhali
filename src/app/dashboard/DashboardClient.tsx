@@ -324,6 +324,7 @@ export default function DashboardPage() {
     lang,
     toggleLang,
     user,
+    loadingAuth,
     refreshAuth,
     logout,
     canSwitchLang,
@@ -3643,6 +3644,12 @@ export default function DashboardPage() {
     return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
   };
 
+  useEffect(() => {
+    if (!loadingAuth && !user && typeof window !== 'undefined') {
+      window.location.replace('/login');
+    }
+  }, [loadingAuth, user]);
+
   if (!user) {
     return (
       <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-4">
@@ -3654,7 +3661,7 @@ export default function DashboardPage() {
           />
           <h1 className="text-2xl font-extrabold">Ridhali Administration</h1>
           <p className="text-xs text-slate-400 leading-relaxed">
-            Sign in with an authorized Ridhali account to access Ridhali CMS, Page Manager, and Ridhali Media Library.
+            Redirecting to sign in...
           </p>
           <div className="flex flex-col gap-2.5 pt-2">
             <Link
@@ -3662,12 +3669,6 @@ export default function DashboardPage() {
               className="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs uppercase tracking-wider transition"
             >
               Sign In to Dashboard
-            </Link>
-            <Link
-              href="/"
-              className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition"
-            >
-              Return to Public Website
             </Link>
           </div>
         </div>
@@ -17730,7 +17731,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                 const res = await fetch('/api/backup', { method: 'POST' });
                 const data = await res.json();
                 if (res.ok && data.backup) {
-                  notify(`SQLite backup created: ${data.backup.filename} (${data.backup.size})`, 'success');
+                  notify(`PostgreSQL backup created: ${data.backup.filename} (${data.backup.size})`, 'success');
                   await loadBackups();
                 } else {
                   notify(data.error || 'Failed to create backup', 'warn');
@@ -17809,8 +17810,8 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                       </h1>
                       <p className="text-xs text-slate-500 mt-0.5">
                         {isDv
-                          ? 'SQLite ޑޭޓާބޭސް ފައިލް ބެކަޕްކޮށް، ޑައުންލޯޑްކޮށް އަދި ރީސްޓޯރކުރުން.'
-                          : 'Back up, download, restore, and manage your real SQLite (.db) database files.'}
+                          ? 'PostgreSQL ޑޭޓާބޭސް ބެކަޕްކޮށް، ޑައުންލޯޑްކޮށް އަދި ރީސްޓޯރކުރުން.'
+                          : 'Back up, download, restore, and manage full PostgreSQL (.json) database snapshots.'}
                       </p>
                     </div>
                   </div>
@@ -17818,10 +17819,10 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                   <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
                     <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs shadow-2xs transition cursor-pointer">
                       <Upload className="w-4 h-4 text-slate-600" />
-                      <span>Upload &amp; Restore .db</span>
+                      <span>Upload &amp; Restore .json</span>
                       <input
                         type="file"
-                        accept=".db,.sqlite,.sqlite3"
+                        accept=".json"
                         disabled={isBackupRunning}
                         className="hidden"
                         onChange={(e) => {
@@ -17887,7 +17888,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                 <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
                   <div className="p-5 border-b border-slate-100 flex items-center justify-between gap-3">
                     <div>
-                      <h2 className="text-sm font-extrabold text-slate-900">SQLite Backup Files</h2>
+                      <h2 className="text-sm font-extrabold text-slate-900">PostgreSQL Backup Files</h2>
                       <p className="text-[11px] text-slate-500 mt-0.5">
                         Stored on disk in <code className="font-mono text-slate-700">/backups</code>. Restoring automatically saves a pre-restore safety copy first.
                       </p>
@@ -17899,7 +17900,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                       <HardDrive className="w-8 h-8 text-slate-300 mx-auto" />
                       <div className="text-sm font-bold text-slate-700">No backups created yet</div>
                       <p className="text-xs text-slate-400">
-                        Click <strong>Create Backup Now</strong> to save a full SQLite (.db) snapshot of your website.
+                        Click <strong>Create Backup Now</strong> to save a full PostgreSQL (.json) snapshot of your website.
                       </p>
                     </div>
                   ) : (
@@ -17930,7 +17931,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                                         : 'bg-sky-50 text-sky-700'
                                     }`}
                                   >
-                                    {item.type || 'SQLite (.db)'}
+                                    {item.type || 'PostgreSQL (.json)'}
                                   </span>
                                 </td>
                                 <td className="py-3 px-4 text-slate-600">{item.date}</td>
@@ -17942,7 +17943,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                                     <button
                                       type="button"
                                       onClick={() => handleDownloadRealBackup(fname)}
-                                      title="Download .db file"
+                                      title="Download .json backup"
                                       className="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold inline-flex items-center gap-1 transition cursor-pointer"
                                     >
                                       <Download className="w-3.5 h-3.5" />
@@ -18021,12 +18022,12 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                         <code className="font-mono font-bold text-slate-900">
                           {selectedBackupForRestore.filename || selectedBackupForRestore.id}
                         </code>{' '}
-                        will replace the active SQLite database with this snapshot.
+                        will replace all tables in the active PostgreSQL database with this snapshot.
                       </p>
 
                       <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] leading-relaxed">
                         <strong>Safety Safeguard:</strong> A full{' '}
-                        <code className="font-mono">pre_restore_*.db</code> backup of your current
+                        <code className="font-mono">pre_restore_*.json</code> backup of your current
                         database will be saved automatically before restoring.
                       </div>
 

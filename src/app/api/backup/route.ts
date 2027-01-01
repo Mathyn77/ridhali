@@ -8,29 +8,11 @@ import path from 'path';
 export const dynamic = 'force-dynamic';
 
 const BACKUPS_DIR = path.join(process.cwd(), 'backups');
-const SQLITE_HEADER = 'SQLite format 3\0';
 
 function ensureBackupsDir() {
   if (!fs.existsSync(BACKUPS_DIR)) {
     fs.mkdirSync(BACKUPS_DIR, { recursive: true });
   }
-}
-
-function resolveDatabasePath(): string {
-  const raw = (process.env.DATABASE_URL || 'file:./dev.db').trim();
-  const stripped = raw.replace(/^file:/i, '').split('?')[0];
-  if (path.isAbsolute(stripped)) {
-    return stripped;
-  }
-  const inPrisma = path.resolve(process.cwd(), 'prisma', stripped);
-  if (fs.existsSync(inPrisma)) {
-    return inPrisma;
-  }
-  const inRoot = path.resolve(process.cwd(), stripped);
-  if (fs.existsSync(inRoot)) {
-    return inRoot;
-  }
-  return inPrisma;
 }
 
 function formatBytes(bytes: number): string {
@@ -46,22 +28,66 @@ function formatTimestampSlug(d: Date): string {
 
 function sanitizeBackupFilename(name: string): string | null {
   const base = path.basename(name || '').trim();
-  if (!base || !base.endsWith('.db') || /[^a-zA-Z0-9._-]/.test(base)) {
+  if (!base || !base.endsWith('.json') || /[^a-zA-Z0-9._-]/.test(base)) {
     return null;
   }
   return base;
 }
 
-function isValidSqliteBuffer(buf: Buffer): boolean {
-  if (buf.length < 16) return false;
-  return buf.subarray(0, 16).toString('utf8') === SQLITE_HEADER;
+async function dumpAllTables() {
+  const [
+    users,
+    categories,
+    media,
+    posts,
+    revisions,
+    navigationMenus,
+    menuItems,
+    reusableSections,
+    bookmarks,
+    comments,
+    siteSettings,
+    auditLogs,
+  ] = await Promise.all([
+    prisma.user.findMany(),
+    prisma.category.findMany(),
+    prisma.media.findMany(),
+    prisma.post.findMany(),
+    prisma.revision.findMany(),
+    prisma.navigationMenu.findMany(),
+    prisma.menuItem.findMany(),
+    prisma.reusableSection.findMany(),
+    prisma.bookmark.findMany(),
+    prisma.comment.findMany(),
+    prisma.siteSetting.findMany(),
+    prisma.auditLog.findMany(),
+  ]);
+
+  return {
+    format: 'ridhali-pg-backup-v1',
+    createdAt: new Date().toISOString(),
+    tables: {
+      users,
+      categories,
+      media,
+      posts,
+      revisions,
+      navigationMenus,
+      menuItems,
+      reusableSections,
+      bookmarks,
+      comments,
+      siteSettings,
+      auditLogs,
+    },
+  };
 }
 
 function listDiskBackups() {
   ensureBackupsDir();
-  const entries = fs
+  return fs
     .readdirSync(BACKUPS_DIR)
-    .filter((f) => f.endsWith('.db'))
+    .filter((f) => f.endsWith('.json'))
     .map((filename) => {
       const fullPath = path.join(BACKUPS_DIR, filename);
       const stat = fs.statSync(fullPath);
@@ -78,8 +104,8 @@ function listDiskBackups() {
       return {
         id: filename,
         filename,
-        name: isPreRestore ? `Pre-Restore Safety Snapshot` : `SQLite Database Backup`,
-        type: isPreRestore ? 'Pre-Restore' : 'SQLite (.db)',
+        name: isPreRestore ? 'Pre-Restore Safety Snapshot' : 'PostgreSQL Full Backup',
+        type: isPreRestore ? 'Pre-Restore' : 'PostgreSQL (.json)',
         date,
         createdAt,
         bytes: stat.size,
@@ -90,8 +116,6 @@ function listDiskBackups() {
       };
     })
     .sort((a, b) => b.mtimeMs - a.mtimeMs);
-
-  return entries;
 }
 
 export async function GET(req: NextRequest) {
@@ -107,7 +131,6 @@ export async function GET(req: NextRequest) {
 
   ensureBackupsDir();
 
-  // Direct binary download of a real .db backup file
   const downloadParam = req.nextUrl.searchParams.get('download');
   if (downloadParam) {
     const safeName = sanitizeBackupFilename(downloadParam);
@@ -122,7 +145,7 @@ export async function GET(req: NextRequest) {
     return new NextResponse(fileBuf, {
       status: 200,
       headers: {
-        'Content-Type': 'application/octet-stream',
+        'Content-Type': 'application/json',
         'Content-Disposition': `attachment; filename="${safeName}"`,
         'Content-Length': String(fileBuf.length),
         'Cache-Control': 'no-store',
@@ -133,8 +156,17 @@ export async function GET(req: NextRequest) {
   const records = listDiskBackups();
   const totalBytes = records.reduce((sum, r) => sum + r.bytes, 0);
 
-  const dbPath = resolveDatabasePath();
-  const liveDbBytes = fs.existsSync(dbPath) ? fs.statSync(dbPath).size : 0;
+  let liveDbSize = 'PostgreSQL';
+  try {
+    const sizeRows = await prisma.$queryRawUnsafe<Array<{ size: string }>>(
+      `SELECT pg_size_pretty(pg_database_size(current_database())) AS size;`
+    );
+    if (sizeRows?.[0]?.size) {
+      liveDbSize = sizeRows[0].size;
+    }
+  } catch {
+    // Fallback label if pg_database_size is restricted
+  }
 
   return NextResponse.json({
     backups: records,
@@ -142,7 +174,7 @@ export async function GET(req: NextRequest) {
       totalBackups: records.length,
       latestBackup: records[0]?.date || 'No backups yet',
       backupSize: formatBytes(totalBytes),
-      liveDbSize: formatBytes(liveDbBytes),
+      liveDbSize,
       totalBytes,
     },
   });
@@ -157,45 +189,34 @@ export async function POST() {
   ensureBackupsDir();
 
   try {
-    const dbPath = resolveDatabasePath();
-    if (!fs.existsSync(dbPath)) {
-      return NextResponse.json(
-        { error: `SQLite database file not found at ${dbPath}` },
-        { status: 500 }
-      );
-    }
-
-    // Flush WAL journal so all committed writes are in the main .db file before copying
-    try {
-      await prisma.$executeRawUnsafe('PRAGMA wal_checkpoint(TRUNCATE);');
-    } catch {
-      // Ignore if DB is not in WAL mode
-    }
-
-    const now = new Date();
-    const filename = `ridhali_backup_${formatTimestampSlug(now)}.db`;
+    const dump = await dumpAllTables();
+    const filename = `ridhali_pg_backup_${formatTimestampSlug(new Date())}.json`;
     const destPath = path.join(BACKUPS_DIR, filename);
-
-    fs.copyFileSync(dbPath, destPath);
+    const json = JSON.stringify(dump, null, 2);
+    fs.writeFileSync(destPath, json, 'utf8');
     const stat = fs.statSync(destPath);
 
-    await prisma.auditLog.create({
-      data: {
-        userId: user.id,
-        action: 'CREATE_BACKUP',
-        entity: 'Backup',
-        entityId: filename,
-        details: `Created SQLite backup ${filename} (${formatBytes(stat.size)})`,
-      },
-    });
+    try {
+      await prisma.auditLog.create({
+        data: {
+          userId: user.id,
+          action: 'CREATE_BACKUP',
+          entity: 'Backup',
+          entityId: filename,
+          details: `Created PostgreSQL full backup ${filename} (${formatBytes(stat.size)})`,
+        },
+      });
+    } catch {
+      // non-fatal
+    }
 
     return NextResponse.json({
       success: true,
       backup: {
         id: filename,
         filename,
-        name: 'SQLite Database Backup',
-        type: 'SQLite (.db)',
+        name: 'PostgreSQL Full Backup',
+        type: 'PostgreSQL (.json)',
         bytes: stat.size,
         size: formatBytes(stat.size),
         createdAt: stat.mtime.toISOString(),
@@ -203,7 +224,7 @@ export async function POST() {
       },
     });
   } catch (err: any) {
-    console.error('Create SQLite backup error:', err);
+    console.error('Create PostgreSQL backup error:', err);
     return NextResponse.json({ error: err.message || 'Failed to create backup' }, { status: 500 });
   }
 }
@@ -217,12 +238,7 @@ export async function PUT(req: NextRequest) {
   ensureBackupsDir();
 
   try {
-    const dbPath = resolveDatabasePath();
-    if (!fs.existsSync(dbPath)) {
-      return NextResponse.json({ error: 'Active SQLite database not found' }, { status: 500 });
-    }
-
-    let restoreBuffer: Buffer;
+    let rawJson = '';
     let sourceLabel = '';
 
     const contentType = req.headers.get('content-type') || '';
@@ -230,10 +246,10 @@ export async function PUT(req: NextRequest) {
       const formData = await req.formData();
       const file = formData.get('file');
       if (!file || !(file instanceof Blob)) {
-        return NextResponse.json({ error: 'Please upload a .db backup file' }, { status: 400 });
+        return NextResponse.json({ error: 'Please upload a .json backup file' }, { status: 400 });
       }
-      restoreBuffer = Buffer.from(await file.arrayBuffer());
-      sourceLabel = (file as File).name || 'uploaded.db';
+      rawJson = await file.text();
+      sourceLabel = (file as File).name || 'uploaded.json';
     } else {
       const body = await req.json().catch(() => ({}));
       const safeName = sanitizeBackupFilename(body.filename || body.id);
@@ -244,68 +260,88 @@ export async function PUT(req: NextRequest) {
       if (!fs.existsSync(sourcePath)) {
         return NextResponse.json({ error: 'Backup file not found on disk' }, { status: 404 });
       }
-      restoreBuffer = fs.readFileSync(sourcePath);
+      rawJson = fs.readFileSync(sourcePath, 'utf8');
       sourceLabel = safeName;
     }
 
-    if (!isValidSqliteBuffer(restoreBuffer)) {
+    let parsed: any;
+    try {
+      parsed = JSON.parse(rawJson);
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON backup file' }, { status: 400 });
+    }
+
+    if (parsed?.format !== 'ridhali-pg-backup-v1' || !parsed?.tables) {
       return NextResponse.json(
-        { error: 'Invalid file: not a valid SQLite 3 database (.db) file.' },
+        { error: 'Invalid backup format. Please select a Ridhali PostgreSQL (.json) backup.' },
         { status: 400 }
       );
     }
 
-    // Step 1: Flush WAL and create a real pre-restore safety backup of the current live DB
-    try {
-      await prisma.$executeRawUnsafe('PRAGMA wal_checkpoint(TRUNCATE);');
-    } catch {
-      // Ignore if not WAL
-    }
+    // Step 1: Automatic pre-restore safety snapshot
+    const preDump = await dumpAllTables();
+    const preRestoreFilename = `pre_restore_${formatTimestampSlug(new Date())}.json`;
+    fs.writeFileSync(
+      path.join(BACKUPS_DIR, preRestoreFilename),
+      JSON.stringify(preDump, null, 2),
+      'utf8'
+    );
 
-    const preRestoreFilename = `pre_restore_${formatTimestampSlug(new Date())}.db`;
-    const preRestorePath = path.join(BACKUPS_DIR, preRestoreFilename);
-    fs.copyFileSync(dbPath, preRestorePath);
+    const t = parsed.tables;
 
-    // Step 2: Disconnect Prisma, replace live DB file, clean WAL/SHM sidecars, reconnect
-    await prisma.$disconnect();
-    try {
-      fs.writeFileSync(dbPath, restoreBuffer);
-      for (const suffix of ['-wal', '-shm']) {
-        const sidecar = `${dbPath}${suffix}`;
-        if (fs.existsSync(sidecar)) {
-          try {
-            fs.unlinkSync(sidecar);
-          } catch {
-            // ignore locked sidecar
+    // Step 2: Transactional restore in foreign-key-safe order
+    await prisma.$transaction(async (tx) => {
+      await tx.auditLog.deleteMany();
+      await tx.comment.deleteMany();
+      await tx.bookmark.deleteMany();
+      await tx.menuItem.deleteMany();
+      await tx.navigationMenu.deleteMany();
+      await tx.revision.deleteMany();
+      await tx.reusableSection.deleteMany();
+      await tx.post.deleteMany();
+      await tx.media.deleteMany();
+      await tx.category.deleteMany();
+      await tx.siteSetting.deleteMany();
+      await tx.user.deleteMany();
+
+      if (t.users?.length) await tx.user.createMany({ data: t.users });
+      if (t.categories?.length) await tx.category.createMany({ data: t.categories });
+      if (t.media?.length) await tx.media.createMany({ data: t.media });
+      if (t.posts?.length) {
+        // Insert posts without parentId first, then update parentId to satisfy self-FK
+        const postsNoParent = t.posts.map((p: any) => ({ ...p, parentId: null }));
+        await tx.post.createMany({ data: postsNoParent });
+        for (const p of t.posts) {
+          if (p.parentId) {
+            await tx.post.update({ where: { id: p.id }, data: { parentId: p.parentId } });
           }
         }
       }
-    } finally {
-      await prisma.$connect();
-    }
-
-    // Log restore in AuditLog (best-effort in case restored DB has different user IDs)
-    try {
-      await prisma.auditLog.create({
-        data: {
-          userId: user.id,
-          action: 'RESTORE_BACKUP',
-          entity: 'Backup',
-          entityId: sourceLabel,
-          details: `Restored SQLite database from ${sourceLabel} (pre-restore backup saved as ${preRestoreFilename})`,
-        },
-      });
-    } catch {
-      // ignore if user ID doesn't exist in restored snapshot
-    }
+      if (t.revisions?.length) await tx.revision.createMany({ data: t.revisions });
+      if (t.navigationMenus?.length) await tx.navigationMenu.createMany({ data: t.navigationMenus });
+      if (t.menuItems?.length) {
+        const itemsNoParent = t.menuItems.map((m: any) => ({ ...m, parentId: null }));
+        await tx.menuItem.createMany({ data: itemsNoParent });
+        for (const m of t.menuItems) {
+          if (m.parentId) {
+            await tx.menuItem.update({ where: { id: m.id }, data: { parentId: m.parentId } });
+          }
+        }
+      }
+      if (t.reusableSections?.length) await tx.reusableSection.createMany({ data: t.reusableSections });
+      if (t.bookmarks?.length) await tx.bookmark.createMany({ data: t.bookmarks });
+      if (t.comments?.length) await tx.comment.createMany({ data: t.comments });
+      if (t.siteSettings?.length) await tx.siteSetting.createMany({ data: t.siteSettings });
+      if (t.auditLogs?.length) await tx.auditLog.createMany({ data: t.auditLogs });
+    });
 
     return NextResponse.json({
       success: true,
       preRestoreBackup: preRestoreFilename,
-      message: `Database restored from ${sourceLabel}. Safety backup saved as ${preRestoreFilename}.`,
+      message: `PostgreSQL database restored from ${sourceLabel}. Safety backup saved as ${preRestoreFilename}.`,
     });
   } catch (err: any) {
-    console.error('Restore SQLite backup error:', err);
+    console.error('Restore PostgreSQL backup error:', err);
     return NextResponse.json({ error: err.message || 'Failed to restore backup' }, { status: 500 });
   }
 }
@@ -332,15 +368,19 @@ export async function DELETE(req: NextRequest) {
 
   fs.unlinkSync(fullPath);
 
-  await prisma.auditLog.create({
-    data: {
-      userId: user.id,
-      action: 'DELETE_BACKUP',
-      entity: 'Backup',
-      entityId: safeName,
-      details: `Deleted SQLite backup file ${safeName}`,
-    },
-  });
+  try {
+    await prisma.auditLog.create({
+      data: {
+        userId: user.id,
+        action: 'DELETE_BACKUP',
+        entity: 'Backup',
+        entityId: safeName,
+        details: `Deleted backup file ${safeName}`,
+      },
+    });
+  } catch {
+    // non-fatal
+  }
 
   return NextResponse.json({ success: true });
 }

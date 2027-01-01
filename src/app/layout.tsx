@@ -2,29 +2,29 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { AppProvider } from '@/components/AppProvider';
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://ridhali.mv';
+
 export const metadata: Metadata = {
-  metadataBase: new URL('http://localhost:3636'),
+  metadataBase: new URL(siteUrl),
   title: {
-    default: 'Ridhali Online Media | ރިދަލި އޮންލައިން މީޑިއާ',
-    template: '%s | Ridhali Online Media',
+    default: 'ރިދަލި އޮންލައިން މީޑިއާ | Ridhali Online Media',
+    template: '%s | ރިދަލި އޮންލައިން މީޑިއާ',
   },
   description:
-    'Full-stack bilingual (English & Dhivehi) digital news publication, content management platform, and drag-and-drop visual page builder.',
+    'ދިވެހިރާއްޖޭގެ އެންމެ ފަހުގެ ޚަބަރާއި މަޢުލޫމާތު ގެނެސްދޭ މިނިވަން ޑިޖިޓަލް ނޫސް — Ridhali Online Media.',
   icons: {
     icon: '/ridhali-logo.png',
   },
+  other: {
+    google: 'notranslate',
+  },
   alternates: {
-    canonical: 'http://localhost:3636',
-    languages: {
-      en: 'http://localhost:3636/?lang=en',
-      dv: 'http://localhost:3636/?lang=dv',
-      'x-default': 'http://localhost:3636',
-    },
+    canonical: siteUrl,
   },
   openGraph: {
-    title: 'Ridhali Online Media | ރިދަލި އޮންލައިން މީޑިއާ',
+    title: 'ރިދަލި އޮންލައިން މީޑިއާ | Ridhali Online Media',
     description:
-      'Full-stack bilingual (English & Dhivehi) digital news publication, content management platform, and drag-and-drop visual page builder.',
+      'ދިވެހިރާއްޖޭގެ އެންމެ ފަހުގެ ޚަބަރާއި މަޢުލޫމާތު ގެނެސްދޭ މިނިވަން ޑިޖިޓަލް ނޫސް — Ridhali Online Media.',
     images: ['/ridhali-logo.png'],
     siteName: 'Ridhali',
   },
@@ -36,8 +36,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" dir="ltr" suppressHydrationWarning>
-      <body>
+    <html lang="dv" dir="rtl" translate="no" className="notranslate" suppressHydrationWarning>
+      <body translate="no" className="notranslate">
         <AppProvider>{children}</AppProvider>
       </body>
     </html>
