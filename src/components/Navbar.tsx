@@ -66,6 +66,13 @@ export function Navbar({ activeCategory }: { activeCategory?: string }) {
   const [fallbackCategories, setFallbackCategories] = useState<Array<{ id: string; slug: string; nameEn: string; nameDv: string }>>([]);
   const [headerConfig, setHeaderConfig] = useState<Record<string, string>>({});
   const [generalConfig, setGeneralConfig] = useState<Record<string, string>>({});
+  const [clockNow, setClockNow] = useState<Date | null>(null);
+
+  useEffect(() => {
+    setClockNow(new Date());
+    const timer = setInterval(() => setClockNow(new Date()), 30000);
+    return () => clearInterval(timer);
+  }, []);
 
   const isDv = lang === 'dv';
 
@@ -255,14 +262,17 @@ export function Navbar({ activeCategory }: { activeCategory?: string }) {
   const showTopBarSocials = headerConfig.topBarSocials !== 'false';
   const isSticky = headerConfig.sticky !== 'false';
 
-  const calculatedDateTime = formatTopBarDateTime(lang, {
-    dateMode: headerConfig.dateDisplayMode as any,
-    showSunset: headerConfig.showSunsetPrayer !== 'false',
-    locationKey: headerConfig.prayerLocation || 'male',
-    locationNameEn: headerConfig.locationNameEn,
-    locationNameDv: headerConfig.locationNameDv,
-    hijriAdjustment: parseInt(headerConfig.hijriAdjustment || '0', 10),
-  });
+  const calculatedDateTime = clockNow
+    ? formatTopBarDateTime(lang, {
+        dateMode: headerConfig.dateDisplayMode as any,
+        showSunset: headerConfig.showSunsetPrayer !== 'false',
+        locationKey: headerConfig.prayerLocation || 'male',
+        locationNameEn: headerConfig.locationNameEn,
+        locationNameDv: headerConfig.locationNameDv,
+        hijriAdjustment: parseInt(headerConfig.hijriAdjustment || '0', 10),
+        now: clockNow,
+      })
+    : '';
 
   // Dynamic Social Links from General Settings + Header Management on/off toggles
   const activeSocials = resolveSocialLinks(

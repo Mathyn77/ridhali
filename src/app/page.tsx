@@ -929,7 +929,7 @@ function HomeContent() {
                     <div className="space-y-2.5">
                       <Link href={`/article/${heroMain.slug}`} className="block">
                         <h2
-                          className={`text-xl md:text-2xl font-extrabold text-white group-hover:text-orange-300 transition leading-snug line-clamp-3 ${isDv ? 'font-thaana text-2xl md:text-[26px] leading-relaxed' : ''
+                          className={`text-xl md:text-2xl font-extrabold text-white group-hover:text-[var(--ridhali-comment-accent,#0284C7)] transition leading-snug ${isDv ? 'font-thaana text-2xl md:text-[26px] leading-[1.9] py-1' : ''
                             }`}
                         >
                           {getTitle(heroMain)}
@@ -1280,7 +1280,7 @@ function HomeContent() {
                           </span>
                           <Link
                             href={`/article/${vPost.slug}`}
-                            className="block group-hover:text-orange-300 transition"
+                            className="block group-hover:text-[var(--ridhali-comment-accent,#0284C7)] transition"
                           >
                             <h4
                               className={`text-xs font-bold text-white line-clamp-2 ${isDv ? 'font-thaana text-sm' : ''

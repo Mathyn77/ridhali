@@ -154,51 +154,83 @@ export interface HeaderDateDisplayOptions {
   locationNameEn?: string;
   locationNameDv?: string;
   hijriAdjustment?: number;
+  now?: Date;
+}
+
+function getMaldivesDateParts(date: Date) {
+  // Always compute date & time in Maldives Standard Time (Indian/Maldives, UTC+5)
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Indian/Maldives',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      weekday: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(date);
+
+    const get = (type: string) => parts.find((p) => p.type === type)?.value || '';
+    const weekdayMap: Record<string, number> = {
+      Sun: 0,
+      Mon: 1,
+      Tue: 2,
+      Wed: 3,
+      Thu: 4,
+      Fri: 5,
+      Sat: 6,
+    };
+    const rawHour = get('hour');
+    const hour = rawHour === '24' ? '00' : rawHour.padStart(2, '0');
+    const minute = get('minute').padStart(2, '0');
+
+    return {
+      year: parseInt(get('year'), 10),
+      monthIdx: parseInt(get('month'), 10) - 1,
+      day: parseInt(get('day'), 10),
+      dayOfWeek: weekdayMap[get('weekday')] ?? date.getUTCDay(),
+      timeStr: `${hour}:${minute}`,
+    };
+  } catch {
+    // Fallback: explicit UTC+5 offset
+    const mvt = new Date(date.getTime() + 5 * 60 * 60 * 1000);
+    return {
+      year: mvt.getUTCFullYear(),
+      monthIdx: mvt.getUTCMonth(),
+      day: mvt.getUTCDate(),
+      dayOfWeek: mvt.getUTCDay(),
+      timeStr: `${String(mvt.getUTCHours()).padStart(2, '0')}:${String(mvt.getUTCMinutes()).padStart(2, '0')}`,
+    };
+  }
 }
 
 /**
- * Returns formatted bilingual date & sunset prayer strings according to administrator preferences.
+ * Returns formatted bilingual date & live Maldives time (UTC+5) according to administrator preferences.
  */
 export function formatTopBarDateTime(
   lang: 'dv' | 'en',
   options: HeaderDateDisplayOptions = {}
 ): string {
-  const now = new Date();
+  const now = options.now || new Date();
   const isDv = lang === 'dv';
   const mode = options.dateMode || 'both';
-  const showSunset = options.showSunset !== false;
-  const locKey = options.locationKey || 'male';
-  const locConfig = MALDIVES_COORDINATES[locKey] || MALDIVES_COORDINATES.male;
+  const showTime = options.showSunset !== false;
 
-  const locLabel = isDv
-    ? options.locationNameDv || locConfig.nameDv
-    : options.locationNameEn || locConfig.nameEn;
+  const { year: yearGregorian, monthIdx, day: dayOfMonth, dayOfWeek, timeStr } = getMaldivesDateParts(now);
 
-  // Gregorian components
-  const dayOfWeek = now.getDay();
-  const dayOfMonth = now.getDate();
-  const monthIdx = now.getMonth();
-  const yearGregorian = now.getFullYear();
-
-  // Hijri components
-  const hijri = getHijriDate(now, options.hijriAdjustment || 0);
-
-  // Sunset time calculation
-  const sunsetTime = showSunset ? calculateMaldivesSunset(now, locKey) : '';
+  // Hijri components (shifted to Maldives local day)
+  const hijri = getHijriDate(new Date(Date.UTC(yearGregorian, monthIdx, dayOfMonth, 12, 0, 0)), options.hijriAdjustment || 0);
 
   if (isDv) {
     const gregStr = `${yearGregorian} ${THAANA_MONTHS_GREGORIAN[monthIdx]} ${dayOfMonth} - ${THAANA_DAYS[dayOfWeek]}`;
     const hijriStr = `${hijri.day} ${THAANA_MONTHS_HIJRI[hijri.monthIndex]} ${hijri.year}`;
-    const sunsetStr = showSunset ? `އިރުއޮއްސި: ${sunsetTime} (${locLabel})` : '';
+    const timeLabel = showTime ? `ރާއްޖެ ގަޑިން ${timeStr}` : '';
 
     if (mode === 'hijri') {
-      return sunsetStr ? `${hijriStr} | ${sunsetStr}` : hijriStr;
+      return timeLabel ? `${hijriStr} | ${timeLabel}` : hijriStr;
     }
-    if (mode === 'gregorian') {
-      return sunsetStr ? `${gregStr} | ${sunsetStr}` : gregStr;
-    }
-    // both
-    return sunsetStr ? `${gregStr} | ${sunsetStr}` : gregStr;
+    return timeLabel ? `${gregStr} | ${timeLabel}` : gregStr;
   }
 
   // English
@@ -209,15 +241,11 @@ export function formatTopBarDateTime(
   ];
   const gregStrEn = `${dayNamesEn[dayOfWeek]}, ${dayOfMonth} ${monthNamesEn[monthIdx]} ${yearGregorian}`;
   const hijriStrEn = `${hijri.day} ${THAANA_MONTHS_HIJRI[hijri.monthIndex]} ${hijri.year} AH`;
-  const sunsetStrEn = showSunset ? `Sunset: ${sunsetTime} (${locLabel})` : '';
+  const timeLabelEn = showTime ? `${timeStr} (Maldives)` : '';
 
   if (mode === 'hijri') {
-    return sunsetStrEn ? `${hijriStrEn} | ${sunsetStrEn}` : hijriStrEn;
+    return timeLabelEn ? `${hijriStrEn} | ${timeLabelEn}` : hijriStrEn;
   }
-  if (mode === 'gregorian') {
-    return sunsetStrEn ? `${gregStrEn} | ${sunsetStrEn}` : gregStrEn;
-  }
-  // both
-  return sunsetStrEn ? `${gregStrEn} | ${sunsetStrEn}` : gregStrEn;
+  return timeLabelEn ? `${gregStrEn} | ${timeLabelEn}` : gregStrEn;
 }
 
