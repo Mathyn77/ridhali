@@ -7,6 +7,7 @@ import { BlockRenderer } from '@/components/BlockRenderer';
 import { AdBanner } from '@/components/AdBanner';
 import { CommentSection } from '@/components/CommentSection';
 import { SocialEmbedHydrator } from '@/components/SocialEmbedHydrator';
+import { ArticleShareBar } from '@/components/ArticleShareBar';
 import { useApp } from '@/components/AppProvider';
 import { PageBuilderBlock } from '@/lib/builder-types';
 import {
@@ -352,6 +353,14 @@ export default function ArticleDetailPage({
               </span>
             </div>
           </div>
+
+          {post.type !== 'PAGE' && (
+            <ArticleShareBar
+              title={isDv ? post.titleDv || post.titleEn : post.titleEn || post.titleDv}
+              slug={post.slug}
+              isDv={isDv}
+            />
+          )}
         </header>
 
         {/* Cover Image with Caption/Credit (Matching User Reference Image) */}
