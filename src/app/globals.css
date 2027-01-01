@@ -47,6 +47,11 @@
   letter-spacing: 0;
 }
 
+input.font-thaana,
+input.font-faruma {
+  line-height: 1.4;
+}
+
 .thaana-heading {
   font-family: var(--font-dhivehi-custom, 'Faruma'), 'Faruma', 'Inter', system-ui, sans-serif !important;
   line-height: 1.5;

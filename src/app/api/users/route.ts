@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { hashPassword, requirePermission } from '@/lib/auth';
+import { hashPassword, requirePermission, createSessionToken, SESSION_COOKIE_NAME } from '@/lib/auth';
 import { getEffectivePermissions, hasPermission, Role } from '@/lib/permissions';
 import { updateMasterAdminCredentials } from '@/lib/admin-store';
 import { z } from 'zod';
@@ -232,6 +232,7 @@ export async function PATCH(req: NextRequest) {
     const body = await req.json();
     const {
       userId,
+      email,
       role,
       granularPermissions,
       accountStatus,
@@ -244,6 +245,7 @@ export async function PATCH(req: NextRequest) {
       bio,
       bioDv,
       password,
+      forcePasswordChange,
       action,
     } = body;
 
@@ -337,6 +339,28 @@ export async function PATCH(req: NextRequest) {
 
     const updateData: Record<string, unknown> = {};
 
+    // Email update (SUPER_ADMIN only)
+    if (typeof email === 'string' && email.trim().length > 0) {
+      const normalizedEmail = email.toLowerCase().trim();
+      if (normalizedEmail !== targetUser.email) {
+        if (auth.user.role !== 'SUPER_ADMIN') {
+          return NextResponse.json(
+            { error: 'Only a Super Administrator can change user email addresses.' },
+            { status: 403 }
+          );
+        }
+        const emailCheck = z.string().email('Valid email address is required').safeParse(normalizedEmail);
+        if (!emailCheck.success) {
+          return NextResponse.json({ error: 'Valid email address is required' }, { status: 400 });
+        }
+        const existingEmail = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+        if (existingEmail && existingEmail.id !== targetUser.id) {
+          return NextResponse.json({ error: 'An account with this email already exists' }, { status: 409 });
+        }
+        updateData.email = normalizedEmail;
+      }
+    }
+
     if (name) updateData.name = name;
     if (nameDv !== undefined) updateData.nameDv = nameDv;
     if (phone !== undefined) updateData.phone = phone;
@@ -377,18 +401,28 @@ export async function PATCH(req: NextRequest) {
       }
     }
 
-    // Administrator password override
-    if (password && password.length >= 8) {
-      updateData.passwordHash = await hashPassword(password);
+    // Administrator password reset / Super Admin self password change
+    const trimmedPassword = typeof password === 'string' ? password.trim() : '';
+    if (trimmedPassword.length > 0) {
+      if (trimmedPassword.length < 8) {
+        return NextResponse.json({ error: 'Password must be at least 8 characters' }, { status: 400 });
+      }
+      updateData.passwordHash = await hashPassword(trimmedPassword);
       updateData.sessionVersion = { increment: 1 }; // Invalidate existing sessions on password change
+      if (userId === auth.user.id) {
+        updateData.mustChangePassword = false;
+      } else {
+        updateData.mustChangePassword = forcePasswordChange !== false;
+      }
     }
 
+    const nextEmail = (updateData.email as string) || targetUser.email;
     if (targetUser.role === 'SUPER_ADMIN') {
       try {
         await updateMasterAdminCredentials({
           username: name || undefined,
-          password: password || undefined,
-          email: targetUser.email,
+          password: trimmedPassword || undefined,
+          email: nextEmail,
         });
       } catch (e) {
         console.warn('Failed to sync master admin credentials:', e);
@@ -403,14 +437,17 @@ export async function PATCH(req: NextRequest) {
     await prisma.auditLog.create({
       data: {
         userId: auth.user.id,
-        action: 'ADMIN_UPDATE_USER',
+        action: trimmedPassword ? 'ADMIN_UPDATE_USER_PASSWORD' : 'ADMIN_UPDATE_USER',
         entity: 'User',
         entityId: updated.id,
-        details: `Updated user ${updated.email} (role=${updated.role}, status=${updated.accountStatus}, lang=${updated.assignedLanguage})`,
+        details: `Updated user ${updated.email} (role=${updated.role}, status=${updated.accountStatus}${
+          updateData.email ? `, emailChangedFrom=${targetUser.email}` : ''
+        }${trimmedPassword ? ', passwordUpdated=true' : ''})`,
       },
     });
 
-    return NextResponse.json({
+    const effectivePermissions = getEffectivePermissions(updated.role, updated.granularPermissions);
+    const response = NextResponse.json({
       user: {
         id: updated.id,
         email: updated.email,
@@ -422,10 +459,32 @@ export async function PATCH(req: NextRequest) {
         phone: updated.phone,
         avatarUrl: updated.avatarUrl,
         isActive: updated.isActive,
+        mustChangePassword: updated.mustChangePassword,
         lastLoginAt: updated.lastLoginAt,
-        effectivePermissions: getEffectivePermissions(updated.role, updated.granularPermissions),
+        effectivePermissions,
       },
     });
+
+    // Keep the current user signed in if they updated their own email/password/name
+    if (userId === auth.user.id && (trimmedPassword || updateData.email || updateData.name)) {
+      const token = await createSessionToken({
+        userId: updated.id,
+        email: updated.email,
+        name: updated.name,
+        role: updated.role,
+        sessionVersion: updated.sessionVersion,
+        permissions: effectivePermissions,
+      });
+      response.cookies.set(SESSION_COOKIE_NAME, token, {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production',
+        path: '/',
+        maxAge: 60 * 60 * 24 * 7,
+      });
+    }
+
+    return response;
   } catch (err) {
     console.error('Update user error:', err);
     return NextResponse.json({ error: 'Failed to update user' }, { status: 500 });

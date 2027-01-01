@@ -468,10 +468,14 @@ export function RichTextEditor({
     }
     const html = e.clipboardData.getData('text/html');
     if (html) {
-      // Strip pasted inline font-family, font-size, line-height, and background styles so Faruma & sizing stay uniform
+      // Strip Word/browser clipboard comments (e.g. <!--StartFragment-->, <!--EndFragment-->),
+      // metadata tags, scripts, styles, and inline font/size/background overrides so Faruma & sizing stay uniform
       const cleaned = html
+        .replace(/<!--[\s\S]*?-->/g, '')
+        .replace(/<xml\b[^<]*(?:(?!<\/xml>)<[^<]*)*<\/xml>/gi, '')
         .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
         .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
+        .replace(/<(?:meta|link|title)\b[^>]*>/gi, '')
         .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
         .replace(/\b(?:font-family|font-size|line-height|background-color|background)\s*:[^;"']*;?/gi, '');
       document.execCommand('insertHTML', false, cleaned);

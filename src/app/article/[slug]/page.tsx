@@ -392,8 +392,10 @@ export default function ArticleDetailPage({
             {/* Lead Story Summary / Excerpt (when distinct from full content) */}
             {(() => {
               if (post.type === 'PAGE') return null;
-              const excerptText = (isDv ? post.excerptDv || post.metaDescDv : post.excerptEn || post.metaDescEn || post.excerptDv)?.trim() || '';
-              const contentText = (isDv ? post.contentDv : post.contentEn || post.contentDv)?.trim() || '';
+              const rawExcerpt = (isDv ? post.excerptDv || post.metaDescDv : post.excerptEn || post.metaDescEn || post.excerptDv) || '';
+              const excerptText = rawExcerpt.replace(/<!--[\s\S]*?-->/g, '').trim();
+              const rawContent = (isDv ? post.contentDv : post.contentEn || post.contentDv) || '';
+              const contentText = rawContent.replace(/<!--[\s\S]*?-->/g, '').trim();
               const plainContent = contentText.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
               const hasDistinctExcerpt =
                 excerptText &&
@@ -440,10 +442,11 @@ export default function ArticleDetailPage({
                 }`}
             >
               {(() => {
-                const bodyText =
+                const rawBodyText =
                   (isDv
                     ? post.contentDv || post.excerptDv || post.metaDescDv || post.contentEn || post.excerptEn
                     : post.contentEn || post.excerptEn || post.metaDescEn || post.contentDv || post.excerptDv) || '';
+                const bodyText = rawBodyText.replace(/<!--[\s\S]*?-->/g, '').trim();
 
                 const isRichHtml = /<(p|div|h[1-6]|ul|ol|li|strong|b|em|i|a|br|blockquote|hr|img|figure|iframe|span|s|del)\b/i.test(bodyText);
                 if (isRichHtml) {

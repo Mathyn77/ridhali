@@ -293,7 +293,7 @@ function HomeContent() {
   );
 
   const stripHtml = (raw?: string | null) =>
-    (raw || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    (raw || '').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 
   // Breaking news ticker logic
   const breakingNewsItem = posts.find((p) => p.breaking === true);

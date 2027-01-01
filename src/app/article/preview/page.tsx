@@ -96,8 +96,8 @@ export default function ArticlePreviewPage() {
   }
 
   const isDv = draft.language === 'dv';
-  const summaryText = (draft.summary || '').trim();
-  const contentText = (draft.content || '').trim();
+  const summaryText = (draft.summary || '').replace(/<!--[\s\S]*?-->/g, '').trim();
+  const contentText = (draft.content || '').replace(/<!--[\s\S]*?-->/g, '').trim();
   const plainSummary = summaryText.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
   const plainContent = contentText.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
   const hasDistinctSummary =

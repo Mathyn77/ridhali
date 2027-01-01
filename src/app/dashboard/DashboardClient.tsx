@@ -730,7 +730,11 @@ export default function DashboardPage() {
   const [editingUser, setEditingUser] = useState<AdminUserRecord | null>(null);
   const [editUserName, setEditUserName] = useState('');
   const [editUserNameDv, setEditUserNameDv] = useState('');
+  const [editUserEmail, setEditUserEmail] = useState('');
   const [editUserPhone, setEditUserPhone] = useState('');
+  const [editUserPassword, setEditUserPassword] = useState('');
+  const [editUserConfirmPassword, setEditUserConfirmPassword] = useState('');
+  const [editUserForcePasswordChange, setEditUserForcePasswordChange] = useState(true);
   const [editUserAvatarUrl, setEditUserAvatarUrl] = useState('');
   const [editUserRole, setEditUserRole] = useState<Role>('EDITOR');
   const [editUserStatus, setEditUserStatus] = useState<'ACTIVE' | 'SUSPENDED' | 'INACTIVE'>('ACTIVE');
@@ -3336,7 +3340,11 @@ export default function DashboardPage() {
     setEditingUser(u);
     setEditUserName(u.name || '');
     setEditUserNameDv(u.nameDv || '');
+    setEditUserEmail(u.email || '');
     setEditUserPhone(u.phone || '');
+    setEditUserPassword('');
+    setEditUserConfirmPassword('');
+    setEditUserForcePasswordChange(true);
     setEditUserAvatarUrl(u.avatarUrl || '');
     setEditUserRole(u.role);
     setEditUserStatus(u.accountStatus || (u.isActive ? 'ACTIVE' : 'SUSPENDED'));
@@ -3352,12 +3360,24 @@ export default function DashboardPage() {
   const handleUpdateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingUser) return;
+    const trimmedPass = editUserPassword.trim();
+    if (trimmedPass.length > 0) {
+      if (trimmedPass.length < 8) {
+        notify('Password must be at least 8 characters', 'warn');
+        return;
+      }
+      if (trimmedPass !== editUserConfirmPassword.trim()) {
+        notify('Passwords do not match', 'warn');
+        return;
+      }
+    }
     try {
       const res = await fetch('/api/users', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           userId: editingUser.id,
+          email: user?.role === 'SUPER_ADMIN' ? editUserEmail.trim() : undefined,
           name: editUserName,
           nameDv: editUserNameDv,
           phone: editUserPhone,
@@ -3366,14 +3386,23 @@ export default function DashboardPage() {
           accountStatus: editUserStatus,
           assignedLanguage: editUserLang,
           granularPermissions: editUserPerms,
+          password: trimmedPass || undefined,
+          forcePasswordChange: editingUser.id !== user?.id ? editUserForcePasswordChange : false,
         }),
       });
       const data = await res.json();
       if (res.ok) {
         setIsEditUserModalOpen(false);
         setEditingUser(null);
+        setEditUserPassword('');
+        setEditUserConfirmPassword('');
         await loadUsers();
-        notify(`Updated profile for ${editingUser.email}`);
+        const displayEmail = data.user?.email || editUserEmail || editingUser.email;
+        notify(
+          trimmedPass
+            ? `Updated profile & password for ${displayEmail}`
+            : `Updated profile for ${displayEmail}`
+        );
       } else {
         notify(data.error || 'Failed to update user', 'warn');
       }
@@ -12357,7 +12386,7 @@ export default function DashboardPage() {
                               value={newUserName}
                               onChange={(e) => setNewUserName(e.target.value)}
                               placeholder="Username"
-                              className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50/50 focus:bg-white transition"
+                              className="w-full h-10 px-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50/50 focus:bg-white transition"
                             />
                           </div>
 
@@ -12371,7 +12400,7 @@ export default function DashboardPage() {
                               value={newUserNameDv}
                               onChange={(e) => setNewUserNameDv(e.target.value)}
                               placeholder="Display name"
-                              className="w-full px-3 py-2 rounded-xl border border-slate-300 font-thaana focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50/50 focus:bg-white transition"
+                              className="w-full h-10 px-3 rounded-xl border border-slate-300 font-thaana focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50/50 focus:bg-white transition"
                             />
                           </div>
                         </div>
@@ -12387,7 +12416,7 @@ export default function DashboardPage() {
                               value={newUserEmail}
                               onChange={(e) => setNewUserEmail(e.target.value)}
                               placeholder="Email"
-                              className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50/50 focus:bg-white transition"
+                              className="w-full h-10 px-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50/50 focus:bg-white transition"
                             />
                           </div>
 
@@ -12400,7 +12429,7 @@ export default function DashboardPage() {
                               value={newUserPhone}
                               onChange={(e) => setNewUserPhone(e.target.value)}
                               placeholder="Phone"
-                              className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50/50 focus:bg-white transition"
+                              className="w-full h-10 px-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50/50 focus:bg-white transition"
                             />
                           </div>
                         </div>
@@ -12416,7 +12445,7 @@ export default function DashboardPage() {
                             value={newUserPassword}
                             onChange={(e) => setNewUserPassword(e.target.value)}
                             placeholder="Minimum 8 characters"
-                            className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50/50 focus:bg-white transition"
+                            className="w-full h-10 px-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50/50 focus:bg-white transition"
                           />
                         </div>
 
@@ -12431,7 +12460,7 @@ export default function DashboardPage() {
                               setNewUserRole(r);
                               setNewUserPerms(ROLE_DEFAULT_PERMISSIONS[r] || []);
                             }}
-                            className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full h-10 px-3 rounded-xl border border-slate-300 font-bold bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                           >
                             {user?.role === 'SUPER_ADMIN' && (
                               <option value="SUPER_ADMIN">SUPER_ADMIN</option>
@@ -19252,7 +19281,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                     required
                     value={editUserName}
                     onChange={(e) => setEditUserName(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500"
                   />
                 </div>
                 <div>
@@ -19263,21 +19292,34 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                     value={editUserNameDv}
                     onChange={(e) => setEditUserNameDv(e.target.value)}
                     placeholder="Display name"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-thaana focus:ring-2 focus:ring-sky-500"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-300 font-thaana focus:ring-2 focus:ring-sky-500"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Email Address</label>
-                  <input
-                    type="email"
-                    disabled
-                    value={editingUser.email}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-500 cursor-not-allowed font-mono"
-                  />
-                  <span className="text-[10px] text-slate-400">Email cannot be changed directly for security.</span>
+                  <label className="font-bold text-slate-700 block mb-1">Email Address *</label>
+                  {user?.role === 'SUPER_ADMIN' ? (
+                    <input
+                      type="email"
+                      required
+                      value={editUserEmail}
+                      onChange={(e) => setEditUserEmail(e.target.value)}
+                      placeholder="Email"
+                      className="w-full h-10 px-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 font-mono"
+                    />
+                  ) : (
+                    <>
+                      <input
+                        type="email"
+                        disabled
+                        value={editingUser.email}
+                        className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-100 text-slate-500 cursor-not-allowed font-mono"
+                      />
+                      <span className="text-[10px] text-slate-400">Only Super Admin can change email.</span>
+                    </>
+                  )}
                 </div>
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Phone Number</label>
@@ -19286,7 +19328,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                     value={editUserPhone}
                     onChange={(e) => setEditUserPhone(e.target.value)}
                     placeholder="+960 7xxxxxx"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500"
                   />
                 </div>
               </div>
@@ -19301,7 +19343,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                       setEditUserRole(r);
                       setEditUserPerms(ROLE_DEFAULT_PERMISSIONS[r] || []);
                     }}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold bg-white"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-300 font-bold bg-white"
                   >
                     {user?.role === 'SUPER_ADMIN' && <option value="SUPER_ADMIN">SUPER_ADMIN</option>}
                     <option value="ADMIN">ADMIN</option>
@@ -19315,13 +19357,78 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                   <select
                     value={editUserStatus}
                     onChange={(e) => setEditUserStatus(e.target.value as 'ACTIVE' | 'SUSPENDED' | 'INACTIVE')}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold bg-white"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-300 font-bold bg-white"
                   >
                     <option value="ACTIVE">ACTIVE</option>
                     <option value="SUSPENDED">SUSPENDED</option>
                     <option value="INACTIVE">INACTIVE</option>
                   </select>
                 </div>
+              </div>
+
+              {/* Password Change (Self) / Password Reset (Other Users) */}
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-slate-800">
+                    {editingUser.id === user?.id ? 'Change Password' : 'Reset User Password'}
+                  </span>
+                  {editingUser.id !== user?.id && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$';
+                        let gen = 'Ridhali-';
+                        for (let i = 0; i < 8; i++) {
+                          gen += chars.charAt(Math.floor(Math.random() * chars.length));
+                        }
+                        setEditUserPassword(gen);
+                        setEditUserConfirmPassword(gen);
+                      }}
+                      className="text-[11px] font-bold text-sky-600 hover:underline"
+                    >
+                      Generate Password
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-semibold text-slate-600 block mb-1">
+                      {editingUser.id === user?.id ? 'New Password' : 'Temporary Password'}
+                    </label>
+                    <input
+                      type={editingUser.id === user?.id ? 'password' : 'text'}
+                      value={editUserPassword}
+                      onChange={(e) => setEditUserPassword(e.target.value)}
+                      placeholder="Leave blank to keep current"
+                      minLength={8}
+                      autoComplete="new-password"
+                      className="w-full h-10 px-3 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-sky-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-slate-600 block mb-1">Confirm Password</label>
+                    <input
+                      type={editingUser.id === user?.id ? 'password' : 'text'}
+                      value={editUserConfirmPassword}
+                      onChange={(e) => setEditUserConfirmPassword(e.target.value)}
+                      placeholder="Re-enter new password"
+                      minLength={8}
+                      autoComplete="new-password"
+                      className="w-full h-10 px-3 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-sky-500"
+                    />
+                  </div>
+                </div>
+                {editingUser.id !== user?.id && (
+                  <label className="flex items-center gap-2 text-[11px] text-slate-600 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editUserForcePasswordChange}
+                      onChange={(e) => setEditUserForcePasswordChange(e.target.checked)}
+                      className="rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                    />
+                    <span>Require user to change password on next login</span>
+                  </label>
+                )}
               </div>
 
               <div>
