@@ -249,3 +249,30 @@ export function formatTopBarDateTime(
   return timeLabelEn ? `${gregStrEn} | ${timeLabelEn}` : gregStrEn;
 }
 
+/**
+ * Formats an article publish/update timestamp in Maldives Standard Time (UTC+5)
+ * with Dhivehi or English month names and 24-hour time (e.g. "1 ޖަނަވަރީ 2027 | 08:34").
+ */
+export function formatArticleDateTime(
+  dateInput?: string | Date | null,
+  lang: 'dv' | 'en' = 'dv'
+): { dateStr: string; timeStr: string; full: string } {
+  if (!dateInput) return { dateStr: '', timeStr: '', full: '' };
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (isNaN(d.getTime())) return { dateStr: '', timeStr: '', full: '' };
+
+  const { year, monthIdx, day, timeStr } = getMaldivesDateParts(d);
+  const monthShortEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  const dateStr =
+    lang === 'dv'
+      ? `${day} ${THAANA_MONTHS_GREGORIAN[monthIdx] || ''} ${year}`
+      : `${day} ${monthShortEn[monthIdx] || ''} ${year}`;
+
+  return {
+    dateStr,
+    timeStr,
+    full: `${dateStr} | ${timeStr}`,
+  };
+}
+

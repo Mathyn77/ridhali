@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { Navbar, Footer } from '@/components/Navbar';
 import { BlockRenderer } from '@/components/BlockRenderer';
 import { AdBanner } from '@/components/AdBanner';
+import { formatArticleDateTime } from '@/lib/prayer-times';
 import { getCategoryAdKey } from '@/lib/advertisement-types';
 import { useApp } from '@/components/AppProvider';
 import {
@@ -324,14 +325,7 @@ function HomeContent() {
     isDv ? item.titleDv || item.titleEn : item.titleEn || item.titleDv;
 
   const formatPostDate = (dateStr?: string | null) => {
-    if (!dateStr) return '';
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return '';
-    return d.toLocaleDateString('en-GB', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
+    return formatArticleDateTime(dateStr, lang).full;
   };
 
   const formatTimeAgoDv = (dateStr?: string | null) => {
@@ -935,8 +929,11 @@ function HomeContent() {
                           {getTitle(heroMain)}
                         </h2>
                       </Link>
-                      <div className="flex items-center justify-between text-xs text-slate-400">
-                        <span>{formatPostDate(heroMain.publishedAt || heroMain.createdAt)}</span>
+                      <div className="flex items-center justify-between text-xs text-slate-300">
+                        <span className={`inline-flex items-center gap-1.5 ${isDv ? 'font-thaana text-[13px]' : ''}`}>
+                          <Clock className="w-3.5 h-3.5 text-[var(--ridhali-comment-accent,#0284C7)] shrink-0" />
+                          <span>{formatPostDate(heroMain.publishedAt || heroMain.createdAt)}</span>
+                        </span>
                         {heroMain.memberOnly && (
                           <span className="bg-amber-400 text-slate-950 px-2 py-0.5 rounded text-[10px] font-bold inline-flex items-center gap-1">
                             <Lock className="w-2.5 h-2.5" /> Member

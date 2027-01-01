@@ -10,10 +10,12 @@ import { SocialEmbedHydrator } from '@/components/SocialEmbedHydrator';
 import { ArticleShareBar } from '@/components/ArticleShareBar';
 import { useApp } from '@/components/AppProvider';
 import { PageBuilderBlock } from '@/lib/builder-types';
+import { formatArticleDateTime } from '@/lib/prayer-times';
 import {
   Lock,
   MessageSquare,
   Calendar,
+  Clock,
   User,
   Send,
   Globe,
@@ -340,18 +342,17 @@ export default function ArticleDetailPage({
               </div>
             )}
 
-            <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-slate-400" />
-              <span>
-                {post.publishedAt
-                  ? new Date(post.publishedAt).toLocaleDateString(isDv ? 'dv-MV' : 'en-US', {
-                    year: 'numeric',
-                    month: 'short',
-                    day: 'numeric',
-                  })
-                  : new Date(post.updatedAt).toLocaleDateString()}
-              </span>
-            </div>
+            {(() => {
+              const dt = formatArticleDateTime(post.publishedAt || post.updatedAt, lang);
+              return (
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100/90 border border-slate-200/80 text-slate-600">
+                  <Clock className="w-3.5 h-3.5 text-[var(--ridhali-comment-accent,#0284C7)] shrink-0" />
+                  <span className="font-bold text-slate-800">{dt.timeStr}</span>
+                  <span className="text-slate-300">|</span>
+                  <span className={isDv ? 'font-thaana text-[13px]' : ''}>{dt.dateStr}</span>
+                </div>
+              );
+            })()}
           </div>
 
           {post.type !== 'PAGE' && (
