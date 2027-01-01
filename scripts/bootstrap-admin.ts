@@ -1,5 +1,5 @@
 import { prisma } from '../src/lib/prisma';
-import { hashPassword } from '../src/lib/auth';
+import bcrypt from 'bcryptjs';
 import { ALL_PERMISSIONS } from '../src/lib/permissions';
 import * as readline from 'readline';
 
@@ -83,7 +83,7 @@ export async function bootstrapSuperAdmin() {
   }
 
   // Hash password securely with bcrypt (cost factor 12)
-  const passwordHash = await hashPassword(password);
+  const passwordHash = await bcrypt.hash(password, 12);
   const permissionsList = JSON.stringify(ALL_PERMISSIONS.map((p) => p.key));
 
   const admin = await prisma.user.create({
