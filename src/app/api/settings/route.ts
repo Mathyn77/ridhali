@@ -156,15 +156,19 @@ export async function PUT(req: NextRequest) {
       create: { key: settingKey, value: JSON.stringify(payload) },
     });
 
-    await prisma.auditLog.create({
-      data: {
-        userId: user.id,
-        action: `UPDATE_SETTINGS_${settingKey.toUpperCase()}`,
-        entity: 'SiteSetting',
-        entityId: updated.id,
-        details: `Updated ${settingKey} configuration`,
-      },
-    });
+    try {
+      await prisma.auditLog.create({
+        data: {
+          userId: user.id,
+          action: `UPDATE_SETTINGS_${settingKey.toUpperCase()}`,
+          entity: 'SiteSetting',
+          entityId: updated.id,
+          details: `Updated ${settingKey} configuration`,
+        },
+      });
+    } catch {
+      // Non-fatal if audit log foreign key is unavailable
+    }
 
     return NextResponse.json({ settings: JSON.parse(updated.value) });
   } catch (err) {

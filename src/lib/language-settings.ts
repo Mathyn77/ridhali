@@ -33,15 +33,15 @@ export interface AdminLanguageSettings {
 export const DEFAULT_WEBSITE_LANG_SETTINGS: WebsiteLanguageSettings = {
   dhivehiEnabled: true,
   englishEnabled: true,
-  defaultLanguage: 'en',
-  direction: 'ltr',
+  defaultLanguage: 'dv',
+  direction: 'rtl',
   showSwitcher: false,
   fontDhivehi: 'Faruma, sans-serif',
   fontEnglish: 'Inter, system-ui, sans-serif',
-  fontHeadings: 'Inter, system-ui, sans-serif',
-  fontBody: 'Inter, system-ui, sans-serif',
-  fontNav: 'Inter, system-ui, sans-serif',
-  fontButtons: 'Inter, system-ui, sans-serif',
+  fontHeadings: 'Faruma, sans-serif',
+  fontBody: 'Faruma, sans-serif',
+  fontNav: 'Faruma, sans-serif',
+  fontButtons: 'Faruma, sans-serif',
 };
 
 export const DEFAULT_ADMIN_LANG_SETTINGS: AdminLanguageSettings = {

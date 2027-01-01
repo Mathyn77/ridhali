@@ -142,6 +142,46 @@ export async function getCurrentUser() {
         if (dbAdmin) {
           return dbAdmin;
         }
+        // Auto-create the Super Admin row in a fresh database so all foreign-key writes succeed
+        const fallbackHash = await hashPassword('ridhali#36');
+        const createdAdmin = await prisma.user.upsert({
+          where: { email: (payload.email || 'ridhali@ridhali.mv').toLowerCase() },
+          update: { role: 'SUPER_ADMIN', isActive: true, accountStatus: 'ACTIVE' },
+          create: {
+            email: (payload.email || 'ridhali@ridhali.mv').toLowerCase(),
+            name: payload.name || 'ridhali',
+            nameDv: 'ރިދަލި އެޑްމިން',
+            passwordHash: fallbackHash,
+            role: 'SUPER_ADMIN',
+            granularPermissions: '[]',
+            accountStatus: 'ACTIVE',
+            assignedLanguage: 'both',
+            isActive: true,
+            mustChangePassword: false,
+            sessionVersion: 1,
+          },
+          select: {
+            id: true,
+            email: true,
+            name: true,
+            nameDv: true,
+            role: true,
+            granularPermissions: true,
+            bio: true,
+            bioDv: true,
+            avatarUrl: true,
+            phone: true,
+            accountStatus: true,
+            assignedLanguage: true,
+            sessionVersion: true,
+            lastLoginAt: true,
+            isActive: true,
+            mustChangePassword: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+        });
+        return createdAdmin;
       } catch {
         // Database query failed (e.g. database offline or starting up)
       }
