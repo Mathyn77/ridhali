@@ -204,6 +204,8 @@ export async function POST(req: NextRequest) {
         excerptDv: summary || null,
         contentEn: JSON.stringify([]),
         contentDv: JSON.stringify([]),
+        builderBlocks: '[]',
+        builderBlocksDv: '[]',
         coverImage,
         categoryId: categoryId || null,
         authorId: user!.id,
