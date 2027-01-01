@@ -4,7 +4,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
@@ -15,10 +15,10 @@ model User {
   nameDv              String?
   passwordHash        String
   role                String     @default("AUTHOR") // SUPER_ADMIN, ADMIN, EDITOR, AUTHOR
-  granularPermissions String     @default("[]")     // JSON array of permission strings
-  bio                 String?
-  bioDv               String?
-  avatarUrl           String?
+  granularPermissions String     @default("[]") @db.VarChar(2000) // JSON array of permission strings
+  bio                 String?    @db.Text
+  bioDv               String?    @db.Text
+  avatarUrl           String?    @db.Text
   accountStatus       String     @default("ACTIVE") // ACTIVE, SUSPENDED, INACTIVE
   phone               String?
   assignedLanguage    String     @default("both")   // en, dv, both
@@ -47,8 +47,8 @@ model Category {
   slug        String   @unique
   nameEn      String
   nameDv      String
-  descEn      String?
-  descDv      String?
+  descEn      String?  @db.Text
+  descDv      String?  @db.Text
   color       String   @default("#0f172a")
   order       Int      @default(0)
   createdAt   DateTime @default(now())
@@ -69,7 +69,7 @@ model Post {
   breaking        Boolean    @default(false)
   memberOnly      Boolean    @default(false)
   navVisibility   Boolean    @default(true)
-  coverImage      String?
+  coverImage      String?    @db.Text
   featuredMediaId String?
   featuredMedia   Media?     @relation("PostFeaturedMedia", fields: [featuredMediaId], references: [id], onDelete: SetNull)
 
@@ -87,30 +87,30 @@ model Post {
   // Editorial Assignment & Review Workflow
   assignedEditorId    String?
   assignedEditor      User?     @relation("PostAssignedEditor", fields: [assignedEditorId], references: [id], onDelete: SetNull)
-  editorialFeedback   String?
+  editorialFeedback   String?   @db.Text
 
   // English Content (LTR)
-  titleEn         String
-  subtitleEn      String?
-  excerptEn       String?
-  contentEn       String     @default("")
-  metaTitleEn     String?
-  metaDescEn      String?
-  ogImageEn       String?
+  titleEn         String     @db.Text
+  subtitleEn      String?    @db.Text
+  excerptEn       String?    @db.Text
+  contentEn       String     @db.LongText
+  metaTitleEn     String?    @db.Text
+  metaDescEn      String?    @db.Text
+  ogImageEn       String?    @db.Text
 
   // Dhivehi Content (RTL - Faruma Thaana)
-  titleDv         String
-  subtitleDv      String?
-  excerptDv       String?
-  contentDv       String     @default("")
-  metaTitleDv     String?
-  metaDescDv      String?
-  ogImageDv       String?
+  titleDv         String     @db.Text
+  subtitleDv      String?    @db.Text
+  excerptDv       String?    @db.Text
+  contentDv       String     @db.LongText
+  metaTitleDv     String?    @db.Text
+  metaDescDv      String?    @db.Text
+  ogImageDv       String?    @db.Text
 
   // Visual Page Builder Layouts (Independent per language)
   useBuilder        Boolean    @default(false)
-  builderBlocks     String     @default("[]") // Default / English Layout Envelope
-  builderBlocksDv   String     @default("[]") // Independent Dhivehi Layout Envelope
+  builderBlocks     String     @db.LongText // Default / English Layout Envelope
+  builderBlocksDv   String     @db.LongText // Independent Dhivehi Layout Envelope
 
   views           Int        @default(0)
   publishedAt     DateTime?
@@ -138,18 +138,18 @@ model Revision {
   editor          User     @relation(fields: [editorId], references: [id])
   versionNumber   Int
   targetLanguage  String   @default("both") // en, dv, both
-  titleEn         String
-  titleDv         String
-  excerptEn       String?
-  excerptDv       String?
-  contentEn       String
-  contentDv       String
-  builderBlocks   String   @default("[]")
-  builderBlocksDv String   @default("[]")
+  titleEn         String   @db.Text
+  titleDv         String   @db.Text
+  excerptEn       String?  @db.Text
+  excerptDv       String?  @db.Text
+  contentEn       String   @db.LongText
+  contentDv       String   @db.LongText
+  builderBlocks   String   @db.LongText
+  builderBlocksDv String   @db.LongText
   status          String
   statusEn        String   @default("DRAFT")
   statusDv        String   @default("DRAFT")
-  note            String?
+  note            String?  @db.Text
   createdAt       DateTime @default(now())
 }
 
@@ -157,21 +157,21 @@ model Media {
   id            String   @id @default(cuid())
   filename      String
   storageKey    String   @default("")
-  url           String
+  url           String   @db.Text
   mimeType      String
   size          Int
   width         Int?
   height        Int?
-  titleEn       String?
-  titleDv       String?
-  altEn         String?
-  altDv         String?
-  captionEn     String?
-  captionDv     String?
-  descriptionEn String?
-  descriptionDv String?
+  titleEn       String?  @db.Text
+  titleDv       String?  @db.Text
+  altEn         String?  @db.Text
+  altDv         String?  @db.Text
+  captionEn     String?  @db.Text
+  captionDv     String?  @db.Text
+  descriptionEn String?  @db.Text
+  descriptionDv String?  @db.Text
   visibility    String   @default("PUBLIC") // PUBLIC, PRIVATE_MEMBER, RESTRICTED
-  variantsJson  String   @default("{}")
+  variantsJson  String   @default("{}") @db.VarChar(4000)
   uploadedBy    String
   uploader      User     @relation(fields: [uploadedBy], references: [id])
   createdAt     DateTime @default(now())
@@ -187,7 +187,7 @@ model NavigationMenu {
   slug          String     @unique
   location      String     @default("PRIMARY_DESKTOP") // PRIMARY_DESKTOP, MOBILE_DRAWER, FOOTER
   status        String     @default("PUBLISHED") // DRAFT, PUBLISHED
-  publishedData String?    // Snapshot of published items
+  publishedData String?    @db.LongText // Snapshot of published items
   isActive      Boolean    @default(true)
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
@@ -208,7 +208,7 @@ model MenuItem {
   type        String          @default("PAGE") // PAGE, EXTERNAL, CUSTOM
   pageId      String?
   page        Post?           @relation(fields: [pageId], references: [id], onDelete: SetNull)
-  url         String?
+  url         String?         @db.Text
   target      String          @default("_self")
   order       Int             @default(0)
   isVisible   Boolean         @default(true)
@@ -225,10 +225,10 @@ model ReusableSection {
   slug          String   @unique
   category      String   @default("GENERAL") // HERO, CTA, CARDS, INFO_PANEL, GENERAL
   syncMode      String   @default("CENTRAL") // CENTRAL (centrally synced) or COPY (independent template)
-  descriptionEn String?
-  descriptionDv String?
+  descriptionEn String?  @db.Text
+  descriptionDv String?  @db.Text
   blockType     String   @default("hero")
-  blocksJson    String   @default("[]")
+  blocksJson    String   @db.LongText
   createdById   String
   createdBy     User     @relation(fields: [createdById], references: [id])
   createdAt     DateTime @default(now())
@@ -252,7 +252,7 @@ model Comment {
   post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  content   String
+  content   String   @db.Text
   language  String   @default("en") // "en" or "dv"
   approved  Boolean  @default(true)
   createdAt DateTime @default(now())
@@ -261,7 +261,7 @@ model Comment {
 model SiteSetting {
   id          String   @id @default(cuid())
   key         String   @unique
-  value       String   // JSON string
+  value       String   @db.LongText // JSON string
   updatedAt   DateTime @updatedAt
 }
 
@@ -272,6 +272,6 @@ model AuditLog {
   action    String
   entity    String
   entityId  String?
-  details   String?
+  details   String?  @db.Text
   createdAt DateTime @default(now())
 }

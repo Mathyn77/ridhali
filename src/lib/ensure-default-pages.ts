@@ -60,6 +60,8 @@ If you have any questions regarding these terms, please contact our editorial of
           metaTitleDv: 'ޚިދުމަތުގެ ޝަރުޠުތައް - ރިދަލި އޮންލައިން މީޑިއާ',
           metaDescEn: 'Official terms and conditions for Ridhali Online Media visitors and readers.',
           metaDescDv: 'ރިދަލި އޮންލައިން މީޑިއާގެ ރަސްމީ ޚިދުމަތުގެ ޝަރުޠުތައް.',
+          builderBlocks: '[]',
+          builderBlocksDv: '[]',
         },
       });
     } else if (
@@ -100,6 +102,8 @@ If you have any questions regarding these terms, please contact our editorial of
           authorId: adminUser.id,
           titleEn: 'Privacy Policy',
           titleDv: 'ޕްރައިވަސީ ޕޮލިސީ',
+          builderBlocks: '[]',
+          builderBlocksDv: '[]',
           excerptEn: 'Privacy policy and data protection principles of Ridhali Online Media.',
           excerptDv: 'ރިދަލި އޮންލައިން މީޑިއާގެ ޕްރައިވަސީ ޕޮލިސީ އަދި މަޢުލޫމާތު ރައްކާތެރިކުރުމުގެ އުޞޫލު.',
           contentEn: `Ridhali Online Media is committed to safeguarding the privacy and personal data of our readers and visitors.

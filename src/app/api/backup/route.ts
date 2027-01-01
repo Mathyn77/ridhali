@@ -64,7 +64,7 @@ async function dumpAllTables() {
   ]);
 
   return {
-    format: 'ridhali-pg-backup-v1',
+    format: 'ridhali-db-backup-v1',
     createdAt: new Date().toISOString(),
     tables: {
       users,
@@ -104,8 +104,8 @@ function listDiskBackups() {
       return {
         id: filename,
         filename,
-        name: isPreRestore ? 'Pre-Restore Safety Snapshot' : 'PostgreSQL Full Backup',
-        type: isPreRestore ? 'Pre-Restore' : 'PostgreSQL (.json)',
+        name: isPreRestore ? 'Pre-Restore Safety Snapshot' : 'Database Full Backup',
+        type: isPreRestore ? 'Pre-Restore' : 'MySQL / MariaDB (.json)',
         date,
         createdAt,
         bytes: stat.size,
@@ -156,16 +156,17 @@ export async function GET(req: NextRequest) {
   const records = listDiskBackups();
   const totalBytes = records.reduce((sum, r) => sum + r.bytes, 0);
 
-  let liveDbSize = 'PostgreSQL';
+  let liveDbSize = 'MariaDB';
   try {
-    const sizeRows = await prisma.$queryRawUnsafe<Array<{ size: string }>>(
-      `SELECT pg_size_pretty(pg_database_size(current_database())) AS size;`
+    const sizeRows = await prisma.$queryRawUnsafe<Array<{ mb: number | string | null }>>(
+      `SELECT ROUND(SUM(data_length + index_length) / 1024 / 1024, 2) AS mb FROM information_schema.TABLES WHERE table_schema = DATABASE();`
     );
-    if (sizeRows?.[0]?.size) {
-      liveDbSize = sizeRows[0].size;
+    const mb = Number(sizeRows?.[0]?.mb);
+    if (!Number.isNaN(mb)) {
+      liveDbSize = mb < 1 ? `${Math.round(mb * 1024)} KB` : `${mb.toFixed(2)} MB`;
     }
   } catch {
-    // Fallback label if pg_database_size is restricted
+    // Fallback label if information_schema is restricted
   }
 
   return NextResponse.json({
@@ -190,7 +191,7 @@ export async function POST() {
 
   try {
     const dump = await dumpAllTables();
-    const filename = `ridhali_pg_backup_${formatTimestampSlug(new Date())}.json`;
+    const filename = `ridhali_backup_${formatTimestampSlug(new Date())}.json`;
     const destPath = path.join(BACKUPS_DIR, filename);
     const json = JSON.stringify(dump, null, 2);
     fs.writeFileSync(destPath, json, 'utf8');
@@ -203,7 +204,7 @@ export async function POST() {
           action: 'CREATE_BACKUP',
           entity: 'Backup',
           entityId: filename,
-          details: `Created PostgreSQL full backup ${filename} (${formatBytes(stat.size)})`,
+          details: `Created database full backup ${filename} (${formatBytes(stat.size)})`,
         },
       });
     } catch {
@@ -215,8 +216,8 @@ export async function POST() {
       backup: {
         id: filename,
         filename,
-        name: 'PostgreSQL Full Backup',
-        type: 'PostgreSQL (.json)',
+        name: 'Database Full Backup',
+        type: 'MySQL / MariaDB (.json)',
         bytes: stat.size,
         size: formatBytes(stat.size),
         createdAt: stat.mtime.toISOString(),
@@ -271,9 +272,12 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid JSON backup file' }, { status: 400 });
     }
 
-    if (parsed?.format !== 'ridhali-pg-backup-v1' || !parsed?.tables) {
+    if (
+      (parsed?.format !== 'ridhali-db-backup-v1' && parsed?.format !== 'ridhali-pg-backup-v1') ||
+      !parsed?.tables
+    ) {
       return NextResponse.json(
-        { error: 'Invalid backup format. Please select a Ridhali PostgreSQL (.json) backup.' },
+        { error: 'Invalid backup format. Please select a Ridhali (.json) backup file.' },
         { status: 400 }
       );
     }

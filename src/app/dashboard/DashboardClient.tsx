@@ -17731,7 +17731,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                 const res = await fetch('/api/backup', { method: 'POST' });
                 const data = await res.json();
                 if (res.ok && data.backup) {
-                  notify(`PostgreSQL backup created: ${data.backup.filename} (${data.backup.size})`, 'success');
+                  notify(`MySQL / MariaDB backup created: ${data.backup.filename} (${data.backup.size})`, 'success');
                   await loadBackups();
                 } else {
                   notify(data.error || 'Failed to create backup', 'warn');
@@ -17810,8 +17810,8 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                       </h1>
                       <p className="text-xs text-slate-500 mt-0.5">
                         {isDv
-                          ? 'PostgreSQL ޑޭޓާބޭސް ބެކަޕްކޮށް، ޑައުންލޯޑްކޮށް އަދި ރީސްޓޯރކުރުން.'
-                          : 'Back up, download, restore, and manage full PostgreSQL (.json) database snapshots.'}
+                          ? 'MySQL / MariaDB ޑޭޓާބޭސް ބެކަޕްކޮށް، ޑައުންލޯޑްކޮށް އަދި ރީސްޓޯރކުރުން.'
+                          : 'Back up, download, restore, and manage full MySQL / MariaDB (.json) database snapshots.'}
                       </p>
                     </div>
                   </div>
@@ -17888,7 +17888,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                 <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
                   <div className="p-5 border-b border-slate-100 flex items-center justify-between gap-3">
                     <div>
-                      <h2 className="text-sm font-extrabold text-slate-900">PostgreSQL Backup Files</h2>
+                      <h2 className="text-sm font-extrabold text-slate-900">MySQL / MariaDB Backup Files</h2>
                       <p className="text-[11px] text-slate-500 mt-0.5">
                         Stored on disk in <code className="font-mono text-slate-700">/backups</code>. Restoring automatically saves a pre-restore safety copy first.
                       </p>
@@ -17900,7 +17900,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                       <HardDrive className="w-8 h-8 text-slate-300 mx-auto" />
                       <div className="text-sm font-bold text-slate-700">No backups created yet</div>
                       <p className="text-xs text-slate-400">
-                        Click <strong>Create Backup Now</strong> to save a full PostgreSQL (.json) snapshot of your website.
+                        Click <strong>Create Backup Now</strong> to save a full MySQL / MariaDB (.json) snapshot of your website.
                       </p>
                     </div>
                   ) : (
@@ -17931,7 +17931,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                                         : 'bg-sky-50 text-sky-700'
                                     }`}
                                   >
-                                    {item.type || 'PostgreSQL (.json)'}
+                                    {item.type || 'MySQL / MariaDB (.json)'}
                                   </span>
                                 </td>
                                 <td className="py-3 px-4 text-slate-600">{item.date}</td>
@@ -18022,7 +18022,7 @@ Sitemap: ${seoCanonicalUrl || 'https://ridhali.mv'}/sitemap.xml`}
                         <code className="font-mono font-bold text-slate-900">
                           {selectedBackupForRestore.filename || selectedBackupForRestore.id}
                         </code>{' '}
-                        will replace all tables in the active PostgreSQL database with this snapshot.
+                        will replace all tables in the active MySQL / MariaDB database with this snapshot.
                       </p>
 
                       <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] leading-relaxed">
