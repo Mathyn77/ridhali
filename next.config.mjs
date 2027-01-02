@@ -16,6 +16,14 @@ const ContentSecurityPolicy = [
 ].join('; ');
 
 const securityHeaders = [
+  ...(process.env.NODE_ENV === 'production'
+    ? [
+        {
+          key: 'Strict-Transport-Security',
+          value: 'max-age=31536000; includeSubDomains',
+        },
+      ]
+    : []),
   {
     key: 'Content-Security-Policy',
     value: ContentSecurityPolicy,
