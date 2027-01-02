@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { prisma } from '@/lib/prisma';
 
+export const dynamic = 'force-dynamic';
+
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://ridhali.mv').replace(/\/$/, '');
 
 function cleanText(raw?: string | null): string {
@@ -20,8 +22,10 @@ export async function generateMetadata({
   const decodedSlug = decodeURIComponent(slug || '');
 
   try {
-    const post = await prisma.post.findUnique({
-      where: { slug: decodedSlug },
+    const post = await prisma.post.findFirst({
+      where: {
+        OR: [{ slug: decodedSlug }, { slug }],
+      },
       select: {
         slug: true,
         type: true,
@@ -75,14 +79,14 @@ export async function generateMetadata({
         modifiedTime: post.updatedAt ? post.updatedAt.toISOString() : undefined,
         // Use only the article's own image; if there is none, pass [] so root logo is NOT used
         images: absoluteImageUrl
-          ? [{ url: absoluteImageUrl, alt: title }]
+          ? [{ url: absoluteImageUrl, width: 1200, height: 630, alt: title }]
           : [],
       },
       twitter: {
         card: absoluteImageUrl ? 'summary_large_image' : 'summary',
         title,
         description,
-        images: absoluteImageUrl ? [absoluteImageUrl] : [],
+        images: absoluteImageUrl ? [{ url: absoluteImageUrl, alt: title }] : [],
       },
     };
   } catch {
